@@ -35,7 +35,8 @@ export default async function SourcesPage({ searchParams }: { searchParams: Prom
   const [balance, flows, dhams] = await Promise.all([
     rows<{ source: Source; place: string; qty: number }>(sql`
       select ${SRC} source,
-        case when h.holder = 'central' then 'Central store' when h.holder like 'dham:%' then 'Dham store' when h.holder like 'devotee:%' then 'With devotees' else 'In transit' end place,
+        case when h.holder = 'central' then 'Central store' when h.holder like 'dham:%' then 'Dham store' when h.holder like 'devotee:%' then 'With devotees' else 'In transit' end
+          || case when h.holder <> 'central' and l.received_into = 'central' then ' · via Central' when h.holder <> 'central' and l.id is not null then ' · direct' else '' end place,
         sum(h.qty)::int qty
       from (
         select m.to_holder holder, m.lot_id, m.qty from stock_movement m

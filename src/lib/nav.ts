@@ -87,17 +87,25 @@ export const NAV: Record<Role, NavItem[]> = {
 };
 
 /** Menu for this person: items needing an access grant show only when a Chakra Sevak gave it. */
-export function navFor(u: { role: Role; canSeeAvailability: boolean; approvalStatus: string; canDistribute: boolean; canViewDhamSales: boolean }): NavItem[] {
+export function navFor(u: { role: Role; canSeeAvailability: boolean; approvalStatus: string; canDistribute: boolean; canViewDhamSales: boolean; isCentral?: boolean }): NavItem[] {
   // Awaiting approval: Home and outreach (contact collection) only. Rejected: Home only.
   // The account link is always in the menu footer.
   if (u.approvalStatus !== "approved")
     return NAV[u.role].filter((i) => i.href === "/dashboard" || (u.approvalStatus === "pending" && u.role === "devotee" && i.outreach));
-  return NAV[u.role].filter(
+  const items = NAV[u.role].filter(
     (i) =>
       (i.needs !== "availability" || u.canSeeAvailability) &&
       (i.needs !== "distribute" || u.canDistribute) &&
       (i.needs !== "dhamSales" || u.canViewDhamSales),
   );
+  // Central Store Sevak (any role) and Chakra Sevak: Central Store section.
+  if (u.isCentral)
+    items.push(
+      { href: "/central", label: "Central Store", short: "Central", icon: "🏬", group: "Central Store", mobile: u.role === "devotee" && !u.canDistribute },
+      { href: "/stock/receive", label: "Receive into Central", icon: "📥", group: "Central Store" },
+    );
+  if (u.role === "manager") items.push({ href: "/central/request", label: "Books from Central", icon: "🚚", group: "Books" });
+  return items.filter((i, k) => items.findIndex((j) => j.href === i.href) === k);
 }
 
 const PROFILE: NavItem = { href: "/account", label: "Profile", icon: "👤", mobile: true };
@@ -113,7 +121,7 @@ export function bottomNavFor(u: Parameters<typeof navFor>[0]): NavItem[] {
   const by = (href: string) => items.find((i) => i.href === href);
   const order = u.approvalStatus === "approved" && u.canDistribute
     ? ["/dashboard", "/my/sales", "/my/books", "/my/money", "/contacts/new"]
-    : ["/dashboard", "/contacts/new", "/contacts/mine", "/dham-sales"];
+    : ["/dashboard", "/central", "/contacts/new", "/contacts/mine", "/dham-sales"];
   const list = order.map(by).filter((i): i is NavItem => !!i);
   if (!(u.approvalStatus === "approved" && u.canDistribute)) list.push(PROFILE);
   return list.slice(0, 5).map((i) => ({ ...i, mobile: true }));

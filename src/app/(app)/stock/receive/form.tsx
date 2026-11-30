@@ -39,8 +39,8 @@ export function ReceiveForm({ books, dhams, today, isAdmin, dhamName }: { books:
               <div className="grid grid-cols-2 gap-2">
                 {[
                   ["temple_store", "🛕 Temple Store"],
-                  ["external_central", "📦 External Central"],
-                ].map(([val, l]) => (
+                  ["external_central", "📦 External"],
+                ].filter(([val]) => val !== "external_central" || (isAdmin && v.destination === "central")).map(([val, l]) => (
                   <label key={val} data-testid={`source-${val}`} className={`flex min-h-12 cursor-pointer items-center justify-center rounded-xl border text-sm font-semibold ${v.source === val ? "border-brand-500 bg-brand-50 text-brand-800 ring-2 ring-brand-200" : "border-stone-300 bg-white"}`}>
                     <input type="radio" name="source" value={val} checked={v.source === val} onChange={() => setV({ ...v, source: val })} className="sr-only" />
                     {l}
@@ -69,7 +69,7 @@ export function ReceiveForm({ books, dhams, today, isAdmin, dhamName }: { books:
                 <p className="text-sm text-ink-500">5. Please confirm</p>
                 <p className="mt-1 text-lg font-semibold">
                   Receive <span className="text-brand-800">{Number(v.qty).toLocaleString("en-IN")} copies</span> of {book?.title} ({book?.language}) at {place}?
-                  <span className="mt-1 block text-sm font-normal text-ink-700">Source: {v.source === "temple_store" ? "Temple Store" : "External Central"}</span>
+                  <span className="mt-1 block text-sm font-normal text-ink-700">Source: {v.source === "temple_store" ? "Temple Store" : "External"}</span>
                 </p>
               </div>
               <div className="flex flex-col-reverse gap-2 sm:flex-row">

@@ -54,6 +54,8 @@ export const user = pgTable("user", {
   canDistributeBooks: boolean("can_distribute_books").notNull().default(true),
   /** Devotees only: read-only sales summary of their own Dham. */
   canViewDhamSales: boolean("can_view_dham_sales").notNull().default(false),
+  /** Central Store Sevak: receives into and sends from the Central Store. Given by a Chakra Sevak. */
+  isCentralStoreSevak: boolean("is_central_store_sevak").notNull().default(false),
   /** Registration invite (QR) used to sign up, if any. */
   registeredVia: integer("registered_via"),
   reviewedBy: text("reviewed_by"),
@@ -605,7 +607,7 @@ export const accessAudit = pgTable(
     id: serial("id").primaryKey(),
     userId: text("user_id").notNull(),
     actorId: text("actor_id").notNull(),
-    permission: text("permission", { enum: ["approval", "book_distribution", "dham_sales_view"] }).notNull(),
+    permission: text("permission", { enum: ["approval", "book_distribution", "dham_sales_view", "central_store"] }).notNull(),
     oldValue: text("old_value"),
     newValue: text("new_value").notNull(),
     reason: text("reason"),
@@ -856,4 +858,51 @@ export const dhamSankalpAudit = pgTable("dham_sankalp_audit", {
   newValue: jsonb("new_value").notNull(),
   reason: text("reason"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+/* Central Store → Dham: request (optional), shipment ("on the way"), receipt confirmed by the Dham's Sevak. */
+export const centralRequest = pgTable("central_request", {
+  id: serial("id").primaryKey(),
+  dhamId: integer("dham_id").notNull(),
+  requestedBy: text("requested_by").notNull(),
+  status: text("status", { enum: ["requested", "partly_sent", "sent", "declined", "cancelled"] }).notNull().default("requested"),
+  note: text("note"),
+  declineReason: text("decline_reason"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  closedAt: timestamp("closed_at"),
+});
+
+export const centralRequestLine = pgTable("central_request_line", {
+  id: serial("id").primaryKey(),
+  requestId: integer("request_id").notNull(),
+  bookId: integer("book_id").notNull(),
+  qtyRequested: integer("qty_requested").notNull(),
+});
+
+export const centralShipment = pgTable(
+  "central_shipment",
+  {
+    id: serial("id").primaryKey(),
+    requestId: integer("request_id"),
+    dhamId: integer("dham_id").notNull(),
+    sentBy: text("sent_by").notNull(),
+    clientKey: text("client_key"),
+    status: text("status", { enum: ["on_the_way", "received", "partly_received"] }).notNull().default("on_the_way"),
+    note: text("note"),
+    sentAt: timestamp("sent_at").notNull().defaultNow(),
+    receivedBy: text("received_by"),
+    receivedAt: timestamp("received_at"),
+    receiveNote: text("receive_note"),
+  },
+  (t) => [uniqueIndex("cs_client_key_uq").on(t.sentBy, t.clientKey), index("cs_dham_idx").on(t.dhamId, t.status)],
+);
+
+export const centralShipmentLine = pgTable("central_shipment_line", {
+  id: serial("id").primaryKey(),
+  shipmentId: integer("shipment_id").notNull(),
+  bookId: integer("book_id").notNull(),
+  qtySent: integer("qty_sent").notNull(),
+  qtyReceived: integer("qty_received").notNull().default(0),
+  qtyShort: integer("qty_short").notNull().default(0),
+  qtyDamaged: integer("qty_damaged").notNull().default(0),
 });

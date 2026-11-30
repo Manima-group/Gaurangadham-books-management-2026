@@ -1,12 +1,14 @@
 import Link from "next/link";
-import { requireUser } from "@/lib/session";
+import { requireApproved } from "@/lib/session";
+import { redirect } from "next/navigation";
 import { activeBooks, activeDhams } from "@/lib/lookups";
 import { todayIST } from "@/lib/format";
 import { Card, EmptyState, LinkButton, PageHeader } from "@/components/ui";
 import { ReceiveForm } from "./form";
 
 export default async function ReceivePage() {
-  const u = await requireUser("admin", "manager");
+  const u = await requireApproved("admin", "manager", "devotee");
+  if (u.role === "devotee" && !u.isCentral) redirect("/dashboard?denied=1");
   const [books, dhams] = await Promise.all([activeBooks(), activeDhams()]);
   return (
     <>
@@ -29,9 +31,9 @@ export default async function ReceivePage() {
         ) : (
           <ReceiveForm
             books={books.map((b) => ({ id: b.id, title: b.title, language: b.language }))}
-            dhams={dhams.map((d) => ({ id: d.id, name: d.name }))}
+            dhams={dhams.filter((d) => u.role === "admin" || d.id === u.dhamId).map((d) => ({ id: d.id, name: d.name }))}
             today={todayIST()}
-            isAdmin={u.role === "admin"}
+            isAdmin={u.isCentral}
             dhamName={u.dhamName}
           />
         )}
