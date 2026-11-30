@@ -30,10 +30,12 @@ with sync_playwright() as p:
     a.click("button:has-text('Add Chakra Sevak')")
     check("Admin creates a Chakra Sevak", seen(a, "Test Chakra"))
     check("new person is not main admin", q("select is_main_admin from \"user\" where phone='9111111111'") == "f")
+    check("new Chakra Sevak is not Co-Sevak", q("select is_co_sevak from \"user\" where phone='9111111111'") == "f")
 
     c = login(b, "9111111111", "chakra123")
     body = c.inner_text("body")
     check("Chakra Sevak header says Chakra Sevak", "Chakra Sevak" in body)
+    check("no Co-Sevak shown to new Chakra Sevak", "Co-Sevak" not in body)
     c.goto(B + "/people?role=admin"); c.wait_for_load_state("networkidle")
     row = c.locator("li", has_text="9666750500")
     check("Admin row shows Admin badge", row.get_by_text("Admin", exact=True).count() >= 1)

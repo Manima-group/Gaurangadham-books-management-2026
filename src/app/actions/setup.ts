@@ -234,8 +234,8 @@ export async function addPerson(_: ActionState, fd: FormData): Promise<ActionSta
         role: d.role,
         phone: d.phone,
         dhamId: d.role === "admin" ? null : d.dhamId!,
-        // A Chakra Sevak added by a Chakra Sevak, or a Sector Sevak added by a Sector Sevak, helps maintain the app.
-        isCoSevak: d.role === "admin" || (d.role === "manager" && (u.role === "manager" || fd.get("coSevak") === "on")),
+        // A Sector Sevak added by a Sector Sevak (or ticked) is a Co-Sevak. A Chakra Sevak is always just Chakra Sevak.
+        isCoSevak: d.role === "manager" && (u.role === "manager" || fd.get("coSevak") === "on"),
         addedBy: u.id,
         canSeeAvailability: u.role === "admin" && (d.role === "manager" || d.role === "devotee") && fd.get("canSeeAvailability") === "on",
       });
@@ -246,7 +246,7 @@ export async function addPerson(_: ActionState, fd: FormData): Promise<ActionSta
       return fail("This mobile number or email is already registered.", "Someone may have just added this person.", { phone: "Already registered" });
     throw e;
   }
-  const coSevak = d.role === "admin" || (d.role === "manager" && (u.role === "manager" || fd.get("coSevak") === "on"));
+  const coSevak = d.role === "manager" && (u.role === "manager" || fd.get("coSevak") === "on");
   const roleWord = (d.role === "manager" ? "Sector Sevak" : d.role === "admin" ? "Chakra Sevak" : d.role === "contact" ? "Contact Collection Sevak" : "Devotee") + (coSevak ? " (Co-Sevak)" : "");
   await logActivity(u.id, `${u.name} added ${d.name} as ${roleWord}`, { dhamId: d.dhamId ?? null, entity: "user", entityId: id });
   await notify([id], `Welcome to ${APP_NAME} 🙏`, "Your account is ready. Take the short tour to get started.", "/welcome");
@@ -422,7 +422,7 @@ export async function updatePerson(_: ActionState, fd: FormData): Promise<Action
   const dhamId = role === "admin" ? null : u.role === "admin" && d.dhamId ? d.dhamId : cur.dhamId;
   if (role !== "admin" && !dhamId) return fail("Please choose the Dham.", undefined, { dhamId: "Please choose the Dham." });
   if (cur.id === u.id && role !== cur.role) return fail("You can't change your own role.");
-  await db.update(schema.user).set({ name: d.name, phone: d.phone, email, role, dhamId, updatedAt: new Date() }).where(eq(schema.user.id, d.id));
+  await db.update(schema.user).set({ name: d.name, phone: d.phone, email, role, dhamId, ...(role === "admin" ? { isCoSevak: false } : {}), updatedAt: new Date() }).where(eq(schema.user.id, d.id));
   await logActivity(u.id, `${u.name} updated the details of ${d.name}`, { dhamId });
   revalidatePath("/people");
   return ok("Changes saved.", d.phone !== cur.phone ? `${d.name} now logs in with ${d.phone}.` : undefined);

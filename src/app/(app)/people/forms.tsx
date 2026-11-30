@@ -63,9 +63,6 @@ export function PersonForm({ role, dhams, isAdmin }: { role: string; dhams: { id
               <span><b>Co-Sevak</b> — an extra Sector Sevak who helps maintain this Dham (shown with a badge).</span>
             </label>
           )}
-          {isAdmin && r === "admin" && (
-            <p className="rounded-lg bg-violet-50 px-3 py-2 text-sm text-violet-900">A Chakra Sevak you add is shown as <b>Co-Sevak</b>, so everyone can tell the main Chakra Sevak apart.</p>
-          )}
           {isAdmin && r !== "admin" && (
             <label className="flex items-center gap-3 text-sm">
               <input type="checkbox" name="canSeeAvailability" className="h-9 w-9 shrink-0 accent-brand-600" />
