@@ -56,6 +56,8 @@ export const user = pgTable("user", {
   canViewDhamSales: boolean("can_view_dham_sales").notNull().default(false),
   /** Central Store Sevak: receives into and sends from the Central Store. Given by a Chakra Sevak. */
   isCentralStoreSevak: boolean("is_central_store_sevak").notNull().default(false),
+  /** The one main login: shown as "Admin". Other Chakra Sevaks can't edit, deactivate or delete it. */
+  isMainAdmin: boolean("is_main_admin").notNull().default(false),
   /** Registration invite (QR) used to sign up, if any. */
   registeredVia: integer("registered_via"),
   reviewedBy: text("reviewed_by"),

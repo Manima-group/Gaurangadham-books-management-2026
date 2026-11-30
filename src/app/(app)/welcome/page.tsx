@@ -1,5 +1,5 @@
 import { requireSignedIn } from "@/lib/session";
-import { ROLE_LABEL } from "@/lib/terms";
+import { roleLabel } from "@/lib/terms";
 import { Tour, type TourStep } from "./tour";
 
 const STEPS: Record<string, TourStep[]> = {
@@ -38,7 +38,7 @@ export default async function WelcomePage() {
     <div className="mx-auto max-w-xl py-4">
       <p className="mb-2 text-center text-sm font-semibold text-brand-700">Guided tour</p>
       <h1 className="mb-6 text-center text-2xl font-bold">Hare Krishna, {u.name.split(" ")[0]}! 🙏</h1>
-      <Tour steps={STEPS[u.role]} roleTitle={ROLE_LABEL[u.role]} />
+      <Tour steps={STEPS[u.role]} roleTitle={roleLabel(u)} />
     </div>
   );
 }
