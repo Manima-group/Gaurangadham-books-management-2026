@@ -130,7 +130,7 @@ with sync_playwright() as p:
 
     # =============== C. Stock source lots ===============
     go(m, "/stock/receive")
-    check("C: receive form offers both sources", m.locator("[data-testid=source-temple_store]").count() == 1 and m.locator("[data-testid=source-external_central]").count() == 1)
+    check("C: Dham receive offers Temple Store only (External comes via Central)", m.locator("[data-testid=source-temple_store]").count() == 1 and m.locator("[data-testid=source-external_central]").count() == 0)
     adm = login(b, "9000000001", "admin123")
     go(adm, "/stock/sources")
     check("C: admin sees Stock Sources", adm.locator("[data-testid=source-totals]").count() == 1)

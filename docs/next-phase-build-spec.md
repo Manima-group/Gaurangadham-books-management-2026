@@ -1,6 +1,6 @@
 # Next Phase — Build Specification
 
-**Status: READY, NOT STARTED.** Build begins only when the owner says **"start build"**.
+**Status: BUILT** (PR open, not merged). Plus Quick Send / Return to Sevak (devotee transfers).
 Base: `main@a71aef2` (after PR #17). Branch: `feature/next-phase`.
 Plan agreed with the owner on 26 Nov 2026. Project doc: `claude/Next_Phase_Plan_Daily_Sales_Sankalp.md`.
 
