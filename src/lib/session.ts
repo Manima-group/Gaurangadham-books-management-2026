@@ -27,6 +27,8 @@ export type AppUser = {
   canViewDhamSales: boolean;
   /** Central Store Sevak (or Chakra Sevak): Central receive / send. */
   isCentral: boolean;
+  /** The main login, shown as "Admin". */
+  isMainAdmin: boolean;
 };
 
 export const getUser = cache(async (): Promise<AppUser | null> => {
@@ -55,6 +57,7 @@ export const getUser = cache(async (): Promise<AppUser | null> => {
     canDistribute: u.approvalStatus === "approved" && (u.role !== "devotee" || u.canDistributeBooks),
     canViewDhamSales: u.approvalStatus === "approved" && (u.role === "admin" || u.role === "manager" || (u.role === "devotee" && u.canViewDhamSales)),
     isCentral: u.approvalStatus === "approved" && (u.role === "admin" || u.isCentralStoreSevak),
+    isMainAdmin: u.role === "admin" && u.isMainAdmin,
   };
 });
 

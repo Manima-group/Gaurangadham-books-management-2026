@@ -178,7 +178,8 @@ export async function updatePrices(_: ActionState, fd: FormData): Promise<Action
 /* ---------------- People ---------------- */
 
 /** A Sector Sevak may look after the devotees of their own Dham and the Co-Sevaks they work with. */
-function managerMayManage(u: { role: string; id: string; dhamId: number | null }, p: { id: string; role: string; dhamId: number | null; isCoSevak: boolean }) {
+function managerMayManage(u: { role: string; id: string; dhamId: number | null }, p: { id: string; role: string; dhamId: number | null; isCoSevak: boolean; isMainAdmin?: boolean }) {
+  if (p.isMainAdmin && p.id !== u.id) return false; // only the Admin changes the Admin's own login
   if (u.role !== "manager") return true;
   return p.dhamId === u.dhamId && p.id !== u.id && (p.role === "devotee" || p.role === "contact" || (p.role === "manager" && p.isCoSevak));
 }

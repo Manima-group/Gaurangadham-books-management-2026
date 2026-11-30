@@ -7,6 +7,7 @@ import "dotenv/config";
 import { randomUUID } from "node:crypto";
 import { hashPassword } from "better-auth/crypto";
 import { drizzle } from "drizzle-orm/postgres-js";
+import { eq } from "drizzle-orm";
 import postgres from "postgres";
 import * as schema from "./schema";
 
@@ -51,6 +52,7 @@ async function main() {
   }
 
   const adminId = await person("Radha Govinda Das", "admin", "9000000001", "admin123", null, "admin@gaurangadham.org");
+  await db.update(schema.user).set({ isMainAdmin: true }).where(eq(schema.user.id, adminId));
 
   if (process.env.SEED_EMPTY) {
     console.log("Created admin only.\n  Login: admin@gaurangadham.org (or 9000000001) / admin123");

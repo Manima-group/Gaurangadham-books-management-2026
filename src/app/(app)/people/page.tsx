@@ -22,8 +22,8 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
   const c: SQL[] = [eq(schema.user.role, role)];
   if (!isAdmin) c.push(eq(schema.user.dhamId, u.dhamId!));
   else if (sp.dham) c.push(eq(schema.user.dhamId, Number(sp.dham)));
-  const mayManage = (p: { id: string; role: string; isCoSevak: boolean }) =>
-    isAdmin || (p.id !== u.id && (p.role === "devotee" || p.role === "contact" || (p.role === "manager" && p.isCoSevak)));
+  const mayManage = (p: { id: string; role: string; isCoSevak: boolean; isMainAdmin: boolean }) =>
+    !(p.isMainAdmin && p.id !== u.id) && isAdmin || (p.id !== u.id && (p.role === "devotee" || p.role === "contact" || (p.role === "manager" && p.isCoSevak)));
   const [people, dhams, all] = await Promise.all([
     db.select().from(schema.user).where(and(...c)).orderBy(asc(schema.user.name)),
     activeDhams(),
@@ -83,6 +83,7 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
                         {p.name}
                         {p.isCoSevak && <Badge tone="purple" title={`An extra ${ROLE_LABEL[p.role]} who helps maintain the app`}>🛠 Co-Sevak</Badge>}
                         {p.role !== "admin" && p.canSeeAvailability && <Badge tone="blue" title="May see Book Availability in all Dhams">👁 Availability</Badge>}
+                        {p.role === "admin" && p.isMainAdmin && <Badge tone="purple" title="Main login. Other Chakra Sevaks can't change it.">Admin</Badge>}
                         {p.id === u.id && <Badge tone="green">You</Badge>}
                         {p.isActive ? null : <Badge>Inactive</Badge>}
                         {p.isCentralStoreSevak && <Badge tone="purple">Central Store Sevak</Badge>}

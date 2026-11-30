@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { requireSignedIn } from "@/lib/session";
-import { APPROVAL_LABEL, ROLE_LABEL } from "@/lib/terms";
+import { APPROVAL_LABEL, roleLabel } from "@/lib/terms";
 import { logoutAction } from "@/app/actions/auth";
 import { Card, PageHeader } from "@/components/ui";
 import { PasswordForm } from "./form";
@@ -14,7 +14,7 @@ export default async function AccountPage() {
         <Card title="My details">
           <dl className="space-y-2 text-sm">
             <div><dt className="text-ink-500">Name</dt><dd className="font-semibold">{u.name}</dd></div>
-            <div><dt className="text-ink-500">Role</dt><dd className="font-semibold">{ROLE_LABEL[u.role]}{u.isCoSevak ? " · 🛠 Co-Sevak" : ""}</dd></div>
+            <div><dt className="text-ink-500">Role</dt><dd className="font-semibold">{roleLabel(u)}{u.isCoSevak ? " · 🛠 Co-Sevak" : ""}</dd></div>
             <div><dt className="text-ink-500">Dham</dt><dd className="font-semibold">{u.dhamName ?? (u.role === "admin" ? "All Dhams" : "—")}</dd></div>
             <div><dt className="text-ink-500">Mobile number (for login)</dt><dd className="font-semibold">{u.phone ?? "—"}</dd></div>
             {u.role === "devotee" && (

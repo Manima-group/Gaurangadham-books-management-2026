@@ -10,6 +10,8 @@ export const ROLE_LABEL = {
   contact: "Contact Collection Sevak",
 } as const;
 export type Role = keyof typeof ROLE_LABEL;
+/** Role title for one person: the main login shows as "Admin". */
+export const roleLabel = (p: { role: Role; isMainAdmin?: boolean }) => (p.role === "admin" && p.isMainAdmin ? "Admin" : ROLE_LABEL[p.role]);
 
 export type Tone = "gray" | "blue" | "amber" | "green" | "red" | "purple";
 
