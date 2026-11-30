@@ -77,6 +77,7 @@ export async function LimitedDashboard({ user: u }: { user: AppUser }) {
           <ul className="space-y-2 text-sm">
             {u.canViewDhamSales && <li><Link href="/dham-sales" className="font-semibold text-brand-700">📊 Dham Sales</Link> — total books and money of {u.dhamName}</li>}
             <li><Link href="/contacts/mine" className="font-semibold text-brand-700">📇 Interested contacts</Link> — note people who want to know more</li>
+            {u.isCentral && <li><Link href="/central" className="font-semibold text-brand-700">🏬 Central Store</Link> — receive and send books for all Dhams</li>}
             <li><Link href="/account" className="font-semibold text-brand-700">🔑 My Account</Link></li>
           </ul>
         </Card>

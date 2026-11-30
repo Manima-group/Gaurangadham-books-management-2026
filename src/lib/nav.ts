@@ -25,6 +25,8 @@ export const NAV: Record<Role, NavItem[]> = {
     { href: "/contacts/reports", label: "Outreach Reports", icon: "📈", group: "Outreach" },
     { href: "/people", label: "Sevaks & Devotees", icon: "👥", group: "Setup" },
     { href: "/people/requests", label: "Registration Requests", icon: "📝", group: "Setup" },
+    { href: "/dham-settings", label: "Dham Settings", icon: "⚙️", group: "Setup" },
+    { href: "/sankalp", label: "Sankalp", icon: "🏆", group: "Daily work" },
     { href: "/dhams", label: "Manage Dhams", icon: "🗺️", group: "Setup" },
     { href: "/drives", label: "Distribution Drives", icon: "🚩", group: "Setup" },
     { href: "/setup", label: "Setup Progress", icon: "✅", group: "Setup" },
@@ -49,11 +51,14 @@ export const NAV: Record<Role, NavItem[]> = {
     { href: "/contacts/reports", label: "Outreach Reports", icon: "📈", group: "Outreach" },
     { href: "/my/sales", label: "My Sales", icon: "🛍️", group: "My own distribution" },
     { href: "/my/books", label: "My Books", icon: "📚", group: "My own distribution" },
+    { href: "/transfers/send", label: "Send / Return Books", icon: "📤", group: "My own distribution" },
     { href: "/my/history", label: "My Sales & History", icon: "🕘", group: "My own distribution" },
     { href: "/my/money", label: "My Money", icon: "💰", group: "My own distribution" },
     { href: "/my/reports", label: "My Reports", icon: "🗂️", group: "My own distribution" },
     { href: "/people", label: "My Devotees & Co-Sevaks", icon: "👥", group: "More" },
     { href: "/people/requests", label: "Registration Requests", icon: "📝", group: "More" },
+    { href: "/dham-settings", label: "Dham Settings", icon: "⚙️", group: "More" },
+    { href: "/sankalp", label: "Sankalp", icon: "🏆", group: "Daily work" },
     { href: "/activity", label: "Activity History", icon: "🕘", group: "More" },
     { href: "/workflow", label: "How It Works", icon: "🔄", group: "More" },
   ],
@@ -66,6 +71,7 @@ export const NAV: Record<Role, NavItem[]> = {
     { href: "/my/history", label: "Sales & History", icon: "🕘", needs: "distribute" },
     { href: "/stalls", label: "Shared Book Stall", icon: "🎪", needs: "distribute" },
     { href: "/transfers", label: "Books Transfer", icon: "🚚", needs: "distribute" },
+    { href: "/transfers/send", label: "Send Books", icon: "📤", needs: "distribute" },
     { href: "/availability", label: "Book Availability", icon: "🔎", needs: "availability" },
     { href: "/dham-sales", label: "Dham Sales", icon: "📊", needs: "dhamSales" },
     { href: "/contacts/new", label: "Collect Contacts", short: "Outreach", icon: "➕", group: "Outreach", outreach: true },
@@ -81,17 +87,25 @@ export const NAV: Record<Role, NavItem[]> = {
 };
 
 /** Menu for this person: items needing an access grant show only when a Chakra Sevak gave it. */
-export function navFor(u: { role: Role; canSeeAvailability: boolean; approvalStatus: string; canDistribute: boolean; canViewDhamSales: boolean }): NavItem[] {
+export function navFor(u: { role: Role; canSeeAvailability: boolean; approvalStatus: string; canDistribute: boolean; canViewDhamSales: boolean; isCentral?: boolean }): NavItem[] {
   // Awaiting approval: Home and outreach (contact collection) only. Rejected: Home only.
   // The account link is always in the menu footer.
   if (u.approvalStatus !== "approved")
     return NAV[u.role].filter((i) => i.href === "/dashboard" || (u.approvalStatus === "pending" && u.role === "devotee" && i.outreach));
-  return NAV[u.role].filter(
+  const items = NAV[u.role].filter(
     (i) =>
       (i.needs !== "availability" || u.canSeeAvailability) &&
       (i.needs !== "distribute" || u.canDistribute) &&
       (i.needs !== "dhamSales" || u.canViewDhamSales),
   );
+  // Central Store Sevak (any role) and Chakra Sevak: Central Store section.
+  if (u.isCentral)
+    items.push(
+      { href: "/central", label: "Central Store", short: "Central", icon: "🏬", group: "Central Store", mobile: u.role === "devotee" && !u.canDistribute },
+      { href: "/stock/receive", label: "Receive into Central", icon: "📥", group: "Central Store" },
+    );
+  if (u.role === "manager") items.push({ href: "/central/request", label: "Books from Central", icon: "🚚", group: "Books" });
+  return items.filter((i, k) => items.findIndex((j) => j.href === i.href) === k);
 }
 
 const PROFILE: NavItem = { href: "/account", label: "Profile", icon: "👤", mobile: true };
@@ -107,7 +121,7 @@ export function bottomNavFor(u: Parameters<typeof navFor>[0]): NavItem[] {
   const by = (href: string) => items.find((i) => i.href === href);
   const order = u.approvalStatus === "approved" && u.canDistribute
     ? ["/dashboard", "/my/sales", "/my/books", "/my/money", "/contacts/new"]
-    : ["/dashboard", "/contacts/new", "/contacts/mine", "/dham-sales"];
+    : ["/dashboard", "/central", "/contacts/new", "/contacts/mine", "/dham-sales"];
   const list = order.map(by).filter((i): i is NavItem => !!i);
   if (!(u.approvalStatus === "approved" && u.canDistribute)) list.push(PROFILE);
   return list.slice(0, 5).map((i) => ({ ...i, mobile: true }));

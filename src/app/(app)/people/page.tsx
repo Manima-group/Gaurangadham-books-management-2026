@@ -8,6 +8,7 @@ import { ROLE_LABEL, type Role } from "@/lib/terms";
 import { Badge, Card, EmptyState, PageHeader } from "@/components/ui";
 import { EditPersonForm, PersonForm, ResetPasswordForm } from "./forms";
 import { AccessToggle } from "./access-forms";
+import { toggleCentral } from "@/app/actions/registration";
 import { canManageAccess } from "@/lib/registration";
 import { DeleteButton } from "@/components/delete";
 import { deletePerson } from "@/app/actions/setup";
@@ -84,6 +85,7 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
                         {p.role !== "admin" && p.canSeeAvailability && <Badge tone="blue" title="May see Book Availability in all Dhams">👁 Availability</Badge>}
                         {p.id === u.id && <Badge tone="green">You</Badge>}
                         {p.isActive ? null : <Badge>Inactive</Badge>}
+                        {p.isCentralStoreSevak && <Badge tone="purple">Central Store Sevak</Badge>}
                         {p.role === "devotee" && p.approvalStatus === "pending" && <Badge tone="amber">Awaiting approval</Badge>}
                         {p.role === "devotee" && p.approvalStatus === "rejected" && <Badge tone="red">Not approved</Badge>}
                         {p.role === "devotee" && p.approvalStatus === "approved" && (
@@ -108,6 +110,12 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
                         <form action={toggleAvailability}>
                           <input type="hidden" name="id" value={p.id} />
                           <button className="btn-secondary btn-sm">{p.canSeeAvailability ? "Remove Availability" : "Allow Availability"}</button>
+                        </form>
+                      )}
+                      {isAdmin && (p.role === "manager" || p.role === "devotee") && p.approvalStatus === "approved" && (
+                        <form action={toggleCentral}>
+                          <input type="hidden" name="id" value={p.id} />
+                          <button className="btn-secondary btn-sm" data-testid="toggle-central">{p.isCentralStoreSevak ? "Remove Central Store Sevak" : "Make Central Store Sevak"}</button>
                         </form>
                       )}
                       {p.id !== u.id && mayManage(p) && (

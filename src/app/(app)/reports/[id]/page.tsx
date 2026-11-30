@@ -6,8 +6,8 @@ import { requireUser } from "@/lib/session";
 import { moneySummary } from "@/lib/stats";
 import { fmtDate, fmtDateTime, inr, num } from "@/lib/format";
 import { PAY_MODE_LABEL, REPORT_STATUS } from "@/lib/terms";
-import { Alert, BookCover, Card, PageHeader, ReportStatus } from "@/components/ui";
-import { ReviewForm } from "./review";
+import { Alert, Badge, BookCover, Card, PageHeader, ReportStatus } from "@/components/ui";
+import { ReopenForm, ReviewForm } from "./review";
 import { VenueBreakdown } from "@/components/venues";
 import { DeleteButton } from "@/components/delete";
 import { deleteReport } from "@/app/actions/reports";
@@ -149,6 +149,8 @@ export default async function ReportDetail({ params }: { params: Promise<{ id: s
                 </p>
                 <p>Reviewed by {reviewer[0]?.name ?? "—"} on {fmtDateTime(r.reviewedAt)}</p>
                 {r.reviewNote && <p className="rounded-xl bg-stone-50 px-3 py-2">“{r.reviewNote}”</p>}
+                {r.revision > 0 && <p data-testid="edited-badge"><Badge tone="amber">Edited {r.revision}×</Badge> by the devotee after sending</p>}
+                {r.status === "approved" && <ReopenForm id={r.id} />}
               </div>
             )}
           </Card>

@@ -19,11 +19,11 @@ import type { Exec } from "./stock";
 type Tx = any;
 export type MovementRow = typeof schema.stockMovement.$inferInsert;
 
-export const SOURCE_LABEL = { external_central: "External Central", temple_store: "Temple Store", unknown: "Unknown / legacy" } as const;
+export const SOURCE_LABEL = { external_central: "External", temple_store: "Temple Store", unknown: "Unknown / legacy" } as const;
 export type Source = keyof typeof SOURCE_LABEL;
 export const SOURCES = ["external_central", "temple_store"] as const;
 
-const LOT_HOLDER = /^(central|dham:\d+|devotee:.+|transit:\d+)$/;
+const LOT_HOLDER = /^(central|dham:\d+|devotee:.+|transit:c?\d+)$/;
 
 /** Balance per lot (null = legacy) of one holder for some books, oldest lot first. */
 async function lotBalances(exec: Exec, holder: string, bookIds: number[]) {

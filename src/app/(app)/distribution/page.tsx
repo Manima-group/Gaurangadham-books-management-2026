@@ -1,6 +1,5 @@
 import { DownloadReport } from "@/components/download";
 import Link from "next/link";
-import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/session";
 import { dhamWise, bookWise, PERIOD_LABEL, type Period } from "@/lib/distribution";
 import { inr, num } from "@/lib/format";
@@ -12,7 +11,8 @@ const PERIODS: Period[] = ["today", "week", "month", "all"];
 export default async function DistributionPage({ searchParams }: { searchParams: Promise<{ period?: string; size?: string }> }) {
   const u = await requireUser("admin", "manager");
   const sp = await searchParams;
-  if (u.role === "manager") redirect(`/distribution/${u.dhamId}${sp.period ? `?period=${sp.period}` : ""}`);
+  // Sector Sevaks see every Dham's book totals and rank; money and names only for their own Dham.
+  const mgr = u.role === "manager";
   const period = (PERIODS.includes(sp.period as Period) ? sp.period : "today") as Period;
   const size = sp.size === "big" || sp.size === "small" ? sp.size : undefined;
   const [rows, books] = await Promise.all([dhamWise(period), bookWise(null, period, size)]);
@@ -47,12 +47,12 @@ export default async function DistributionPage({ searchParams }: { searchParams:
           ]}
         />
       </div>
-      <div className="mb-4"><DownloadReport kind="distribution" params={{ period, size }} /></div>
+      {!mgr && <div className="mb-4"><DownloadReport kind="distribution" params={{ period, size }} /></div>}
       <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatCard label={`Books distributed · ${PERIOD_LABEL[period]}`} value={num(size === "big" ? tot.big : size === "small" ? tot.small : tot.big + tot.small)} tone="green" href="#books" hint="Tap: book names & counts" />
         <StatCard label="📕 Big books" value={num(tot.big)} tone="purple" href={q({ size: "big" })} />
         <StatCard label="📗 Small books" value={num(tot.small)} tone="blue" href={q({ size: "small" })} />
-        <StatCard label="Value" value={inr(tot.amt)} hint={`${tot.people} devotees distributed`} href="#dhams" />
+        {!mgr && <StatCard label="Value" value={inr(tot.amt)} hint={`${tot.people} devotees distributed`} href="#dhams" />}
       </div>
 
       <Card id="dhams" title={`Dhams · ${PERIOD_LABEL[period]}${size ? ` · ${size === "big" ? "Big" : "Small"} books` : ""}`} subtitle="Tap a Dham to see who distributed how many books">
@@ -60,22 +60,30 @@ export default async function DistributionPage({ searchParams }: { searchParams:
           <EmptyState icon="🛕" title="No active Dhams yet." />
         ) : (
           <ul className="space-y-2">
-            {[...rows].sort((a, b) => pick(b) - pick(a)).map((r) => (
-              <li key={r.id}>
-                <Link href={`/distribution/${r.id}?period=${period}${size ? `&size=${size}` : ""}`} className="block rounded-xl border border-stone-200/80 p-3 transition hover:border-brand-300 hover:bg-brand-50/40">
+            {[...rows].sort((a, b) => pick(b) - pick(a)).map((r, i) => {
+              const own = !mgr || r.id === u.dhamId;
+              const body = (<>
                   <div className="flex items-center justify-between gap-3">
-                    <p className="font-semibold">🛕 {r.name}</p>
+                    <p className="font-semibold"><span className="mr-1 text-ink-500">#{i + 1}</span>🛕 {r.name}{mgr && r.id === u.dhamId && <Badge tone="green">Your Dham</Badge>}</p>
                     <p className="font-display text-2xl font-extrabold tabular-nums text-brand-700">{num(pick(r))}</p>
                   </div>
                   <div className="mt-1.5 h-2 rounded-full bg-stone-100">
                     <div className="h-2 rounded-full bg-brand-500" style={{ width: `${(pick(r) / max) * 100}%` }} />
                   </div>
                   <p className="mt-1.5 text-xs text-ink-500">
-                    📕 Big {num(r.period.big)} · 📗 Small {num(r.period.small)} · {inr(r.period.amount)} · {r.period.people} of {r.devotees} devotees <span aria-hidden>›</span>
+                    📕 Big {num(r.period.big)} · 📗 Small {num(r.period.small)}{own && <> · {inr(r.period.amount)} · {r.period.people} of {r.devotees} devotees <span aria-hidden>›</span></>}
                   </p>
-                </Link>
-              </li>
-            ))}
+              </>);
+              return (
+                <li key={r.id} data-testid="dham-row">
+                  {own ? (
+                    <Link href={`/distribution/${r.id}?period=${period}${size ? `&size=${size}` : ""}`} className="block rounded-xl border border-stone-200/80 p-3 transition hover:border-brand-300 hover:bg-brand-50/40">{body}</Link>
+                  ) : (
+                    <div className="rounded-xl border border-stone-200/80 p-3">{body}</div>
+                  )}
+                </li>
+              );
+            })}
           </ul>
         )}
       </Card>
@@ -93,7 +101,7 @@ export default async function DistributionPage({ searchParams }: { searchParams:
                 </div>
                 <div className="text-right">
                   <p className="font-display text-lg font-extrabold tabular-nums">{num(b.qty)}</p>
-                  <p className="text-xs text-ink-500">{inr(b.amt)}</p>
+                  {!mgr && <p className="text-xs text-ink-500">{inr(b.amt)}</p>}
                 </div>
               </li>
             ))}

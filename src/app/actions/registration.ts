@@ -9,7 +9,7 @@ import { z } from "zod";
 import { db, schema } from "@/db";
 import { auth, hashPassword } from "@/lib/auth";
 import { fail, fromZod, ok, type ActionState } from "@/lib/action";
-import { requireUser } from "@/lib/session";
+import { requireApproved, requireUser } from "@/lib/session";
 import { dhamManagers, logActivity, notify } from "@/lib/activity";
 import { canManageAccess, clientIp, INVITE_DAYS, inviteContext, ipHash, newToken, RATE } from "@/lib/registration";
 
@@ -124,7 +124,7 @@ export async function registerDevotee(_: ActionState, fd: FormData): Promise<Act
 
 /* ---------------- Review (approve / reject) ---------------- */
 
-async function audit(userId: string, actorId: string, permission: "approval" | "book_distribution" | "dham_sales_view", oldValue: string | null, newValue: string, reason?: string | null) {
+async function audit(userId: string, actorId: string, permission: "approval" | "book_distribution" | "dham_sales_view" | "central_store", oldValue: string | null, newValue: string, reason?: string | null) {
   await db.insert(schema.accessAudit).values({ userId, actorId, permission, oldValue, newValue, reason: reason || null });
 }
 
@@ -218,4 +218,17 @@ export async function setAccess(_: ActionState, fd: FormData): Promise<ActionSta
     `${label} ${value ? "enabled" : "disabled"} for ${p.name}.`,
     still ? `${p.name} still has ${still}. Nothing was removed — use Take Back Books for the books; they can still hand over money with Submit Money.` : undefined,
   );
+}
+
+/** Chakra Sevak gives / removes the Central Store Sevak permission (any approved person). */
+export async function toggleCentral(fd: FormData) {
+  const u = await requireApproved("admin");
+  const id = String(fd.get("id"));
+  const [p] = await db.select().from(schema.user).where(eq(schema.user.id, id));
+  if (!p || p.approvalStatus !== "approved" || p.role === "admin" || p.role === "contact") return;
+  const value = !p.isCentralStoreSevak;
+  await db.update(schema.user).set({ isCentralStoreSevak: value }).where(eq(schema.user.id, id));
+  await audit(id, u.id, "central_store", p.isCentralStoreSevak ? "on" : "off", value ? "on" : "off", null);
+  await logActivity(u.id, `${u.name} ${value ? "made" : "removed"} ${p.name} ${value ? "a" : "as"} Central Store Sevak`, { dhamId: p.dhamId });
+  revalidatePath("/people");
 }

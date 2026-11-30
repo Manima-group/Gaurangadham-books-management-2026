@@ -25,6 +25,8 @@ export type AppUser = {
   canDistribute: boolean;
   /** Devotees: read-only sales summary of their own Dham. Sevaks always. */
   canViewDhamSales: boolean;
+  /** Central Store Sevak (or Chakra Sevak): Central receive / send. */
+  isCentral: boolean;
 };
 
 export const getUser = cache(async (): Promise<AppUser | null> => {
@@ -52,6 +54,7 @@ export const getUser = cache(async (): Promise<AppUser | null> => {
     approvalStatus: u.approvalStatus,
     canDistribute: u.approvalStatus === "approved" && (u.role !== "devotee" || u.canDistributeBooks),
     canViewDhamSales: u.approvalStatus === "approved" && (u.role === "admin" || u.role === "manager" || (u.role === "devotee" && u.canViewDhamSales)),
+    isCentral: u.approvalStatus === "approved" && (u.role === "admin" || u.isCentralStoreSevak),
   };
 });
 
@@ -101,5 +104,13 @@ export async function requireOutreach(...roles: Role[]): Promise<AppUser> {
   const pendingDevotee = u.approvalStatus === "pending" && u.role === "devotee";
   if (u.approvalStatus !== "approved" && !pendingDevotee) redirect("/dashboard");
   if (!roles.includes(u.role)) redirect("/dashboard?denied=1");
+  return u;
+}
+
+/** Central Store work: a Chakra Sevak, or anyone given the Central Store Sevak permission. */
+export async function requireCentral(): Promise<AppUser> {
+  const u = await getUser();
+  if (!u) redirect("/login");
+  if (!u.isCentral) redirect("/dashboard?denied=1");
   return u;
 }

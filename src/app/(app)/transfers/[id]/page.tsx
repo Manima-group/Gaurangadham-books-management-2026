@@ -11,7 +11,7 @@ import {
   holderUserId, isDevoteeHolder, isSourceManager, ref, remainingOf, toHolderOf,
 } from "@/lib/transfers";
 import { Alert, Badge, Card, PageHeader } from "@/components/ui";
-import { AcceptButton, ApproveForm, CancelButton, DispatchForm, ReceiveForm, ReconcileForm, type LineView } from "../forms";
+import { AcceptButton, ApproveForm, CancelButton, DispatchForm, QuickReceive, ReceiveForm, ReconcileForm, type LineView } from "../forms";
 
 /** One transfer: its books and quantities at every step, who did what and when, and the next action. */
 export default async function TransferPage({ params }: { params: Promise<{ id: string }> }) {
@@ -106,6 +106,11 @@ export default async function TransferPage({ params }: { params: Promise<{ id: s
           <Card title={t.status === "approved" ? "Accept and send" : "Send the books"} subtitle="Enter what you actually send. You can't send more than was approved.">
             {t.status === "approved" && <div className="mb-3"><AcceptButton id={t.id} /></div>}
             <DispatchForm id={t.id} lines={view} />
+          </Card>
+        )}
+        {t.mode !== "standard" && t.status === "sent" && (u.id === t.senderId || canReceive(u, t)) && (
+          <Card title={u.id === t.senderId ? "On the way" : "Did these books reach you?"} subtitle={u.id === t.senderId ? "You can recall them until they are received." : "Tap Yes when you have them. Some missing? Use the form below."}>
+            <QuickReceive id={t.id} lines={view} sender={u.id === t.senderId} />
           </Card>
         )}
         {["sent", "partially_received", "disputed"].includes(t.status) && canReceive(u, t) && (

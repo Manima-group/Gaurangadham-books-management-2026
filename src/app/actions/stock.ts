@@ -5,7 +5,7 @@ import { and, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 import { db, schema } from "@/db";
 import { fail, fromZod, ok, type ActionState } from "@/lib/action";
-import { requireUser } from "@/lib/session";
+import { requireApproved, requireUser } from "@/lib/session";
 import { logActivity, notify, dhamManagers } from "@/lib/activity";
 import { H, holderStock, lockHolders, pendingReportedQty } from "@/lib/stock";
 import { findCampaign } from "@/lib/campaign";
@@ -43,7 +43,8 @@ function summary(lines: { title: string; qty: number }[]) {
 /* ---------------- STEP 2: Receive Books ---------------- */
 
 export async function receiveBooks(_: ActionState, fd: FormData): Promise<ActionState> {
-  const u = await requireUser("admin", "manager");
+  const u = await requireApproved("admin", "manager", "devotee");
+  if (u.role === "devotee" && !u.isCentral) return fail("You can't receive books into a store.");
   const p = z
     .object({
       bookId: z.coerce.number({ invalid_type_error: "Please choose a book." }).int().positive("Please choose a book."),
@@ -58,9 +59,16 @@ export async function receiveBooks(_: ActionState, fd: FormData): Promise<Action
   if (!p.success) return fromZod(p.error);
   const d = p.data;
 
+  // Central: Chakra Sevak or Central Store Sevak. A Sector Sevak receives into their own Dham.
   let dhamId: number | null = null;
-  if (u.role === "manager") dhamId = u.dhamId;
-  else if (d.destination !== "central") dhamId = Number(d.destination);
+  if (d.destination === "central") {
+    if (!u.isCentral) dhamId = u.dhamId;
+  } else if (u.role === "admin") dhamId = Number(d.destination);
+  else if (u.role === "manager") dhamId = u.dhamId;
+  else return fail("You can receive only into the Central Store.");
+  // External books come only through the Central Store.
+  if (dhamId && d.source === "external_central")
+    return fail("External books come only through the Central Store.", "Into a Dham, choose Temple Store — or request the books from Central.", { source: "Temple Store only" });
 
   const [b] = await db.select().from(schema.book).where(eq(schema.book.id, d.bookId));
   if (!b) return fail("Please choose a book from the list.");
@@ -292,6 +300,7 @@ export async function undoMovement(_: ActionState, fd: FormData): Promise<Action
   if (m.reportId) return fail("This came from a daily report.", "Delete that report instead — its stock is reversed with it.");
   if (u.role === "manager" && m.dhamId !== u.dhamId) return fail("This belongs to another Dham.");
   if (u.role === "manager" && m.kind === "assign_dham") return fail("Only the Chakra Sevak can undo books sent to a Dham.");
+  if (m.reference?.startsWith("central:")) return fail("Central shipments can't be undone here.", "Use Books from Central (short copies go back to Central).");
   const err = await db.transaction((tx) => reverseMovements(tx, [id], u.id, `Undone by ${u.name}`));
   if (err) return fail("This can't be undone.", err);
   const [b] = await db.select({ title: schema.book.title }).from(schema.book).where(eq(schema.book.id, m.bookId));
