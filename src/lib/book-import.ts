@@ -13,7 +13,7 @@ export const COLUMNS = [
   { key: "language", header: "Language", required: true, example: "English", help: "e.g. English, Telugu, Hindi." },
   { key: "price", header: "Price (₹)", required: true, example: 350, help: "Price for one copy in rupees, e.g. 350 or 120.50." },
   { key: "sku", header: "Book Code", required: false, example: "BG-EN", help: "Short unique code. Leave empty to create one automatically." },
-  { key: "size", header: "Size", required: false, example: "Big", help: "Big or Small. Empty = Small." },
+  { key: "size", header: "Size", required: true, example: "Big", help: "Big or Small. Required." },
   { key: "qty", header: "Copies Received", required: false, example: 50, help: "Copies that arrived now. They are added to the Central Store. Empty = 0." },
   { key: "source", header: "Stock Source", required: false, example: "Temple Store", help: "Needed when Copies Received is more than 0: Temple Store or External Central." },
   { key: "coverUrl", header: "Cover Image URL", required: false, example: "", help: "Optional link to a picture of the cover (https://…)." },
@@ -161,7 +161,8 @@ export function checkRows(raw: RawRow[], existing: Existing[]): PreviewRow[] {
     else if (pricePaise > 10_000_000) errors.push("Price looks too high");
     const sizeRaw = (r.size ?? "").toLowerCase();
     const size = sizeRaw.startsWith("b") ? "big" : "small";
-    if (sizeRaw && !["big", "small", "b", "s", "big book", "small book"].includes(sizeRaw)) errors.push(`Size “${r.size}” must be Big or Small`);
+    if (!sizeRaw) errors.push("Size is missing — write Big or Small");
+    else if (!["big", "small", "b", "s", "big book", "small book"].includes(sizeRaw)) errors.push(`Size “${r.size}” must be Big or Small`);
     const qtyRaw = (r.qty ?? "").replace(/,/g, "");
     const qty = qtyRaw ? Number(qtyRaw) : 0;
     if (qtyRaw && (!Number.isInteger(qty) || qty < 0)) errors.push(`Copies Received “${r.qty}” must be a whole number`);

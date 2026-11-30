@@ -33,7 +33,7 @@ export function BookForm({ book }: { book?: Book }) {
               ] as const).map(([v, l, eg]) => (
                 <label key={v} className="flex cursor-pointer flex-col rounded-xl border border-stone-300 bg-white px-3 py-2.5 has-[:checked]:border-brand-500 has-[:checked]:bg-brand-50 has-[:checked]:ring-2 has-[:checked]:ring-brand-200">
                   <span className="flex items-center gap-2 font-semibold">
-                    <input type="radio" name="size" value={v} defaultChecked={(book?.size ?? "small") === v} className="h-4 w-4 accent-brand-600" />
+                    <input type="radio" name="size" value={v} defaultChecked={book?.size === v} className="h-4 w-4 accent-brand-600" />
                     {l}
                   </span>
                   <span className="mt-0.5 text-xs text-ink-500">{eg}</span>

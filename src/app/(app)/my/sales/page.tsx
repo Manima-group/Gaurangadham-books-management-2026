@@ -5,13 +5,14 @@ import { requireUser } from "@/lib/session";
 import { devoteeBooks } from "@/lib/devotee";
 import { addDays, fmtDate, inr, num, todayIST } from "@/lib/format";
 import { REPORT_STATUS } from "@/lib/terms";
+import { canAuthorEdit } from "@/lib/report-edit";
 import { Alert, Card, EmptyState, PageHeader, ReportStatus } from "@/components/ui";
 import { DeleteButton } from "@/components/delete";
 import { deleteReport } from "@/app/actions/reports";
 import { SalesForm, type VenueInit } from "./form";
 import { VenueBreakdown } from "@/components/venues";
 
-export default async function SalesPage({ searchParams }: { searchParams: Promise<{ date?: string }> }) {
+export default async function SalesPage({ searchParams }: { searchParams: Promise<{ date?: string; edit?: string }> }) {
   const u = await requireUser("devotee", "manager");
   const sp = await searchParams;
   const today = todayIST();
@@ -37,7 +38,16 @@ export default async function SalesPage({ searchParams }: { searchParams: Promis
         db.select().from(schema.dailyReportVenue).where(eq(schema.dailyReportVenue.reportId, report.id)).orderBy(asc(schema.dailyReportVenue.sort)),
       ])
     : [[], []];
-  const locked = report && (report.status === "submitted" || report.status === "approved");
+  const sent = report && (report.status === "submitted" || report.status === "approved");
+  let editable = false;
+  if (sent) {
+    const [[d0], [closed]] = await Promise.all([
+      db.select({ checks: schema.dham.sevakChecksSales }).from(schema.dham).where(eq(schema.dham.id, report.dhamId)),
+      db.select({ id: schema.dailyClosing.id }).from(schema.dailyClosing).where(and(eq(schema.dailyClosing.dhamId, report.dhamId), eq(schema.dailyClosing.closingDate, date))),
+    ]);
+    editable = canAuthorEdit({ reportDate: date, today, sevakChecks: u.role === "devotee" && !!d0?.checks, dayClosed: !!closed });
+  }
+  const locked = sent && !(editable && sp.edit === "1");
   const titles = lines.length
     ? new Map((await db.select().from(schema.book).where(inArray(schema.book.id, [...new Set(lines.map((l) => l.bookId))]))).map((b) => [b.id, `${b.title} (${b.language})`]))
     : new Map<number, string>();
@@ -75,6 +85,7 @@ export default async function SalesPage({ searchParams }: { searchParams: Promis
         <div className="mt-4 flex flex-wrap items-center gap-2">
           <Link href="/my/books" className="btn-primary">📚 See my books</Link>
           <Link href="/my/money" className="btn-secondary">💰 Hand over money</Link>
+          {editable && <Link href={`/my/sales?date=${date}&edit=1`} className="btn-secondary" data-testid="edit-report">✏️ Edit this report</Link>}
           {(report.status === "submitted" || u.role === "manager") && (
             <DeleteButton action={deleteReport} id={report.id} label="Delete this report" confirm={report.status === "approved" ? "Delete? Stock goes back to you." : "Delete this report? You can add it again."} />
           )}
@@ -87,7 +98,11 @@ export default async function SalesPage({ searchParams }: { searchParams: Promis
   const inReport = new Set(lines.map((l) => l.bookId));
   const usable = books
     .filter((b) => b.available > 0 || inReport.has(b.id))
-    .map((b) => ({ id: b.id, title: b.title, language: b.language, coverUrl: b.coverUrl, pricePaise: b.pricePaise, available: Math.max(b.available, 0), size: b.size }));
+    .map((b) => {
+      // Editing an approved report: its own copies come back to you before the new numbers are applied.
+      const back = report?.status === "approved" ? lines.filter((l) => l.bookId === b.id).reduce((a, l) => a + l.soldQty + l.returnedQty + l.damagedQty, 0) : 0;
+      return { id: b.id, title: b.title, language: b.language, coverUrl: b.coverUrl, pricePaise: b.pricePaise, available: Math.max(b.available, 0) + back, size: b.size };
+    });
 
   // Rebuild places for a saved draft / report sent back for changes
   const initVenues: VenueInit[] = venues.map((v) => ({
@@ -108,6 +123,10 @@ export default async function SalesPage({ searchParams }: { searchParams: Promis
           <Alert tone="amber" title={report.status === "rejected" ? "Your Sector Sevak rejected this report" : "Your Sector Sevak asked for changes"}>
             {report.reviewNote ? <>“{report.reviewNote}”. </> : null}Please fix and send again.
           </Alert>
+        </div>
+      ) : sent ? (
+        <div className="mb-4">
+          <Alert tone="blue" title="Editing your sent report ✏️">Change the numbers and press Send. Your books update to the new numbers.</Alert>
         </div>
       ) : report?.status === "draft" ? (
         <div className="mb-4">

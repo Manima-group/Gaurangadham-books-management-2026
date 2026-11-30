@@ -119,6 +119,10 @@ export const dham = pgTable("dham", {
   city: text("city"),
   address: text("address"),
   isActive: boolean("is_active").notNull().default(true),
+  /** ON: devotees' daily sales wait for Sector Sevak approval (old flow). OFF (default): recorded at once. */
+  sevakChecksSales: boolean("sevak_checks_sales").notNull().default(false),
+  /** ON: devotee-to-devotee transfers use request → approve → send → receive. OFF (default): Quick Send. */
+  transfersNeedApproval: boolean("transfers_need_approval").notNull().default(false),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 
@@ -236,6 +240,8 @@ export const dailyReport = pgTable(
     reviewedAt: timestamp("reviewed_at"),
     submittedAt: timestamp("submitted_at"),
     createdAt: timestamp("created_at").notNull().defaultNow(),
+    /** How many times the devotee/Sevak edited it after sending. */
+    revision: integer("revision").notNull().default(0),
     updatedAt: timestamp("updated_at").notNull().defaultNow(),
   },
   (t) => [
@@ -245,6 +251,21 @@ export const dailyReport = pgTable(
     index("report_date_idx").on(t.reportDate),
     index("report_campaign_idx").on(t.campaignId),
   ],
+);
+
+/** Before/after of every edit to a sent report. */
+export const dailyReportRevision = pgTable(
+  "daily_report_revision",
+  {
+    id: serial("id").primaryKey(),
+    reportId: integer("report_id").notNull(),
+    revision: integer("revision").notNull(),
+    editedBy: text("edited_by").notNull(),
+    before: jsonb("before").notNull(),
+    after: jsonb("after").notNull(),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (t) => [index("drr_report_idx").on(t.reportId)],
 );
 
 export const dailyReportLine = pgTable(
@@ -427,9 +448,13 @@ export const dhamTransfer = pgTable(
     receivedBy: text("received_by"),
     receivedAt: timestamp("received_at"),
     closedBy: text("closed_by"), // declined / cancelled / completed by
+    /** standard = request/approve flow; quick = devotee Quick Send; return = devotee returns books to the Dham. */
+    mode: text("mode", { enum: ["standard", "quick", "return"] }).notNull().default("standard"),
+    /** One key per filled Quick Send form: a double tap or replay is saved once. */
+    clientKey: text("client_key"),
     closedAt: timestamp("closed_at"),
   },
-  (t) => [index("dt_from_idx").on(t.fromDhamId, t.status), index("dt_to_idx").on(t.toDhamId, t.status), index("dt_status_idx").on(t.status)],
+  (t) => [index("dt_from_idx").on(t.fromDhamId, t.status), index("dt_to_idx").on(t.toDhamId, t.status), index("dt_status_idx").on(t.status), uniqueIndex("dt_client_key_uq").on(t.requestedBy, t.clientKey)],
 );
 
 export const dhamTransferLine = pgTable(
