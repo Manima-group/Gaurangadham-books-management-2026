@@ -832,3 +832,28 @@ export const stallEvent = pgTable(
   },
   (t) => [index("stall_event_idx").on(t.stallId)],
 );
+
+/* Sankalp: each Dham's book commitment for a Distribution Drive. Locked once the Drive starts. */
+export const dhamSankalp = pgTable(
+  "dham_sankalp",
+  {
+    id: serial("id").primaryKey(),
+    campaignId: integer("campaign_id").notNull(),
+    dhamId: integer("dham_id").notNull(),
+    bigTarget: integer("big_target").notNull(),
+    smallTarget: integer("small_target").notNull(),
+    setBy: text("set_by").notNull(),
+    setAt: timestamp("set_at").notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("sankalp_campaign_dham_uq").on(t.campaignId, t.dhamId)],
+);
+
+export const dhamSankalpAudit = pgTable("dham_sankalp_audit", {
+  id: serial("id").primaryKey(),
+  sankalpId: integer("sankalp_id").notNull(),
+  actorId: text("actor_id").notNull(),
+  oldValue: jsonb("old_value"),
+  newValue: jsonb("new_value").notNull(),
+  reason: text("reason"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
