@@ -11,6 +11,8 @@ type R = Record<string, unknown>;
 const rows = async <T = R>(q: SQL) => (await db.execute(q)) as unknown as T[];
 const TONE: Record<Source, "blue" | "purple" | "gray"> = { external_central: "blue", temple_store: "purple", unknown: "gray" };
 const SRC = sql`coalesce(l.source, 'unknown')`;
+/** Where a movement really started: copies arriving from "on the way" count from their sender, so a hand-over inside one Dham is not an arrival. */
+const ORIGIN = sql`(case when m.from_holder ~ '^transit:[0-9]+$' then (select t.from_holder from dham_transfer t where t.id = substring(m.from_holder from 9)::int) else m.from_holder end)`;
 
 /**
  * Stock by source (External Central / Temple Store / Unknown legacy). Sector Sevak: own Dham and its devotees.
@@ -32,29 +34,40 @@ export default async function SourcesPage({ searchParams }: { searchParams: Prom
   const srcF = source ? sql`and ${SRC} = ${source}` : sql``;
   const dateF = sql`${from ? sql`and m.movement_date >= ${from}` : sql``} ${to ? sql`and m.movement_date <= ${to}` : sql``}`;
 
-  const [balance, flows, dhams] = await Promise.all([
+  const [balance, flows, leftRows, dhams] = await Promise.all([
     rows<{ source: Source; place: string; qty: number }>(sql`
       select ${SRC} source,
-        case when h.holder = 'central' then 'Central store' when h.holder like 'dham:%' then 'Dham store' when h.holder like 'devotee:%' then 'With devotees' else 'In transit' end
+        case when h.holder = 'central' then 'Central store' when h.holder like 'dham:%' then 'Dham store' when h.holder like 'devotee:%' then 'With devotees' else 'On the way' end
           || case when h.holder <> 'central' and l.received_into = 'central' then ' · via Central' when h.holder <> 'central' and l.id is not null then ' · direct' else '' end place,
         sum(h.qty)::int qty
       from (
         select m.to_holder holder, m.lot_id, m.qty from stock_movement m
         union all select m.from_holder, m.lot_id, -m.qty from stock_movement m
       ) h left join stock_lot l on l.id = h.lot_id
-      where h.holder ~ '^(central|dham:|devotee:|transit:)' and ${inScope(sql`h.holder`)} ${srcF}
+      where h.holder ~ '^(central|dham:|devotee:|transit:)' and ${inScope(sql`(case when h.holder ~ '^transit:[0-9]+$' then (select t.from_holder from dham_transfer t where t.id = substring(h.holder from 9)::int) else h.holder end)`)} ${srcF}
       group by 1, 2 having sum(h.qty) <> 0 order by 1, 2`),
-    rows<{ source: Source; title: string; received: number; sold: number; damaged: number; moved: number }>(sql`
-      select ${SRC} source, b.title,
-        sum(case when m.kind = 'received' and ${inScope(sql`m.to_holder`)} then m.qty else 0 end)::int received,
+    rows<{ source: Source; bookId: number; title: string; language: string | null; came: number; sold: number; damaged: number; moved: number }>(sql`
+      select ${SRC} source, b.id "bookId", b.title, b.language,
+        sum(case when ${dhamId == null ? sql`m.kind = 'received'` : sql`${inScope(sql`m.to_holder`)} and not ${inScope(ORIGIN)}`} then m.qty else 0 end)::int came,
         sum(case when m.to_holder = 'sold' and ${inScope(sql`m.from_holder`)} then m.qty else 0 end)::int sold,
         sum(case when m.to_holder = 'damaged' and ${inScope(sql`m.from_holder`)} then m.qty else 0 end)::int damaged,
-        sum(case when m.kind in ('transfer_out','transfer_in','stall_transfer') and ${inScope(sql`m.from_holder`)} then m.qty else 0 end)::int moved
+        sum(case when m.kind in ('transfer_out','stall_transfer') and m.from_holder <> 'central' and ${inScope(sql`m.from_holder`)} then m.qty else 0 end)::int moved
       from stock_movement m join book b on b.id = m.book_id left join stock_lot l on l.id = m.lot_id
       where m.kind <> 'correction' and m.reversed_by is null ${srcF} ${dateF}
-      group by 1, 2 having sum(m.qty) > 0 order by 2, 1 limit 500`),
+      group by 1, 2, 3, 4 having sum(m.qty) > 0 order by 3, 4, 1 limit 500`),
+    // Copies left now, per book and source (same holders as "Copies in hand now").
+    rows<{ source: Source; bookId: number; qty: number }>(sql`
+      select ${SRC} source, h.book_id "bookId", sum(h.qty)::int qty
+      from (
+        select m.to_holder holder, m.lot_id, m.book_id, m.qty from stock_movement m
+        union all select m.from_holder, m.lot_id, m.book_id, -m.qty from stock_movement m
+      ) h left join stock_lot l on l.id = h.lot_id
+      where h.holder ~ '^(central|dham:|devotee:|transit:)' and ${inScope(sql`(case when h.holder ~ '^transit:[0-9]+$' then (select t.from_holder from dham_transfer t where t.id = substring(h.holder from 9)::int) else h.holder end)`)} ${srcF}
+      group by 1, 2`),
     u.role === "admin" ? activeDhams() : Promise.resolve([]),
   ]);
+  const left = new Map(leftRows.map((r) => [`${r.source}:${r.bookId}`, Number(r.qty)]));
+  const bookRows = flows.filter((f) => f.came || f.sold || f.damaged || f.moved || left.get(`${f.source}:${f.bookId}`));
   const totals = (["external_central", "temple_store", "unknown"] as Source[]).map((s) => ({ s, qty: balance.filter((b) => b.source === s).reduce((a, b) => a + Number(b.qty), 0) }));
 
   return (
@@ -72,18 +85,25 @@ export default async function SourcesPage({ searchParams }: { searchParams: Prom
       <div className="mb-4 grid grid-cols-3 gap-3" data-testid="source-totals">
         {totals.map((t) => <StatCard key={t.s} label={`In hand · ${SOURCE_LABEL[t.s]}`} value={num(t.qty)} />)}
       </div>
-      <div className="grid gap-4 lg:grid-cols-5">
-        <Card title="Copies in hand now" className="lg:col-span-2 lg:self-start">
+      <div className="grid gap-4">
+        <Card title="Copies in hand now">
           {balance.length === 0 ? <EmptyState icon="📦" title="No stock." /> : (
             <table className="data-table"><thead><tr><th>Source</th><th>Where</th><th className="text-right">Copies</th></tr></thead>
               <tbody>{balance.map((b, i) => <tr key={i}><td><Badge tone={TONE[b.source]}>{SOURCE_LABEL[b.source]}</Badge></td><td>{b.place}</td><td className="text-right">{num(b.qty)}</td></tr>)}</tbody></table>
           )}
         </Card>
-        <Card title="By book" subtitle={from || to ? "In the chosen dates" : "All time"} className="lg:col-span-3">
-          {flows.length === 0 ? <EmptyState icon="📚" title="Nothing in this period." /> : (
-            <div className="overflow-x-auto"><table className="data-table" data-testid="source-books"><thead><tr><th>Book</th><th>Source</th><th className="text-right">Received</th><th className="text-right">Sold</th><th className="text-right">Damaged</th><th className="text-right">Moved</th></tr></thead>
-              <tbody>{flows.map((f, i) => <tr key={i}><td>{f.title}</td><td><Badge tone={TONE[f.source]}>{SOURCE_LABEL[f.source]}</Badge></td><td className="text-right">{num(f.received)}</td><td className="text-right">{num(f.sold)}</td><td className="text-right">{num(f.damaged)}</td><td className="text-right">{num(f.moved)}</td></tr>)}</tbody></table></div>
-          )}
+        <Card title="By book" subtitle={from || to ? "In the chosen dates" : "All time"}>
+          {bookRows.length === 0 ? <EmptyState icon="📚" title="Nothing in this period." /> : (<>
+            <div className="overflow-x-auto"><table className="data-table" data-testid="source-books"><thead><tr><th>Book</th><th>Source</th>
+              <th className="text-right" title={dhamId == null ? "Received from outside" : "Came into this Dham: from Central, Temple Store or another Dham"}>Came in</th>
+              <th className="text-right">Sold</th><th className="text-right">Damaged</th>
+              <th className="text-right" title="Passed from one devotee or Dham to another. Still in stock, just with someone else.">Passed on</th>
+              <th className="text-right" title="Copies left right now">Left now</th></tr></thead>
+              <tbody>{bookRows.map((f, i) => <tr key={i}><td>{f.title}{f.language ? <span className="text-ink-500"> ({f.language})</span> : null}</td><td><Badge tone={TONE[f.source]}>{SOURCE_LABEL[f.source]}</Badge></td>
+                <td className="text-right">{num(f.came)}</td><td className="text-right">{num(f.sold)}</td><td className="text-right">{num(f.damaged)}</td><td className="text-right">{num(f.moved)}</td>
+                <td className="text-right font-bold" data-testid="left-now">{num(left.get(`${f.source}:${f.bookId}`) ?? 0)}</td></tr>)}</tbody></table></div>
+            <p className="mt-2 text-xs text-ink-500">Came in − Sold − Damaged = Left now. Passed on = handed from one devotee to another (still in stock). Left now is always today; the other columns follow the chosen dates.</p>
+          </>)}
         </Card>
       </div>
     </>
