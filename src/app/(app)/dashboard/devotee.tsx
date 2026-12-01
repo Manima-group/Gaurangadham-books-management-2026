@@ -9,8 +9,8 @@ import { Alert, EmptyState, ReportStatus } from "@/components/ui";
 import { QueuedToday } from "@/components/queued-today";
 import { BookList, BookTotals } from "@/components/mybooks";
 import { listTransfers, needsMe } from "@/lib/transfers";
-import { myDhamSankalp } from "@/lib/sankalp";
 import { contactStats } from "@/lib/outreach";
+import { SankalpBoard } from "@/components/sankalp-board";
 
 export async function DevoteeDashboard({ user }: { user: AppUser }) {
   const today = todayIST();
@@ -29,7 +29,6 @@ export async function DevoteeDashboard({ user }: { user: AppUser }) {
     contactStats(user, {}, true), // own records only (collector_id = me)
   ]);
   const myTurn = transfers.rows.filter((t) => needsMe(user, t));
-  const sankalp = user.dhamId ? await myDhamSankalp(user.dhamId) : null;
   const sent = todayReport && todayReport.status !== "draft";
   const needsFix = todayReport?.status === "changes_required" || todayReport?.status === "rejected";
   const toHand = Math.max(money.collected - money.submitted, 0);
@@ -66,11 +65,7 @@ export async function DevoteeDashboard({ user }: { user: AppUser }) {
         </div>
       )}
 
-      {sankalp && (
-        <p className="rounded-2xl bg-brand-50 px-4 py-3 text-sm text-ink-900 ring-1 ring-brand-200" data-testid="home-sankalp">
-          🏆 {sankalp.name} — <b>{sankalp.pct}%</b> of sankalp · Rank {sankalp.rank} of {sankalp.of} <span className="text-ink-500">({sankalp.drive})</span>
-        </p>
-      )}
+      {user.dhamId && <SankalpBoard dhamId={user.dhamId} />}
       {myTurn.length > 0 && (
         <Link href="/transfers" className="flex items-center gap-3 rounded-2xl bg-amber-50 p-4 ring-1 ring-amber-200" data-testid="transfer-todo">
           <span aria-hidden className="text-2xl">🚚</span>
