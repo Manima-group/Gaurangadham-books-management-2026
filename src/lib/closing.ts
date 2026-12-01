@@ -16,7 +16,14 @@ export async function computeClosing(dhamId: number, date: string) {
   ]);
   const openingQty = total(opening);
   const closingQty = total(closing);
-  const expectedClosing = openingQty + moves.received - moves.sold - moves.damaged - moves.transfer_out;
+  const expectedClosing =
+    openingQty + moves.received - moves.sold - moves.damaged - moves.transfer_out - moves.returned_temple;
+  // End-of-drive returns to Central leave as transfer_out to transit:r<id>; show them apart from Dham transfers.
+  const [rc] = (await db.execute(sql`
+    select coalesce(sum(qty),0)::int as qty from stock_movement
+    where dham_id = ${dhamId} and movement_date = ${date} and kind = 'transfer_out'
+      and to_holder like 'transit:r%' and reversed_by is null`)) as unknown as { qty: number }[];
+  const returnedCentral = Number(rc?.qty ?? 0);
 
   const reports = await db
     .select({
@@ -88,7 +95,8 @@ export async function computeClosing(dhamId: number, date: string) {
       sold: moves.sold,
       returned: moves.returned,
       damaged: moves.damaged,
-      transferredOut: moves.transfer_out,
+      transferredOut: moves.transfer_out - returnedCentral,
+      endReturned: returnedCentral + moves.returned_temple,
       closing: closingQty,
       expectedClosing,
       pendingSold: waiting.reduce((a, r) => a + r.totalSold, 0),

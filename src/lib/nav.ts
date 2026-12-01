@@ -21,6 +21,7 @@ export const NAV: Record<Role, NavItem[]> = {
     { href: "/books", label: "Books & Prices", icon: "📚", group: "Books" },
     { href: "/stalls", label: "Shared Book Stall", icon: "🎪", group: "Books" },
     { href: "/stock/sources", label: "Stock Sources", icon: "🏷️", group: "Books" },
+    { href: "/returns", label: "End of Drive Returns", icon: "📦", group: "Books" },
     { href: "/contacts", label: "Outreach Contacts", icon: "📇", group: "Outreach" },
     { href: "/contacts/reports", label: "Outreach Reports", icon: "📈", group: "Outreach" },
     { href: "/people", label: "Sevaks & Devotees", icon: "👥", group: "Setup" },
@@ -47,6 +48,7 @@ export const NAV: Record<Role, NavItem[]> = {
     { href: "/transfers", label: "Books Transfer", icon: "🚚", group: "Books" },
     { href: "/stalls", label: "Shared Book Stall", icon: "🎪", group: "Books" },
     { href: "/stock/sources", label: "Stock Sources", icon: "🏷️", group: "Books" },
+    { href: "/returns", label: "End of Drive Returns", icon: "📦", group: "Books" },
     { href: "/contacts", label: "Outreach Contacts", icon: "📇", group: "Outreach" },
     { href: "/contacts/reports", label: "Outreach Reports", icon: "📈", group: "Outreach" },
     { href: "/my/sales", label: "My Sales", icon: "🛍️", group: "My own distribution" },
@@ -103,6 +105,7 @@ export function navFor(u: { role: Role; canSeeAvailability: boolean; approvalSta
     items.push(
       { href: "/central", label: "Central Store", short: "Central", icon: "🏬", group: "Central Store", mobile: u.role === "devotee" && !u.canDistribute },
       { href: "/stock/receive", label: "Receive into Central", icon: "📥", group: "Central Store" },
+      { href: "/returns", label: "Returns to Central", icon: "📦", group: "Central Store" },
     );
   if (u.role === "manager") items.push({ href: "/central/request", label: "Books from Central", icon: "🚚", group: "Books" });
   return items.filter((i, k) => items.findIndex((j) => j.href === i.href) === k);
