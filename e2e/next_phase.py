@@ -110,7 +110,7 @@ with sync_playwright() as p:
     check("SK change audited", q("select count(*) from dham_sankalp_audit where reason='Correction'") == "1")
     go(m, "/sankalp"); first = m.locator("[data-testid=sankalp-row]").first.inner_text()
     check("SK leaderboard ranks Hyderabad with %", "Hyderabad" in first and "%" in first, first[:80])
-    go(gov, "/dashboard"); check("SK devotee Home line", gov.locator("[data-testid=home-sankalp]").count() == 1)
+    go(gov, "/dashboard"); check("SK devotee Home bars", gov.locator("[data-testid=overview-sankalp]").count() == 1 and "Your Dham" in gov.locator("[data-testid=overview-sankalp]").inner_text())
 
     # Central Store
     w = "9000000003"
