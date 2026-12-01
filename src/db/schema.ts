@@ -179,7 +179,7 @@ export const stockMovement = pgTable(
   {
     id: serial("id").primaryKey(),
     kind: text("kind", {
-      enum: ["received", "assign_dham", "assign_devotee", "sold", "returned", "damaged", "correction", "transfer_out", "transfer_in", "transfer_return", "transfer_loss", "stall_transfer"],
+      enum: ["received", "assign_dham", "assign_devotee", "sold", "returned", "damaged", "correction", "transfer_out", "transfer_in", "transfer_return", "transfer_loss", "stall_transfer", "returned_temple"],
     }).notNull(),
     bookId: integer("book_id").notNull(),
     qty: integer("qty").notNull(),
@@ -902,6 +902,40 @@ export const centralShipment = pgTable(
 export const centralShipmentLine = pgTable("central_shipment_line", {
   id: serial("id").primaryKey(),
   shipmentId: integer("shipment_id").notNull(),
+  bookId: integer("book_id").notNull(),
+  qtySent: integer("qty_sent").notNull(),
+  qtyReceived: integer("qty_received").notNull().default(0),
+  qtyShort: integer("qty_short").notNull().default(0),
+  qtyDamaged: integer("qty_damaged").notNull().default(0),
+});
+
+/* ------------------------------------------------------------------ */
+/* End of Drive: a Dham returns leftover books to Central or the Temple */
+/* ------------------------------------------------------------------ */
+
+/** One return from a Dham. To Central: on the way until the Central Store Sevak confirms. To Temple: recorded at once. */
+export const dhamReturn = pgTable(
+  "dham_return",
+  {
+    id: serial("id").primaryKey(),
+    dhamId: integer("dham_id").notNull(),
+    target: text("target", { enum: ["central", "temple"] }).notNull(),
+    status: text("status", { enum: ["on_the_way", "received", "partly_received", "recorded"] }).notNull(),
+    reference: text("reference"),
+    note: text("note"),
+    clientKey: text("client_key"),
+    sentBy: text("sent_by").notNull(),
+    sentAt: timestamp("sent_at").notNull().defaultNow(),
+    receivedBy: text("received_by"),
+    receivedAt: timestamp("received_at"),
+    receiveNote: text("receive_note"),
+  },
+  (t) => [uniqueIndex("dr_client_key_uq").on(t.sentBy, t.clientKey), index("dr_dham_idx").on(t.dhamId, t.status)],
+);
+
+export const dhamReturnLine = pgTable("dham_return_line", {
+  id: serial("id").primaryKey(),
+  returnId: integer("return_id").notNull(),
   bookId: integer("book_id").notNull(),
   qtySent: integer("qty_sent").notNull(),
   qtyReceived: integer("qty_received").notNull().default(0),

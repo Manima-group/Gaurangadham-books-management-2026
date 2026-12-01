@@ -153,6 +153,7 @@ export async function movementTotals(f: {
     transfer_out: 0,
     transfer_return: 0,
     transfer_loss: 0,
+    returned_temple: 0,
   };
   for (const x of r) out[x.kind] = Number(x.qty);
   // For one Dham, "received" means: arrived directly at the Dham + sent from the central store + from other Dhams.

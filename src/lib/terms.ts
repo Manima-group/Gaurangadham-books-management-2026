@@ -78,6 +78,7 @@ export const MOVEMENT_LABEL: Record<string, string> = {
   transfer_return: "Books Transfer — returned to sender",
   transfer_loss: "Books Transfer — written off",
   stall_transfer: "Shared stall — handed to another devotee",
+  returned_temple: "End of drive — returned to the Temple Store",
 };
 
 export const SIZE_LABEL: Record<string, string> = { big: "Big book", small: "Small book" };

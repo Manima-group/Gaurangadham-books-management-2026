@@ -23,24 +23,26 @@ export const SOURCE_LABEL = { external_central: "External", temple_store: "Templ
 export type Source = keyof typeof SOURCE_LABEL;
 export const SOURCES = ["external_central", "temple_store"] as const;
 
-const LOT_HOLDER = /^(central|dham:\d+|devotee:.+|transit:c?\d+)$/;
+const LOT_HOLDER = /^(central|dham:\d+|devotee:.+|transit:[cr]?\d+)$/;
+
+type LotBal = { lot: number | null; source: Source; qty: number };
 
 /** Balance per lot (null = legacy) of one holder for some books, oldest lot first. */
-async function lotBalances(exec: Exec, holder: string, bookIds: number[]) {
-  if (!bookIds.length) return new Map<number, { lot: number | null; qty: number }[]>();
+export async function lotBalances(exec: Exec, holder: string, bookIds: number[]) {
+  if (!bookIds.length) return new Map<number, LotBal[]>();
   const r = (await exec.execute(sql`
-    select m.book_id, m.lot_id, sum(case when m.to_holder = ${holder} then m.qty else -m.qty end)::int as qty
-    from stock_movement m
+    select m.book_id, m.lot_id, coalesce(l.source, 'unknown') as source, sum(case when m.to_holder = ${holder} then m.qty else -m.qty end)::int as qty
+    from stock_movement m left join stock_lot l on l.id = m.lot_id
     where (m.to_holder = ${holder} or m.from_holder = ${holder})
       and m.book_id in (${sql.join(bookIds.map((b) => sql`${b}`), sql`, `)})
-    group by m.book_id, m.lot_id
+    group by m.book_id, m.lot_id, l.source
     having sum(case when m.to_holder = ${holder} then m.qty else -m.qty end) <> 0
-    order by m.book_id, m.lot_id nulls first`)) as unknown as { book_id: number; lot_id: number | null; qty: number }[];
-  const out = new Map<number, { lot: number | null; qty: number }[]>();
+    order by m.book_id, m.lot_id nulls first`)) as unknown as { book_id: number; lot_id: number | null; source: Source; qty: number }[];
+  const out = new Map<number, LotBal[]>();
   for (const x of r) {
     const k = Number(x.book_id);
     if (!out.has(k)) out.set(k, []);
-    out.get(k)!.push({ lot: x.lot_id == null ? null : Number(x.lot_id), qty: Number(x.qty) });
+    out.get(k)!.push({ lot: x.lot_id == null ? null : Number(x.lot_id), source: x.source, qty: Number(x.qty) });
   }
   return out;
 }
@@ -51,10 +53,10 @@ async function lotBalances(exec: Exec, holder: string, bookIds: number[]) {
  * Callers must already hold the stock locks (lockHolders) and have checked quantities.
  * Returns the inserted ids in order.
  */
-export async function insertMovements(tx: Tx, rows: MovementRow[]): Promise<number[]> {
+export async function insertMovements(tx: Tx, rows: MovementRow[], opts: { sources?: Source[] } = {}): Promise<number[]> {
   if (!rows.length) return [];
   // Remaining lot balances, per holder|book, consumed as we go (several rows can take from the same place).
-  const cache = new Map<string, { lot: number | null; qty: number }[]>();
+  const cache = new Map<string, LotBal[]>();
   const need = new Map<string, Set<number>>();
   for (const r of rows) {
     if (r.lotId !== undefined && r.lotId !== null) continue;
@@ -64,7 +66,8 @@ export async function insertMovements(tx: Tx, rows: MovementRow[]): Promise<numb
   }
   for (const [holder, books] of need) {
     const bal = await lotBalances(tx, holder, [...books]);
-    for (const b of books) cache.set(`${holder}|${b}`, (bal.get(b) ?? []).filter((x) => x.qty > 0));
+    // opts.sources: take only copies of these sources (still oldest first), e.g. End of Drive returns.
+    for (const b of books) cache.set(`${holder}|${b}`, (bal.get(b) ?? []).filter((x) => x.qty > 0 && (!opts.sources || opts.sources.includes(x.source))));
   }
   const out: MovementRow[] = [];
   for (const r of rows) {

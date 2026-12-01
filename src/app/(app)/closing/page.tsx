@@ -59,6 +59,7 @@ export default async function ClosingPage({ searchParams }: { searchParams: Prom
             <Row k="Books returned to Dham" v={num(f.book.returned)} muted tip="Moved from devotees back to the store. Does not change the Dham total." />
             <Row k="− Damaged / lost books" v={num(f.book.damaged)} />
             {f.book.transferredOut > 0 && <Row k="− Sent to other Dhams" v={num(f.book.transferredOut)} />}
+            {f.book.endReturned > 0 && <Row k="− Returned at end of drive" v={num(f.book.endReturned)} tip="Sent back to the Central Store or the Temple Store." />}
             <Row k="= Closing books" v={num(f.book.closing)} strong />
           </dl>
           {f.book.pendingSold > 0 && <p className="mt-2 text-sm text-sky-800">{num(f.book.pendingSold)} more books are in reports still being reviewed.</p>}

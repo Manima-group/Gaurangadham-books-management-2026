@@ -12,7 +12,8 @@ const rows = async <T = R>(q: SQL) => (await db.execute(q)) as unknown as T[];
 const TONE: Record<Source, "blue" | "purple" | "gray"> = { external_central: "blue", temple_store: "purple", unknown: "gray" };
 const SRC = sql`coalesce(l.source, 'unknown')`;
 /** Where a movement really started: copies arriving from "on the way" count from their sender, so a hand-over inside one Dham is not an arrival. */
-const ORIGIN = sql`(case when m.from_holder ~ '^transit:[0-9]+$' then (select t.from_holder from dham_transfer t where t.id = substring(m.from_holder from 9)::int) else m.from_holder end)`;
+const ORIGIN = sql`(case when m.from_holder ~ '^transit:[0-9]+$' then (select t.from_holder from dham_transfer t where t.id = substring(m.from_holder from 9)::int)
+  when m.from_holder ~ '^transit:r[0-9]+$' then (select 'dham:' || r.dham_id from dham_return r where r.id = substring(m.from_holder from 10)::int) else m.from_holder end)`;
 
 /**
  * Stock by source (External Central / Temple Store / Unknown legacy). Sector Sevak: own Dham and its devotees.
@@ -46,12 +47,16 @@ export default async function SourcesPage({ searchParams }: { searchParams: Prom
       ) h left join stock_lot l on l.id = h.lot_id
       where h.holder ~ '^(central|dham:|devotee:|transit:)' and ${inScope(sql`(case when h.holder ~ '^transit:[0-9]+$' then (select t.from_holder from dham_transfer t where t.id = substring(h.holder from 9)::int) else h.holder end)`)} ${srcF}
       group by 1, 2 having sum(h.qty) <> 0 order by 1, 2`),
-    rows<{ source: Source; bookId: number; title: string; language: string | null; came: number; sold: number; damaged: number; moved: number }>(sql`
+    rows<{ source: Source; bookId: number; title: string; language: string | null; came: number; sold: number; damaged: number; moved: number; returned: number }>(sql`
       select ${SRC} source, b.id "bookId", b.title, b.language,
         sum(case when ${dhamId == null ? sql`m.kind = 'received'` : sql`${inScope(sql`m.to_holder`)} and not ${inScope(ORIGIN)}`} then m.qty else 0 end)::int came,
         sum(case when m.to_holder = 'sold' and ${inScope(sql`m.from_holder`)} then m.qty else 0 end)::int sold,
         sum(case when m.to_holder = 'damaged' and ${inScope(sql`m.from_holder`)} then m.qty else 0 end)::int damaged,
-        sum(case when m.kind in ('transfer_out','stall_transfer') and m.from_holder <> 'central' and ${inScope(sql`m.from_holder`)} then m.qty else 0 end)::int moved
+        sum(case when m.kind in ('transfer_out','stall_transfer') and m.from_holder <> 'central' and m.to_holder not like 'transit:r%' and ${inScope(sql`m.from_holder`)} then m.qty else 0 end)::int moved,
+        ${dhamId == null
+          ? sql`sum(case when m.kind = 'returned_temple' then m.qty else 0 end)::int returned`
+          : sql`(sum(case when (m.to_holder like 'transit:r%' or m.to_holder = 'temple') and ${inScope(sql`m.from_holder`)} then m.qty else 0 end)
+              - sum(case when m.from_holder like 'transit:r%' and ${inScope(sql`m.to_holder`)} then m.qty else 0 end))::int returned`}
       from stock_movement m join book b on b.id = m.book_id left join stock_lot l on l.id = m.lot_id
       where m.kind <> 'correction' and m.reversed_by is null ${srcF} ${dateF}
       group by 1, 2, 3, 4 having sum(m.qty) > 0 order by 3, 4, 1 limit 500`),
@@ -67,7 +72,7 @@ export default async function SourcesPage({ searchParams }: { searchParams: Prom
     u.role === "admin" ? activeDhams() : Promise.resolve([]),
   ]);
   const left = new Map(leftRows.map((r) => [`${r.source}:${r.bookId}`, Number(r.qty)]));
-  const bookRows = flows.filter((f) => f.came || f.sold || f.damaged || f.moved || left.get(`${f.source}:${f.bookId}`));
+  const bookRows = flows.filter((f) => f.came || f.sold || f.damaged || f.moved || f.returned || left.get(`${f.source}:${f.bookId}`));
   const totals = (["external_central", "temple_store", "unknown"] as Source[]).map((s) => ({ s, qty: balance.filter((b) => b.source === s).reduce((a, b) => a + Number(b.qty), 0) }));
 
   return (
@@ -97,12 +102,13 @@ export default async function SourcesPage({ searchParams }: { searchParams: Prom
             <div className="overflow-x-auto"><table className="data-table" data-testid="source-books"><thead><tr><th>Book</th><th>Source</th>
               <th className="text-right" title={dhamId == null ? "Received from outside" : "Came into this Dham: from Central, Temple Store or another Dham"}>Came in</th>
               <th className="text-right">Sold</th><th className="text-right">Damaged</th>
+              <th className="text-right" title={dhamId == null ? "Given back to the Temple Store" : "Sent back at the end of a drive: to Central or the Temple"}>Returned</th>
               <th className="text-right" title="Passed from one devotee or Dham to another. Still in stock, just with someone else.">Passed on</th>
               <th className="text-right" title="Copies left right now">Left now</th></tr></thead>
               <tbody>{bookRows.map((f, i) => <tr key={i}><td>{f.title}{f.language ? <span className="text-ink-500"> ({f.language})</span> : null}</td><td><Badge tone={TONE[f.source]}>{SOURCE_LABEL[f.source]}</Badge></td>
-                <td className="text-right">{num(f.came)}</td><td className="text-right">{num(f.sold)}</td><td className="text-right">{num(f.damaged)}</td><td className="text-right">{num(f.moved)}</td>
+                <td className="text-right">{num(f.came)}</td><td className="text-right">{num(f.sold)}</td><td className="text-right">{num(f.damaged)}</td><td className="text-right">{num(f.returned)}</td><td className="text-right">{num(f.moved)}</td>
                 <td className="text-right font-bold" data-testid="left-now">{num(left.get(`${f.source}:${f.bookId}`) ?? 0)}</td></tr>)}</tbody></table></div>
-            <p className="mt-2 text-xs text-ink-500">Came in − Sold − Damaged = Left now. Passed on = handed from one devotee to another (still in stock). Left now is always today; the other columns follow the chosen dates.</p>
+            <p className="mt-2 text-xs text-ink-500">Came in − Sold − Damaged − Returned = Left now. Passed on = handed from one devotee to another (still in stock). Left now is always today; the other columns follow the chosen dates.</p>
           </>)}
         </Card>
       </div>
