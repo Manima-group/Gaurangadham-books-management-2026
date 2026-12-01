@@ -5,9 +5,9 @@ import { db, schema } from "@/db";
 import { requireUser } from "@/lib/session";
 import { moneySummary } from "@/lib/stats";
 import { fmtDate, fmtDateTime, inr, num } from "@/lib/format";
-import { REPORT_STATUS } from "@/lib/terms";
-import { Alert, BookCover, Card, PageHeader, ReportStatus } from "@/components/ui";
-import { ReviewForm } from "./review";
+import { PAY_MODE_LABEL, REPORT_STATUS } from "@/lib/terms";
+import { Alert, Badge, BookCover, Card, PageHeader, ReportStatus } from "@/components/ui";
+import { ReopenForm, ReviewForm } from "./review";
 import { VenueBreakdown } from "@/components/venues";
 import { DeleteButton } from "@/components/delete";
 import { deleteReport } from "@/app/actions/reports";
@@ -74,6 +74,7 @@ export default async function ReportDetail({ params }: { params: Promise<{ id: s
               <Item k="Remaining books" v={num(remaining)} />
               <Item k="Sales amount" v={inr(r.salesPaise)} />
               <Item k="Money collected" v={inr(r.collectedPaise)} warn={r.collectedPaise !== r.salesPaise} />
+              <Item k="Received as" v={r.paymentMode ? (r.paymentMode === "split" ? `Cash ${inr(r.cashPaise ?? 0)} + UPI ${inr(r.upiPaise ?? 0)}` : PAY_MODE_LABEL[r.paymentMode]) : "Not recorded"} />
               <Item k="Money submitted (all time)" v={inr(money.submitted)} />
               <Item k="Money yet to submit" v={inr(pending)} warn={pending > 0} />
             </dl>
@@ -148,6 +149,8 @@ export default async function ReportDetail({ params }: { params: Promise<{ id: s
                 </p>
                 <p>Reviewed by {reviewer[0]?.name ?? "—"} on {fmtDateTime(r.reviewedAt)}</p>
                 {r.reviewNote && <p className="rounded-xl bg-stone-50 px-3 py-2">“{r.reviewNote}”</p>}
+                {r.revision > 0 && <p data-testid="edited-badge"><Badge tone="amber">Edited {r.revision}×</Badge> by the devotee after sending</p>}
+                {r.status === "approved" && <ReopenForm id={r.id} />}
               </div>
             )}
           </Card>

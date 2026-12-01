@@ -1,5 +1,6 @@
 import "server-only";
 import { and, eq, inArray, ne, sql } from "drizzle-orm";
+import { stallCollectedInDham } from "./stalls";
 import { db, schema } from "@/db";
 import { movementTotals, scopeStock, total } from "./stock";
 import { addDays } from "./format";
@@ -15,7 +16,14 @@ export async function computeClosing(dhamId: number, date: string) {
   ]);
   const openingQty = total(opening);
   const closingQty = total(closing);
-  const expectedClosing = openingQty + moves.received - moves.sold - moves.damaged - moves.transfer_out;
+  const expectedClosing =
+    openingQty + moves.received - moves.sold - moves.damaged - moves.transfer_out - moves.returned_temple;
+  // End-of-drive returns to Central leave as transfer_out to transit:r<id>; show them apart from Dham transfers.
+  const [rc] = (await db.execute(sql`
+    select coalesce(sum(qty),0)::int as qty from stock_movement
+    where dham_id = ${dhamId} and movement_date = ${date} and kind = 'transfer_out'
+      and to_holder like 'transit:r%' and reversed_by is null`)) as unknown as { qty: number }[];
+  const returnedCentral = Number(rc?.qty ?? 0);
 
   const reports = await db
     .select({
@@ -42,7 +50,7 @@ export async function computeClosing(dhamId: number, date: string) {
   // Cumulative money position of the Dham up to and including this date
   const [cum] = (await db.execute(sql`
     select
-      (select coalesce(sum(collected_paise),0) from daily_report where dham_id = ${dhamId} and report_date <= ${date} and status in ('submitted','approved','changes_required'))::bigint as collected,
+      ((select coalesce(sum(collected_paise),0) from daily_report where dham_id = ${dhamId} and report_date <= ${date} and status in ('submitted','approved','changes_required')) + ${stallCollectedInDham(sql`${dhamId}`, date)})::bigint as collected,
       (select coalesce(sum(amount_paise),0) from money_submission where dham_id = ${dhamId} and submission_date <= ${date} and status <> 'disputed')::bigint as submitted,
       (select count(*) from money_submission where dham_id = ${dhamId} and submission_date <= ${date} and status = 'submitted')::int as unconfirmed
   `)) as unknown as { collected: number; submitted: number; unconfirmed: number }[];
@@ -87,7 +95,8 @@ export async function computeClosing(dhamId: number, date: string) {
       sold: moves.sold,
       returned: moves.returned,
       damaged: moves.damaged,
-      transferredOut: moves.transfer_out,
+      transferredOut: moves.transfer_out - returnedCentral,
+      endReturned: returnedCentral + moves.returned_temple,
       closing: closingQty,
       expectedClosing,
       pendingSold: waiting.reduce((a, r) => a + r.totalSold, 0),

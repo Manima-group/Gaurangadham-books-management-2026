@@ -5,12 +5,14 @@ import { and, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 import { db, schema } from "@/db";
 import { fail, fromZod, ok, type ActionState } from "@/lib/action";
-import { requireUser } from "@/lib/session";
+import { requireApproved, requireUser } from "@/lib/session";
 import { logActivity, notify, dhamManagers } from "@/lib/activity";
 import { H, holderStock, lockHolders, pendingReportedQty } from "@/lib/stock";
 import { findCampaign } from "@/lib/campaign";
 import { reverseMovements } from "@/lib/ledger";
 import { availableFor } from "@/lib/transfers";
+import { mayHoldBooks } from "@/lib/access";
+import { createLot, insertMovements, SOURCE_LABEL } from "@/lib/lots";
 import { num, todayIST } from "@/lib/format";
 
 const dateField = z
@@ -41,13 +43,15 @@ function summary(lines: { title: string; qty: number }[]) {
 /* ---------------- STEP 2: Receive Books ---------------- */
 
 export async function receiveBooks(_: ActionState, fd: FormData): Promise<ActionState> {
-  const u = await requireUser("admin", "manager");
+  const u = await requireApproved("admin", "manager", "devotee");
+  if (u.role === "devotee" && !u.isCentral) return fail("You can't receive books into a store.");
   const p = z
     .object({
       bookId: z.coerce.number({ invalid_type_error: "Please choose a book." }).int().positive("Please choose a book."),
       qty: z.coerce.number({ invalid_type_error: "Enter how many copies arrived." }).int("Enter a whole number.").positive("Enter how many copies arrived."),
       date: dateField,
       destination: z.string().default("central"),
+      source: z.enum(["external_central", "temple_store"], { errorMap: () => ({ message: "Please choose where these books came from." }) }),
       reference: z.string().trim().optional(),
       note: z.string().trim().optional(),
     })
@@ -55,9 +59,16 @@ export async function receiveBooks(_: ActionState, fd: FormData): Promise<Action
   if (!p.success) return fromZod(p.error);
   const d = p.data;
 
+  // Central: Chakra Sevak or Central Store Sevak. A Sector Sevak receives into their own Dham.
   let dhamId: number | null = null;
-  if (u.role === "manager") dhamId = u.dhamId;
-  else if (d.destination !== "central") dhamId = Number(d.destination);
+  if (d.destination === "central") {
+    if (!u.isCentral) dhamId = u.dhamId;
+  } else if (u.role === "admin") dhamId = Number(d.destination);
+  else if (u.role === "manager") dhamId = u.dhamId;
+  else return fail("You can receive only into the Central Store.");
+  // External books come only through the Central Store.
+  if (dhamId && d.source === "external_central")
+    return fail("External books come only through the Central Store.", "Into a Dham, choose Temple Store — or request the books from Central.", { source: "Temple Store only" });
 
   const [b] = await db.select().from(schema.book).where(eq(schema.book.id, d.bookId));
   if (!b) return fail("Please choose a book from the list.");
@@ -68,20 +79,28 @@ export async function receiveBooks(_: ActionState, fd: FormData): Promise<Action
     placeName = dh.name;
   }
   const campaign = await findCampaign(dhamId, d.date);
-  await db.insert(schema.stockMovement).values({
-    kind: "received",
-    bookId: b.id,
-    qty: d.qty,
-    fromHolder: "external",
-    toHolder: dhamId ? H.dham(dhamId) : H.central,
-    dhamId,
-    campaignId: campaign?.id,
-    movementDate: d.date,
-    reference: d.reference || null,
-    note: d.note || null,
-    createdBy: u.id,
+  const into = dhamId ? H.dham(dhamId) : H.central;
+  await db.transaction(async (tx) => {
+    // Every receipt is its own source lot, so its origin follows the copies everywhere.
+    const lotId = await createLot(tx, { bookId: b.id, source: d.source, qty: d.qty, into, reference: d.reference || null, by: u.id });
+    await insertMovements(tx, [
+      {
+        kind: "received",
+        bookId: b.id,
+        qty: d.qty,
+        fromHolder: "external",
+        toHolder: into,
+        dhamId,
+        campaignId: campaign?.id,
+        movementDate: d.date,
+        reference: d.reference || null,
+        note: d.note || null,
+        createdBy: u.id,
+        lotId,
+      },
+    ]);
   });
-  await logActivity(u.id, `${u.name} received ${num(d.qty)} copies of "${b.title}" at ${placeName}`, { dhamId });
+  await logActivity(u.id, `${u.name} received ${num(d.qty)} copies of "${b.title}" at ${placeName} (${SOURCE_LABEL[d.source]})`, { dhamId });
   revalidatePath("/stock");
   const stock = await holderStock(dhamId ? H.dham(dhamId) : H.central);
   return ok(
@@ -122,7 +141,7 @@ export async function assignToDham(_: ActionState, fd: FormData): Promise<Action
       if (l.qty > have) short[`qty_${l.bookId}`] = `Only ${num(have)} available in the Central Store`;
     }
     if (Object.keys(short).length) return short;
-    await tx.insert(schema.stockMovement).values(
+    await insertMovements(tx, 
     lines.map((l) => ({
       kind: "assign_dham" as const,
       bookId: l.bookId,
@@ -166,6 +185,7 @@ export async function assignToDevotee(_: ActionState, fd: FormData): Promise<Act
     .where(and(eq(schema.user.id, devoteeId), inArray(schema.user.role, ["devotee", "manager"])));
   if (!dev || !dev.dhamId) return fail("Please choose the devotee.");
   if (u.role === "manager" && dev.dhamId !== u.dhamId) return fail("This devotee belongs to another Dham.");
+  if (!mayHoldBooks(dev)) return fail(`Books can't be given to ${dev.name}.`, "Book Distribution is not turned on for them (or their registration is not approved).");
   const dhamId = dev.dhamId;
 
   const { lines, errors } = readQtys(fd);
@@ -187,7 +207,7 @@ export async function assignToDevotee(_: ActionState, fd: FormData): Promise<Act
       if (l.qty > have) short[`qty_${l.bookId}`] = `Only ${num(have)} available in the Dham`;
     }
     if (Object.keys(short).length) return short;
-    await tx.insert(schema.stockMovement).values(
+    await insertMovements(tx, 
     lines.map((l) => ({
       kind: "assign_devotee" as const,
       bookId: l.bookId,
@@ -242,7 +262,7 @@ export async function takeBack(_: ActionState, fd: FormData): Promise<ActionStat
       if (l.qty > free) short[`qty_${l.bookId}`] = `Only ${num(Math.max(free, 0))} with the devotee`;
     }
     if (Object.keys(short).length) return short;
-    await tx.insert(schema.stockMovement).values(
+    await insertMovements(tx, 
     lines.map((l) => ({
       kind,
       bookId: l.bookId,
@@ -280,6 +300,7 @@ export async function undoMovement(_: ActionState, fd: FormData): Promise<Action
   if (m.reportId) return fail("This came from a daily report.", "Delete that report instead — its stock is reversed with it.");
   if (u.role === "manager" && m.dhamId !== u.dhamId) return fail("This belongs to another Dham.");
   if (u.role === "manager" && m.kind === "assign_dham") return fail("Only the Chakra Sevak can undo books sent to a Dham.");
+  if (m.reference?.startsWith("central:")) return fail("Central shipments can't be undone here.", "Use Books from Central (short copies go back to Central).");
   const err = await db.transaction((tx) => reverseMovements(tx, [id], u.id, `Undone by ${u.name}`));
   if (err) return fail("This can't be undone.", err);
   const [b] = await db.select({ title: schema.book.title }).from(schema.book).where(eq(schema.book.id, m.bookId));

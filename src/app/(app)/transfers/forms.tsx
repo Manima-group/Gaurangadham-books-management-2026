@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import { ActionForm, SubmitButton } from "@/components/client";
 import {
-  acceptTransfer, approveTransfer, cancelTransfer, dispatchTransfer, receiveTransfer, reconcileTransfer, requestTransfer,
+  acceptTransfer, approveTransfer, cancelTransfer, dispatchTransfer, quickSend, receiveTransfer, reconcileTransfer, requestTransfer, returnQuick,
 } from "@/app/actions/transfers";
 
 type Book = { id: number; title: string; language: string; qty: number };
@@ -297,6 +297,64 @@ export function CancelButton({ id }: { id: number }) {
     <ActionForm action={cancelTransfer} resetOnSuccess={false} hideOnSuccess className="">
       <input type="hidden" name="id" value={id} />
       <SubmitButton variant="secondary" pending="Cancelling…">Cancel request</SubmitButton>
+    </ActionForm>
+  );
+}
+
+/** Quick Send receiver: one tap "Yes, I received" (all copies), or "Not received" (back to the sender). */
+export function QuickReceive({ id, lines, sender }: { id: number; lines: LineView[]; sender: boolean }) {
+  if (sender)
+    return (
+      <ActionForm action={returnQuick} className="flex flex-wrap gap-2">
+        <input type="hidden" name="id" value={id} />
+        <SubmitButton variant="secondary" pending="Recalling…">↩ Recall these books</SubmitButton>
+      </ActionForm>
+    );
+  return (
+    <div className="flex flex-wrap gap-2">
+      <ActionForm action={receiveTransfer}>
+        <input type="hidden" name="id" value={id} />
+        {lines.map((l) => <input key={l.bookId} type="hidden" name={`recv_${l.bookId}`} value={l.remaining} />)}
+        <SubmitButton variant="success" pending="Saving…">✓ Yes, I received</SubmitButton>
+      </ActionForm>
+      <ActionForm action={returnQuick}>
+        <input type="hidden" name="id" value={id} />
+        <SubmitButton variant="secondary" pending="…">Not received</SubmitButton>
+      </ActionForm>
+    </div>
+  );
+}
+
+/** Quick Send: choose a devotee (or return to the Sector Sevak), type copies, send. */
+export function QuickSendForm({ people, books, canPeer }: { people: { id: string; name: string }[]; books: { id: number; title: string; free: number }[]; canPeer: boolean }) {
+  const [key, setKey] = useState(() => (typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : String(Date.now())));
+  return (
+    <ActionForm action={async (s, fd) => { const r = await quickSend(s, fd); if (r.status === "success") setKey(crypto.randomUUID()); return r; }} className="space-y-3">
+      {(s) => (
+        <>
+          <input type="hidden" name="clientKey" value={key} />
+          <label className="block space-y-1.5">
+            <span className="text-sm font-semibold">Send to</span>
+            <select name="to" className="field-input" defaultValue={canPeer ? "" : "return"} data-testid="quick-to">
+              {canPeer && <option value="" disabled>Choose a devotee…</option>}
+              {canPeer && people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+              <option value="return">↩ Return to my Sector Sevak</option>
+            </select>
+            {s.fieldErrors?.to && <p className="text-sm text-red-700">{s.fieldErrors.to}</p>}
+          </label>
+          <ul className="divide-y divide-stone-100 rounded-xl ring-1 ring-stone-200">
+            {books.map((b) => (
+              <li key={b.id} className="flex items-center gap-3 px-3 py-2">
+                <div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold">{b.title}</p><p className="text-xs text-ink-500">{b.free} free</p></div>
+                <input name={`qty_${b.id}`} inputMode="numeric" placeholder="0" aria-label={`Copies of ${b.title}`} data-testid={`quick-${b.id}`}
+                  className={`field-input w-20 text-center ${s.fieldErrors?.[`qty_${b.id}`] ? "border-red-500" : ""}`} />
+              </li>
+            ))}
+          </ul>
+          <input name="note" className="field-input" placeholder="Note (optional)" aria-label="Note" />
+          <SubmitButton pending="Sending…">Send Books</SubmitButton>
+        </>
+      )}
     </ActionForm>
   );
 }

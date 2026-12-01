@@ -30,6 +30,11 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <script dangerouslySetInnerHTML={{ __html: introScript }} />
       </head>
       <body className="min-h-dvh font-sans antialiased">
+        {process.env.DEMO_MODE === "1" && (
+          <div role="note" data-testid="demo-bar" className="bg-orange-500 px-3 py-1 text-center text-xs font-bold tracking-wide text-white">
+            DEMO — practice only · data here is not real
+          </div>
+        )}
         <IntroSplash />
         <RegisterSW />
         {children}

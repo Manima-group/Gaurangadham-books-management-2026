@@ -9,6 +9,7 @@ import { BarChart, Card, HBar, LinkButton, PageHeader, Section, StatCard, Badge,
 import { QuickActions, TodoNow, type Todo } from "./quick";
 import { DhamWidgets } from "@/components/dhamwidgets";
 import { dhamWise } from "@/lib/distribution";
+import { SankalpBoard } from "@/components/sankalp-board";
 
 export async function AdminDashboard() {
   const today = todayIST();
@@ -50,6 +51,8 @@ export async function AdminDashboard() {
         doHere="See today's distribution in every Dham first. Tap a Dham to see who distributed how many books."
         next="Use Quick Actions to add Dhams, books or people. Reports and Dhams that need your attention are listed below."
       />
+
+      <div className="mb-5"><SankalpBoard admin /></div>
 
       <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatCard icon="🤲" label="Distributed today" value={num(todayTotal.qty)} tone="purple" href="/distribution" hint={`${inr(todayTotal.amt)} · all Dhams`} />

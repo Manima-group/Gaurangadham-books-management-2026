@@ -4,9 +4,9 @@ import { maybeCheckpoint } from "@/lib/stock";
 import { and, count, eq } from "drizzle-orm";
 import { requireSignedIn } from "@/lib/session";
 import { db, schema } from "@/db";
-import { navFor } from "@/lib/nav";
+import { bottomNavFor, navFor } from "@/lib/nav";
 import { navBadges } from "@/lib/nav-badges";
-import { ROLE_LABEL } from "@/lib/terms";
+import { roleLabel } from "@/lib/terms";
 import { BottomNav, DesktopSidebar, MobileMenu } from "@/components/nav";
 import { logoutAction } from "@/app/actions/auth";
 import { APP_NAME, APP_TAGLINE, MANIMA_LOGO_LIGHT_SVG, MANIMA_NAME, MANIMA_URL } from "@/lib/brand";
@@ -84,7 +84,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             <div className="min-w-0">
               <p className="truncate font-display text-[15px] font-bold text-ink-900">Hare Krishna, {u.name.split(" ")[0]} 🙏</p>
               <p className="truncate text-xs font-medium text-ink-500">
-                {ROLE_LABEL[u.role]}{u.isCoSevak ? " (Co-Sevak 🛠)" : ""} · {place}
+                {roleLabel(u)}{u.isCoSevak ? " (Co-Sevak 🛠)" : ""} · {place}
               </p>
             </div>
           </div>
@@ -113,7 +113,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           <NavLoader>{children}</NavLoader>
         </main>
       </div>
-      <BottomNav items={items} />
+      <BottomNav items={bottomNavFor(u)} />
     </div>
   );
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { reviewReport } from "@/app/actions/reports";
+import { reopenReport, reviewReport } from "@/app/actions/reports";
 import { ActionForm, SubmitButton } from "@/components/client";
 
 export function ReviewForm({ id, hasDifference }: { id: number; hasDifference: boolean }) {
@@ -46,5 +46,23 @@ export function ReviewForm({ id, hasDifference }: { id: number; hasDifference: b
         </>
       )}
     </ActionForm>
+  );
+}
+
+export function ReopenForm({ id }: { id: number }) {
+  return (
+    <details>
+      <summary className="tap cursor-pointer text-sm font-semibold text-brand-700" data-testid="reopen-report">Correct this report</summary>
+      <ActionForm action={reopenReport} className="mt-2 space-y-2" resetOnSuccess={false}>
+        {(s) => (
+          <>
+            <input type="hidden" name="id" value={id} />
+            <textarea name="note" rows={2} className="field-input" placeholder="What should the devotee correct?" aria-label="What to correct" />
+            {s.fieldErrors?.note && <p className="text-sm text-red-700">{s.fieldErrors.note}</p>}
+            <SubmitButton size="sm" variant="secondary" pending="Sending…">Send back for correction</SubmitButton>
+          </>
+        )}
+      </ActionForm>
+    </details>
   );
 }

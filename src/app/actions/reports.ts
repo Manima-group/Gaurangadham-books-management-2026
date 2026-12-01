@@ -5,11 +5,13 @@ import { redirect } from "next/navigation";
 import { and, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db, schema } from "@/db";
+import { stallReservedFor } from "@/lib/stalls";
 import { fail, ok, type ActionState } from "@/lib/action";
 import { requireUser } from "@/lib/session";
 import { dhamManagers, logActivity, notify } from "@/lib/activity";
 import { H, holderStock, lockHolders, pendingReportedQty } from "@/lib/stock";
-import { deleteReportTx, holdsEnough, postReport } from "@/lib/ledger";
+import { deleteReportTx, holdsEnough, postReport, reverseMovements } from "@/lib/ledger";
+import { canAuthorEdit } from "@/lib/report-edit";
 import { findCampaign } from "@/lib/campaign";
 import { addDays, fmtDate, inr, num, toPaise, todayIST } from "@/lib/format";
 
@@ -77,16 +79,29 @@ export async function saveSalesReport(_: ActionState, fd: FormData): Promise<Act
       .select()
       .from(schema.dailyReport)
       .where(and(eq(schema.dailyReport.devoteeId, u.id), eq(schema.dailyReport.reportDate, date)));
-    if (existing && (existing.status === "submitted" || existing.status === "approved"))
-      return fail(
-        `Your sales for ${fmtDate(date)} were already ${existing.status === "approved" ? "approved" : "sent"}.`,
-        existing.status === "submitted"
-          ? "To change them, delete that report from My Reports and add it again, or ask your Sector Sevak to request a correction."
-          : "To change them, ask your Sector Sevak.",
-      );
+    // Editing a sent report: allowed in the edit window; old stock movements are reversed first (same transaction).
+    let before: Record<string, unknown> | null = null;
+    if (existing && (existing.status === "submitted" || existing.status === "approved")) {
+      const [d0] = await tx.select({ checks: schema.dham.sevakChecksSales }).from(schema.dham).where(eq(schema.dham.id, existing.dhamId));
+      const [closed] = await tx.select({ id: schema.dailyClosing.id }).from(schema.dailyClosing)
+        .where(and(eq(schema.dailyClosing.dhamId, existing.dhamId), eq(schema.dailyClosing.closingDate, date)));
+      if (!canAuthorEdit({ reportDate: date, today, sevakChecks: u.role === "devotee" && !!d0?.checks, dayClosed: !!closed }))
+        return fail(`Your sales for ${fmtDate(date)} can't be changed any more.`, "Please ask your Sector Sevak to correct it.");
+      if (intent === "draft") return fail("This report is already sent.", "Press Send to save your changes.");
+      const oldLines = await tx.select({ b: schema.dailyReportLine.bookId, s: schema.dailyReportLine.soldQty, r: schema.dailyReportLine.returnedQty, d: schema.dailyReportLine.damagedQty })
+        .from(schema.dailyReportLine).where(eq(schema.dailyReportLine.reportId, existing.id));
+      before = { status: existing.status, totalSold: existing.totalSold, salesPaise: existing.salesPaise, collectedPaise: existing.collectedPaise, lines: oldLines };
+      if (existing.status === "approved") {
+        const moves = await tx.select({ id: schema.stockMovement.id }).from(schema.stockMovement)
+          .where(and(eq(schema.stockMovement.reportId, existing.id), sql`${schema.stockMovement.reversedBy} is null and ${schema.stockMovement.kind} <> 'correction'`));
+        const err = await reverseMovements(tx, moves.map((m) => m.id), u.id, `Edited report of ${fmtDate(date)}`);
+        if (err) return fail("This report can't be changed right now.", err);
+      }
+    }
 
     const hold = await holderStock(H.devotee(u.id), tx);
     const pending = await pendingReportedQty(u.id, existing?.id, tx);
+    for (const [b, q] of await stallReservedFor(H.devotee(u.id), tx)) pending.set(b, (pending.get(b) ?? 0) + q);
     const lineErrors: Record<string, string> = {};
     const totals = new Map<number, { sold: number; returned: number; damaged: number; opening: number }>();
     for (const bookId of bookIds) {
@@ -109,6 +124,26 @@ export async function saveSalesReport(_: ActionState, fd: FormData): Promise<Act
     const collectedRaw = String(fd.get("collected") ?? "").trim();
     const collectedPaise = collectedRaw === "" ? salesPaise : toPaise(collectedRaw);
     if (!(collectedPaise >= 0)) return fail("Please enter the money collected as a number, or leave it empty.", undefined, { collected: "Enter an amount in ₹" });
+    // How the money came: cash, UPI, or both. Split must add up exactly (integer paise).
+    const payMode = fd.get("payMode") === "upi" ? "upi" : fd.get("payMode") === "split" ? "split" : "cash";
+    let cashPaise = payMode === "cash" ? collectedPaise : 0;
+    let upiPaise = payMode === "upi" ? collectedPaise : 0;
+    if (payMode === "split") {
+      cashPaise = toPaise(String(fd.get("cashPart") ?? "0") || "0");
+      upiPaise = toPaise(String(fd.get("upiPart") ?? "0") || "0");
+      if (!(cashPaise >= 0 && upiPaise >= 0)) return fail("Please enter the cash and UPI parts as numbers.", undefined, { cashPart: "Enter amounts in ₹" });
+      if (cashPaise + upiPaise !== collectedPaise)
+        return fail("Cash + UPI must equal the money collected.", `Cash ${inr(cashPaise)} + UPI ${inr(upiPaise)} = ${inr(cashPaise + upiPaise)}, but collected is ${inr(collectedPaise)}.`, { cashPart: "Parts don't add up" });
+    }
+    // An edit can't make collected money smaller than money already handed over.
+    if (before) {
+      const [m] = (await tx.execute(sql`select
+        (coalesce((select sum(collected_paise) from daily_report where devotee_id = ${u.id} and id <> ${existing!.id} and status in ('submitted','approved','changes_required')),0)
+         + coalesce((select sum(total_paise) from stall_sale where recipient_id = ${u.id}),0))::bigint as other,
+        coalesce((select sum(amount_paise) from money_submission where devotee_id = ${u.id} and status <> 'disputed'),0)::bigint as given`)) as unknown as { other: number; given: number }[];
+      if (Number(m.other) + collectedPaise < Number(m.given))
+        return fail("You have already handed over more money than this.", `Money collected can't be less than ${inr(Number(m.given) - Number(m.other))}.`, { collected: "Too low" });
+    }
     if (intent === "submit" && !anyActivity && !remarks)
       return fail(
         "Nothing to send yet.",
@@ -117,7 +152,10 @@ export async function saveSalesReport(_: ActionState, fd: FormData): Promise<Act
       );
 
     // Managers record their own distribution — no one above them in the Dham to review, so it is approved at once.
-    const selfApprove = intent === "submit" && u.role === "manager";
+    // Sevak's own sales, or a Dham where the Sevak doesn't check daily sales: recorded at once.
+    const [dh] = await tx.select({ checks: schema.dham.sevakChecksSales }).from(schema.dham).where(eq(schema.dham.id, u.dhamId ?? -1));
+    const direct = u.role === "devotee" && !!dh && !dh.checks;
+    const selfApprove = intent === "submit" && (u.role === "manager" || direct);
     const status = intent === "draft" ? "draft" : selfApprove ? "approved" : "submitted";
     const values = {
       devoteeId: u.id,
@@ -128,12 +166,16 @@ export async function saveSalesReport(_: ActionState, fd: FormData): Promise<Act
       totalSold,
       salesPaise,
       collectedPaise,
+      paymentMode: payMode as "cash" | "upi" | "split",
+      cashPaise,
+      upiPaise,
       remarks,
       submittedAt: status === "draft" ? null : new Date(),
-      reviewedBy: selfApprove ? u.id : null,
+      reviewedBy: selfApprove && !direct ? u.id : null,
       reviewedAt: selfApprove ? new Date() : null,
-      reviewNote: selfApprove ? "Recorded by the Sector Sevak (own distribution)" : null,
+      reviewNote: selfApprove ? (direct ? "Recorded directly (no Sevak check in this Dham)" : "Recorded by the Sector Sevak (own distribution)") : null,
       updatedAt: new Date(),
+      ...(before && existing ? { revision: existing.revision + 1 } : {}),
     };
     let reportId: number;
     if (existing) {
@@ -163,6 +205,11 @@ export async function saveSalesReport(_: ActionState, fd: FormData): Promise<Act
       lines.push({ reportId, venueId: null, bookId, openingQty: t.opening, soldQty: 0, returnedQty: t.returned, damagedQty: t.damaged, pricePaise: b.pricePaise, amountPaise: 0 });
     }
     if (lines.length) await tx.insert(schema.dailyReportLine).values(lines);
+    if (before && existing)
+      await tx.insert(schema.dailyReportRevision).values({
+        reportId, revision: existing.revision + 1, editedBy: u.id, before,
+        after: { status, totalSold, salesPaise, collectedPaise, lines: lines.map((l) => ({ b: l.bookId, s: l.soldQty, r: l.returnedQty, d: l.damagedQty })) },
+      });
     if (selfApprove) {
       const saved = await tx.select().from(schema.dailyReportLine).where(eq(schema.dailyReportLine.reportId, reportId));
       const [rep] = await tx.select().from(schema.dailyReport).where(eq(schema.dailyReport.id, reportId));
@@ -293,4 +340,28 @@ export async function deleteReport(_: ActionState, fd: FormData): Promise<Action
     "Report deleted.",
     r.status === "approved" ? "The books it marked as sold are back with the devotee." : "You can add that day's sales again any time.",
   );
+}
+
+/* ---------------- Sevak: send a recorded report back for correction ---------------- */
+
+export async function reopenReport(_: ActionState, fd: FormData): Promise<ActionState> {
+  const u = await requireUser("manager", "admin");
+  const id = Number(fd.get("id"));
+  const note = String(fd.get("note") || "").trim().slice(0, 300);
+  if (!note) return fail("Please write what needs to be corrected.", undefined, { note: "Needed" });
+  const res = await db.transaction(async (tx) => {
+    const [r] = (await tx.execute(sql`select * from daily_report where id = ${id} for update`)) as unknown as { id: number; status: string; dham_id: number; devotee_id: string; report_date: string }[];
+    if (!r || r.status !== "approved") return "This report is not recorded any more." as const;
+    if (u.role === "manager" && r.dham_id !== u.dhamId) return "This report belongs to another Dham." as const;
+    const moves = await tx.select({ id: schema.stockMovement.id }).from(schema.stockMovement)
+      .where(and(eq(schema.stockMovement.reportId, id), sql`${schema.stockMovement.reversedBy} is null and ${schema.stockMovement.kind} <> 'correction'`));
+    const err = await reverseMovements(tx, moves.map((m) => m.id), u.id, "Sent back for correction");
+    if (err) return err;
+    await tx.update(schema.dailyReport).set({ status: "changes_required", reviewNote: note, reviewedBy: u.id, reviewedAt: new Date(), updatedAt: new Date() }).where(eq(schema.dailyReport.id, id));
+    return r;
+  });
+  if (typeof res === "string") return fail(res);
+  await notify([res.devotee_id], `Please correct your report of ${fmtDate(res.report_date)}`, note, `/my/sales?date=${res.report_date}`);
+  revalidatePath(`/reports/${id}`);
+  return ok("Sent back for correction.", "The books went back to the devotee until they send it again.");
 }
