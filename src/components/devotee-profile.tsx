@@ -34,7 +34,7 @@ export async function DevoteeProfile({
   const tab = sp.tab === "sales" || sp.tab === "history" ? sp.tab : "books";
   const [books, amounts] = await Promise.all([devoteeBooks(devotee.id), devoteeAmounts(devotee.id)]);
   const tot = books.reduce(
-    (a, b) => ({ given: a.given + b.given, sold: a.sold + b.sold, returned: a.returned + b.returned, damaged: a.damaged + b.damaged, left: a.left + b.holding }),
+    (a, b) => ({ given: a.given + b.given, sold: a.sold + b.sold, returned: a.returned + b.returned, damaged: a.damaged + b.damaged, left: a.left + b.holding + b.damaged }),
     { given: 0, sold: 0, returned: 0, damaged: 0, left: 0 },
   );
   const keep = { ret: sp.ret };
@@ -52,8 +52,8 @@ export async function DevoteeProfile({
       <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-5">
         <StatCard label="Books received" value={num(tot.given)} href={`${withQuery(base, keep)}#books`} />
         <StatCard label="Sold (approved)" value={num(tot.sold)} tone="green" href={withQuery(base, { ...keep, tab: "sales" })} hint={amounts.pendingQty ? `+${num(amounts.pendingQty)} waiting approval` : undefined} />
-        <StatCard label="Returned" value={num(tot.returned)} href={withQuery(base, { ...keep, tab: "history" })} hint={tot.damaged ? `${num(tot.damaged)} damaged / lost` : undefined} />
-        <StatCard label="Remaining with devotee" value={num(tot.left)} tone="purple" href={`${withQuery(base, keep)}#books`} />
+        <StatCard label="Returned" value={num(tot.returned)} href={withQuery(base, { ...keep, tab: "history" })} />
+        <StatCard label="Remaining with devotee" value={num(tot.left)} tone="purple" href={`${withQuery(base, keep)}#books`} hint={tot.damaged ? `incl. ${num(tot.damaged)} damaged` : undefined} />
         <StatCard label="Sales amount (approved)" value={inr(amounts.approved)} tone="blue" href={withQuery(base, { ...keep, tab: "sales" })} hint={amounts.pending ? `+${inr(amounts.pending)} waiting` : undefined} />
       </div>
 
@@ -80,7 +80,7 @@ function BooksTab({ books, amounts }: { books: Books; amounts: Map<number, { app
     return <Card><EmptyState icon="📚" title="No books given to this devotee yet.">Books appear here once the Dham gives them some.</EmptyState></Card>;
   const hasTransfers = books.some((b) => b.transferIn || b.transferOut);
   return (
-    <Card id="books" title="Book Inventory" subtitle="Remaining = received + by transfer − transferred out − sold − returned − damaged. Current stock, not affected by any date filter.">
+    <Card id="books" title="Book Inventory" subtitle="Remaining = received + transfer in − transferred out − sold − returned. Includes damaged copies (see Damaged). Current stock, not affected by any date filter.">
       <div className="overflow-x-auto">
         <table className="w-full min-w-[600px] text-sm">
           <thead className="text-left text-xs text-ink-500">
@@ -90,6 +90,7 @@ function BooksTab({ books, amounts }: { books: Books; amounts: Map<number, { app
               {hasTransfers && <th className="px-2 text-right">Given to Devotee — Transfer</th>}
               <th className="px-2 text-right">Sold</th>
               <th className="px-2 text-right">Returned</th>
+              <th className="px-2 text-right">Damaged</th>
               <th className="px-2 text-right">Remaining</th>
               <th className="pl-2 text-right">Sales amount</th>
             </tr>
@@ -103,8 +104,9 @@ function BooksTab({ books, amounts }: { books: Books; amounts: Map<number, { app
                   <td className="px-2 text-right tabular-nums">{num(b.given)}</td>
                   {hasTransfers && <td className="px-2 text-right tabular-nums">{b.transferIn ? `+${num(b.transferIn)}` : "—"}{b.transferOut ? <span className="block text-[11px] text-ink-500">−{num(b.transferOut)} sent out</span> : null}</td>}
                   <td className="px-2 text-right tabular-nums">{num(b.sold)}{b.pendingSold ? <span className="block text-[11px] text-amber-700">+{num(b.pendingSold)} waiting</span> : null}</td>
-                  <td className="px-2 text-right tabular-nums">{num(b.returned)}{b.damaged ? <span className="block text-[11px] text-ink-500">{num(b.damaged)} damaged</span> : null}</td>
-                  <td className="px-2 text-right font-bold tabular-nums text-brand-700">{num(b.holding)}</td>
+                  <td className="px-2 text-right tabular-nums">{num(b.returned)}</td>
+                  <td className={`px-2 text-right tabular-nums ${b.damaged ? "font-semibold text-amber-700" : ""}`} data-testid="damaged">{num(b.damaged)}</td>
+                  <td className="px-2 text-right font-bold tabular-nums text-brand-700" data-testid="remaining">{num(b.holding + b.damaged)}</td>
                   <td className="pl-2 text-right tabular-nums">{inr(a?.approved ?? 0)}{a?.pending ? <span className="block text-[11px] text-amber-700">+{inr(a.pending)} waiting</span> : null}</td>
                 </tr>
               );

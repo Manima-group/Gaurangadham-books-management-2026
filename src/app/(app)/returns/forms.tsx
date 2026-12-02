@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { receiveReturn, sendReturns } from "@/app/actions/returns";
 import { ActionForm, SubmitButton } from "@/components/client";
 import { Field } from "@/components/ui";
@@ -10,7 +10,9 @@ const key = () => (typeof crypto !== "undefined" && "randomUUID" in crypto ? cry
 
 /** Shelf books split by source (oldest first). Numbers start filled in; the Sevak checks and sends. */
 export function ReturnForm({ rows, dhamId }: { rows: Row[]; dhamId: number }) {
-  const [k, setK] = useState(key);
+  // Made after hydration: a random value rendered on the server would never match the browser's.
+  const [k, setK] = useState("");
+  useEffect(() => setK(key()), []);
   return (
     <ActionForm action={async (st, fd) => { const r = await sendReturns(st, fd); if (r.status === "success") setK(key()); return r; }} className="space-y-3">
       {(s) => (
