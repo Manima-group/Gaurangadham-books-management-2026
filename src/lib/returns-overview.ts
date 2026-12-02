@@ -70,7 +70,7 @@ export async function returnsExport(u: AppUser, q: Record<string, string>): Prom
       ],
       rows: lines.map((l) => ({
         ...l, ref: refRet(l.returnId), book: `${l.title}${l.language ? ` (${l.language})` : ""}`,
-        source: l.target === "central" ? "External / Unknown" : "Temple Store", to: l.target === "central" ? "Central" : "Temple", status: statusText(l),
+        source: l.target === "central" ? "External" : "Temple Store", to: l.target === "central" ? "Central" : "Temple", status: statusText(l),
         received: l.target === "temple" ? l.sent : l.received,
       })),
     }],
