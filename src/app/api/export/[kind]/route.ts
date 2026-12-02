@@ -4,6 +4,7 @@ import { toPdf, toXlsx, type ReportSpec } from "@/lib/export/render";
 import { closingExport, distributionExport, moneyExport, reportsExport, stockExport } from "@/lib/export/builders";
 import { transfersExport } from "@/lib/transfer-report";
 import { contactsExport } from "@/lib/outreach";
+import { feedbackExport } from "@/lib/feedback-report";
 import { logActivity } from "@/lib/activity";
 
 export const runtime = "nodejs";
@@ -17,6 +18,7 @@ const BUILDERS = {
   stock: (u: Parameters<typeof stockExport>[0]) => stockExport(u),
   transfers: transfersExport,
   contacts: contactsExport,
+  feedback: (u: Parameters<typeof feedbackExport>[0]) => feedbackExport(u),
 } as const;
 
 const err = (error: string, status: number) => NextResponse.json({ error }, { status, headers: { "Cache-Control": "no-store" } });
