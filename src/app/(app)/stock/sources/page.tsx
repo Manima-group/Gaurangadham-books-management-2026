@@ -85,7 +85,11 @@ export default async function SourcesPage({ searchParams }: { searchParams: Prom
   const dmgBySource = (src: Source) => dmgRows.filter((r) => r.source === src).reduce((a, r) => a + Math.max(0, Number(r.qty)), 0);
   const bal = (k: string) => (left.get(k) ?? 0) + (dmg.get(k) ?? 0);
   const bookRows = flows.filter((f) => f.came || f.sold || f.damaged || f.moved || f.returned || bal(`${f.source}:${f.bookId}`));
-  const totals = (["external_central", "temple_store", "unknown"] as Source[]).map((s) => {
+  // "Unknown / legacy" (stock from before sources were recorded) is shown only where such copies actually exist.
+  const hasUnknown = source === "unknown" || balance.some((b) => b.source === "unknown" && Number(b.qty)) || dmgBySource("unknown") > 0
+    || flows.some((f) => f.source === "unknown" && (f.came || f.sold || f.damaged || f.moved || f.returned));
+  const SHOWN: Source[] = hasUnknown ? ["external_central", "temple_store", "unknown"] : ["external_central", "temple_store"];
+  const totals = SHOWN.map((s) => {
     const d = dmgBySource(s);
     return { s, d, qty: balance.filter((b) => b.source === s).reduce((a, b) => a + Number(b.qty), 0) + d };
   });
@@ -93,16 +97,16 @@ export default async function SourcesPage({ searchParams }: { searchParams: Prom
   return (
     <>
       <PageHeader title="Stock Sources" crumbs={[{ label: "Home", href: "/dashboard" }, { label: "Stock", href: "/stock" }, { label: "Stock Sources" }]}
-        doHere={`Where the books ${dhamId == null ? "in all Dhams" : "of this Dham"} came from: External Central, Temple Store, or Unknown (stock from before sources were recorded).`}
+        doHere={`Where the books ${dhamId == null ? "in all Dhams" : "of this Dham"} came from: External Central or Temple Store${hasUnknown ? ", or Unknown (stock from before sources were recorded)" : ""}.`}
         next="Every movement keeps its source, oldest stock first. Devotees never see sources." />
       <div className="mb-4">
         <FilterBar action="/stock/sources" values={sp} dhams={u.role === "admin" ? dhams.map((d) => ({ value: d.id, label: d.name })) : undefined}
           extra={<label className="flex flex-col gap-1 text-xs font-semibold text-ink-500">Source
             <select name="source" defaultValue={sp.source ?? ""} className="field-input py-2.5 text-sm font-normal">
-              <option value="">All sources</option>{Object.entries(SOURCE_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+              <option value="">All sources</option>{SHOWN.map((k) => <option key={k} value={k}>{SOURCE_LABEL[k]}</option>)}
             </select></label>} />
       </div>
-      <div className="mb-4 grid grid-cols-3 gap-3" data-testid="source-totals">
+      <div className={`mb-4 grid gap-3 ${SHOWN.length === 3 ? "grid-cols-3" : "grid-cols-2"}`} data-testid="source-totals">
         {totals.map((t) => <StatCard key={t.s} label={`Balance · ${SOURCE_LABEL[t.s]}`} value={num(t.qty)} hint={t.d ? `incl. ${num(t.d)} damaged` : undefined} />)}
       </div>
       <div className="grid gap-4">

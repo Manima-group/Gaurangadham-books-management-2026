@@ -56,7 +56,7 @@ export default async function ReturnsPage({ searchParams }: { searchParams: Prom
       status: ls.length === 0 ? "Nothing sent yet" : st.includes("on_the_way") ? "On the way" : st.includes("partly_received") ? "Received with differences" : st.length ? "Received" : "Temple done" };
   });
   const TILE: Record<ReturnView, { icon: string; hint: string; on: string }> = {
-    central: { icon: "📦", hint: "External + Unknown books", on: "ring-sky-400 bg-sky-50" },
+    central: { icon: "📦", hint: "External books", on: "ring-sky-400 bg-sky-50" },
     temple: { icon: "🛕", hint: "Temple Store books", on: "ring-purple-400 bg-purple-50" },
     way: { icon: "🚚", hint: "Waiting for Central to confirm", on: "ring-amber-400 bg-amber-50" },
     damaged: { icon: "⚠️", hint: "Found damaged at Central", on: "ring-red-300 bg-red-50" },
