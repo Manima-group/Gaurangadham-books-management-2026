@@ -31,7 +31,7 @@ export default async function SourcesPage({ searchParams }: { searchParams: Prom
   const inScope = (col: SQL) =>
     dhamId == null
       ? sql`true`
-      : sql`(${col} = ${"dham:" + dhamId} or ${col} in (select 'devotee:' || id from "user" where dham_id = ${dhamId}))`;
+      : sql`(${col} = ${"dham:" + dhamId} or ${col} = ${"damaged:" + dhamId} or ${col} in (select 'devotee:' || id from "user" where dham_id = ${dhamId}))`;
   const srcF = source ? sql`and ${SRC} = ${source}` : sql``;
   const dateF = sql`${from ? sql`and m.movement_date >= ${from}` : sql``} ${to ? sql`and m.movement_date <= ${to}` : sql``}`;
 
@@ -48,11 +48,12 @@ export default async function SourcesPage({ searchParams }: { searchParams: Prom
       ) h left join stock_lot l on l.id = h.lot_id
       where h.holder ~ '^(central|dham:|devotee:|transit:)' and ${inScope(sql`(case when h.holder ~ '^transit:[0-9]+$' then (select t.from_holder from dham_transfer t where t.id = substring(h.holder from 9)::int) else h.holder end)`)} ${srcF}
       group by 1, 2 having sum(h.qty) <> 0 order by 1, 2`),
-    rows<{ source: Source; bookId: number; title: string; language: string | null; came: number; sold: number; damaged: number; moved: number; returned: number }>(sql`
+    rows<{ source: Source; bookId: number; title: string; language: string | null; came: number; sold: number; damaged: number; lost: number; moved: number; returned: number }>(sql`
       select ${SRC} source, b.id "bookId", b.title, b.language,
         sum(case when ${dhamId == null ? sql`m.kind = 'received'` : sql`${inScope(sql`m.to_holder`)} and not ${inScope(ORIGIN)}`} then m.qty else 0 end)::int came,
         sum(case when m.to_holder = 'sold' and ${inScope(sql`m.from_holder`)} then m.qty else 0 end)::int sold,
-        sum(case when m.to_holder = 'damaged' and ${inScope(sql`m.from_holder`)} then m.qty else 0 end)::int damaged,
+        sum(case when m.to_holder like 'damaged%' and ${inScope(sql`m.from_holder`)} then m.qty else 0 end)::int damaged,
+        sum(case when m.to_holder = 'lost' and ${inScope(sql`m.from_holder`)} then m.qty else 0 end)::int lost,
         sum(case when m.kind in ('transfer_out','stall_transfer') and m.from_holder <> 'central' and m.to_holder not like 'transit:r%' and ${inScope(sql`m.from_holder`)} then m.qty else 0 end)::int moved,
         ${dhamId == null
           ? sql`sum(case when m.kind = 'returned_temple' then m.qty else 0 end)::int returned`
@@ -74,7 +75,7 @@ export default async function SourcesPage({ searchParams }: { searchParams: Prom
     rows<{ source: Source; bookId: number; qty: number }>(sql`
       select ${SRC} source, m.book_id "bookId",
         (sum(case when m.to_holder like 'damaged%' and ${inScope(sql`m.from_holder`)} then m.qty else 0 end)
-         - sum(case when m.from_holder like 'damaged:%' and ${inScope(sql`m.to_holder`)} then m.qty else 0 end))::int qty
+         - sum(case when m.from_holder like 'damaged:%' and ${inScope(sql`m.from_holder`)} then m.qty else 0 end))::int qty
       from stock_movement m left join stock_lot l on l.id = m.lot_id
       where m.reversed_by is null and (m.to_holder like 'damaged%' or m.from_holder like 'damaged:%') ${srcF}
       group by 1, 2 having sum(m.qty) <> 0`),
@@ -84,7 +85,8 @@ export default async function SourcesPage({ searchParams }: { searchParams: Prom
   const dmg = new Map(dmgRows.filter((r) => Number(r.qty) > 0).map((r) => [`${r.source}:${r.bookId}`, Number(r.qty)]));
   const dmgBySource = (src: Source) => dmgRows.filter((r) => r.source === src).reduce((a, r) => a + Math.max(0, Number(r.qty)), 0);
   const bal = (k: string) => (left.get(k) ?? 0) + (dmg.get(k) ?? 0);
-  const bookRows = flows.filter((f) => f.came || f.sold || f.damaged || f.moved || f.returned || bal(`${f.source}:${f.bookId}`));
+  const hasLost = flows.some((f) => f.lost);
+  const bookRows = flows.filter((f) => f.came || f.sold || f.damaged || f.lost || f.moved || f.returned || bal(`${f.source}:${f.bookId}`));
   const totals = (["external_central", "temple_store", "unknown"] as Source[]).map((s) => {
     const d = dmgBySource(s);
     return { s, d, qty: balance.filter((b) => b.source === s).reduce((a, b) => a + Number(b.qty), 0) + d };
@@ -119,13 +121,14 @@ export default async function SourcesPage({ searchParams }: { searchParams: Prom
               <th className="text-right" title={dhamId == null ? "Received from outside" : "Received into this Dham: from Central, Temple Store or another Dham"}>Received</th>
               <th className="text-right">Sold</th>
               <th className="text-right" title={dhamId == null ? "Given back to the Temple Store" : "Sent back at the end of a drive: to Central or the Temple"}>Returned</th>
+              {hasLost && <th className="text-right" title="Lost books the devotee paid for (not in Balance)">Lost (paid)</th>}
               {!isSevak && <th className="text-right" title="Passed from one devotee or Dham to another. Still in stock, just with someone else.">Passed on</th>}
               <th className="text-right" title="Copies right now, including damaged ones">Balance</th></tr></thead>
               <tbody>{bookRows.map((f, i) => <tr key={i}><td>{f.title}{f.language ? <span className="text-ink-500"> ({f.language})</span> : null}</td><td><Badge tone={TONE[f.source]}>{SOURCE_LABEL[f.source]}</Badge></td>
-                <td className="text-right">{num(f.came)}</td><td className="text-right">{num(f.sold)}</td><td className="text-right">{num(f.returned)}</td>{!isSevak && <td className="text-right">{num(f.moved)}</td>}
+                <td className="text-right">{num(f.came)}</td><td className="text-right">{num(f.sold)}</td><td className="text-right">{num(f.returned)}</td>{hasLost && <td className="text-right text-red-700">{f.lost ? num(f.lost) : "—"}</td>}{!isSevak && <td className="text-right">{num(f.moved)}</td>}
                 <td className="text-right" data-testid="left-now"><span className="font-bold">{num(bal(`${f.source}:${f.bookId}`))}</span>
                   {dmg.get(`${f.source}:${f.bookId}`) ? <span className="block text-[11px] font-semibold text-amber-700">incl. {num(dmg.get(`${f.source}:${f.bookId}`)!)} damaged</span> : null}</td></tr>)}</tbody></table></div>
-            <p className="mt-2 text-xs text-ink-500">Received − Sold − Returned = Balance. Balance includes damaged copies (shown under the number).{!isSevak && " Passed on = handed from one devotee or Dham to another (still in stock)."} Balance is always today; the other columns follow the chosen dates.</p>
+            <p className="mt-2 text-xs text-ink-500">Received − Sold − Returned{hasLost ? " − Lost (paid)" : ""} = Balance. Balance includes damaged copies (shown under the number).{!isSevak && " Passed on = handed from one devotee or Dham to another (still in stock)."} Balance is always today; the other columns follow the chosen dates.</p>
           </>)}
         </Card>
       </div>

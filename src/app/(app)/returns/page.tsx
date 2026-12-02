@@ -59,7 +59,7 @@ export default async function ReturnsPage({ searchParams }: { searchParams: Prom
     central: { icon: "📦", hint: "External + Unknown books", on: "ring-sky-400 bg-sky-50" },
     temple: { icon: "🛕", hint: "Temple Store books", on: "ring-purple-400 bg-purple-50" },
     way: { icon: "🚚", hint: "Waiting for Central to confirm", on: "ring-amber-400 bg-amber-50" },
-    damaged: { icon: "⚠️", hint: "Found damaged at Central", on: "ring-red-300 bg-red-50" },
+    damaged: { icon: "⚠️", hint: "Sent back damaged or found damaged", on: "ring-red-300 bg-red-50" },
   };
 
   return (
@@ -122,7 +122,7 @@ export default async function ReturnsPage({ searchParams }: { searchParams: Prom
             {incoming.map((x) => (
               <li key={x.r.id} id={`confirm-${x.r.id}`} className="scroll-mt-24 rounded-xl p-3 ring-1 ring-stone-200 target:ring-2 target:ring-brand-500">
                 <p className="mb-2 font-semibold">{refRet(x.r.id)} · 🛕 {x.dham} <span className="text-sm font-normal text-ink-500">by {x.by} · {fmtDateTime(x.r.sentAt)}{x.r.reference ? ` · ${x.r.reference}` : ""}</span></p>
-                <ReceiveReturnForm id={x.r.id} lines={linesOf(x.r.id).map((y) => ({ bookId: y.l.bookId, title: `${y.title} (${y.language})`, sent: y.l.qtySent }))} />
+                <ReceiveReturnForm id={x.r.id} lines={linesOf(x.r.id).map((y) => ({ bookId: y.l.bookId, title: `${y.title} (${y.language})`, sent: y.l.qtySent, sentDamaged: y.l.qtySentDamaged }))} />
               </li>
             ))}
           </ul>
@@ -169,7 +169,7 @@ export default async function ReturnsPage({ searchParams }: { searchParams: Prom
                   <Badge tone={ST[x.r.status][1]}>{ST[x.r.status][0]}</Badge>
                   <span className="text-sm text-ink-500">🛕 {x.dham} · {x.by} · {fmtDateTime(x.r.sentAt)}{x.r.reference ? ` · ${x.r.reference}` : ""}</span>
                 </div>
-                <p className="mt-1 text-sm">{linesOf(x.r.id).map((y) => `${y.title} (${y.language}) ${y.l.qtySent}${x.r.status === "partly_received" ? ` → got ${y.l.qtyReceived}${y.l.qtyDamaged ? `, ${y.l.qtyDamaged} damaged` : ""}${y.l.qtyShort ? `, ${y.l.qtyShort} short` : ""}` : ""}`).join(" · ")}</p>
+                <p className="mt-1 text-sm">{linesOf(x.r.id).map((y) => `${y.title} (${y.language}) ${y.l.qtySent}${y.l.qtySentDamaged ? ` + ${y.l.qtySentDamaged} damaged` : ""}${x.r.status === "partly_received" ? ` → got ${y.l.qtyReceived}${y.l.qtyDamaged ? `, ${y.l.qtyDamaged} damaged` : ""}${y.l.qtyShort ? `, ${y.l.qtyShort} short` : ""}` : ""}`).join(" · ")}</p>
                 {x.r.receiveNote && <p className="text-xs text-ink-500">Note: {x.r.receiveNote}</p>}
               </li>
             ))}

@@ -18,7 +18,7 @@ export default async function TakeBackPage({ searchParams }: { searchParams: Pro
       <PageHeader
         title={`Take Back Books from ${dev.name}`}
         crumbs={[{ label: "Home", href: "/dashboard" }, { label: "Book Stock", href: "/stock" }, { label: "Take Back" }]}
-        doHere="Record books the devotee returned to the Dham, or books that were damaged or lost."
+        doHere="Record books the devotee gave back: in good condition, damaged (kept at the Dham), or lost (the devotee pays the book price)."
         next="Returned books go back into the Dham store and can be given to someone else."
       />
       <Card className="max-w-2xl">
@@ -34,8 +34,9 @@ export default async function TakeBackPage({ searchParams }: { searchParams: Pro
             <div className="space-y-3 rounded-xl bg-stone-50 p-3">
               <fieldset className="space-y-1">
                 <legend className="text-sm font-semibold">What happened?</legend>
-                <label className="flex items-center gap-2"><input type="radio" name="kind" value="returned" defaultChecked className="h-5 w-5" /> Returned to the Dham in good condition</label>
-                <label className="flex items-center gap-2"><input type="radio" name="kind" value="damaged" className="h-5 w-5" /> Damaged or lost</label>
+                <label className="flex items-start gap-2 rounded-xl p-2 has-[:checked]:bg-white has-[:checked]:ring-2 has-[:checked]:ring-brand-300"><input type="radio" name="kind" value="returned" defaultChecked className="mt-0.5 h-5 w-5" /> <span><b>✅ Returned in good condition</b><span className="block text-xs text-ink-500">Back on the Dham shelf.</span></span></label>
+                <label className="flex items-start gap-2 rounded-xl p-2 has-[:checked]:bg-white has-[:checked]:ring-2 has-[:checked]:ring-amber-300"><input type="radio" name="kind" value="damaged" className="mt-0.5 h-5 w-5" /> <span><b>⚠️ Damaged — I have the book</b><span className="block text-xs text-ink-500">Torn / wet / spoiled. Kept at the Dham, counted in Balance, sent back at the end of the drive.</span></span></label>
+                <label className="flex items-start gap-2 rounded-xl p-2 has-[:checked]:bg-white has-[:checked]:ring-2 has-[:checked]:ring-red-300"><input type="radio" name="kind" value="lost" className="mt-0.5 h-5 w-5" /> <span><b>❌ Lost — the book is gone</b><span className="block text-xs text-ink-500">The devotee pays the book price. It is added to the money they submit, like a sale.</span></span></label>
               </fieldset>
               <Field label="Note" htmlFor="note" help="Required if the books are damaged or lost.">
                 <input id="note" name="note" className="field-input" />

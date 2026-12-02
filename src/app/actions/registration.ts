@@ -196,6 +196,7 @@ export async function setAccess(_: ActionState, fd: FormData): Promise<ActionSta
         coalesce((select sum(case when m.to_holder = ${"devotee:" + id} then m.qty else -m.qty end) from stock_movement m where ${"devotee:" + id} in (m.to_holder, m.from_holder)), 0)::int as books,
         (coalesce((select sum(collected_paise) from daily_report where devotee_id = ${id} and status in ('submitted','approved','changes_required')), 0)
           + coalesce((select sum(total_paise) from stall_sale where recipient_id = ${id}), 0)
+          + coalesce((select sum(amount_paise) from lost_charge where devotee_id = ${id}), 0)
           - coalesce((select sum(amount_paise) from money_submission where devotee_id = ${id} and status <> 'disputed'), 0))::bigint as money,
         (select count(*) from dham_transfer t where t.status in ('requested','approved','accepted','sent','partially_received') and ${"devotee:" + id} in (coalesce(t.to_holder,''), coalesce(t.from_holder,'')))::int as transfers,
         (select count(distinct c.stall_id) from stall_contribution c join book_stall b on b.id = c.stall_id

@@ -19,6 +19,8 @@ export type DevoteeBook = {
   pendingSold: number; // in reports being reviewed
   returned: number;
   damaged: number;
+  /** Lost copies the devotee paid for (book price added to their money). */
+  lost: number;
   holding: number; // physically with the devotee as per approved records
   available: number; // holding minus anything already reported but not yet approved, minus copies on an open stall
   onStall: number; // copies reserved on an open Shared Book Stall
@@ -34,7 +36,8 @@ export async function devoteeBooks(devoteeId: string): Promise<DevoteeBook[]> {
         sum(qty) filter (where kind in ('transfer_out','stall_transfer') and from_holder = ${"devotee:" + devoteeId})::int as tout,
         sum(qty) filter (where kind = 'sold')::int as sold,
         sum(qty) filter (where kind = 'returned')::int as returned,
-        sum(qty) filter (where kind = 'damaged')::int as damaged
+        sum(qty) filter (where kind = 'damaged')::int as damaged,
+        sum(qty) filter (where kind = 'lost')::int as lost
       from stock_movement where (devotee_id = ${devoteeId} or (kind = 'stall_transfer' and ${"devotee:" + devoteeId} in (from_holder, to_holder))) and reversed_by is null and kind <> 'correction' group by book_id
     ), p as (
       select l.book_id,
@@ -53,14 +56,14 @@ export async function devoteeBooks(devoteeId: string): Promise<DevoteeBook[]> {
     )
     select b.id, b.title, b.language, b.sku, b.cover_url, b.price_paise, b.size, coalesce(amt.amount,0)::bigint as amount,
       coalesce(m.given,0) as given, coalesce(m.tin,0) as tin, coalesce(m.tout,0) as tout, coalesce(m.sold,0) as sold, coalesce(m.returned,0) as returned,
-      coalesce(m.damaged,0) as damaged, coalesce(p.psold,0) as psold, coalesce(p.pall,0) as pall, coalesce(st.reserved,0) as reserved
+      coalesce(m.damaged,0) as damaged, coalesce(m.lost,0) as lost, coalesce(p.psold,0) as psold, coalesce(p.pall,0) as pall, coalesce(st.reserved,0) as reserved
     from m join book b on b.id = m.book_id left join p on p.book_id = m.book_id left join amt on amt.book_id = m.book_id left join st on st.book_id = m.book_id
     order by b.title, b.language`)) as unknown as {
     id: number; title: string; language: string; sku: string; cover_url: string | null; price_paise: number; size: "big" | "small"; amount: number;
-    given: number; tin: number; tout: number; sold: number; returned: number; damaged: number; psold: number; pall: number; reserved: number;
+    given: number; tin: number; tout: number; sold: number; returned: number; damaged: number; lost: number; psold: number; pall: number; reserved: number;
   }[];
   return rows.map((r) => {
-    const holding = r.given + r.tin - r.tout - r.sold - r.returned - r.damaged;
+    const holding = r.given + r.tin - r.tout - r.sold - r.returned - r.damaged - r.lost;
     return {
       id: r.id,
       title: r.title,
@@ -77,6 +80,7 @@ export async function devoteeBooks(devoteeId: string): Promise<DevoteeBook[]> {
       pendingSold: r.psold,
       returned: r.returned,
       damaged: r.damaged,
+      lost: r.lost,
       holding,
       onStall: r.reserved,
       available: holding - r.pall - r.reserved,
