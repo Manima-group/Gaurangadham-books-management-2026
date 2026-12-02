@@ -9,6 +9,7 @@ import { navBadges } from "@/lib/nav-badges";
 import { roleLabel } from "@/lib/terms";
 import { BottomNav, DesktopSidebar, MobileMenu } from "@/components/nav";
 import { FeedbackHost, LogoutButton } from "@/components/feedback";
+import { googleReviewUrl } from "@/lib/google-review";
 import { APP_NAME, APP_TAGLINE, MANIMA_LOGO_LIGHT_SVG, MANIMA_NAME, MANIMA_URL } from "@/lib/brand";
 import { BrandMark } from "@/components/brandmark";
 import { OfflineSync } from "@/components/pwa";
@@ -115,7 +116,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         </main>
       </div>
       <BottomNav items={bottomNavFor(u)} />
-      {!!org?.feedbackEnabled && <FeedbackHost due={feedbackDue} loginCount={fb?.loginCount ?? 0} />}
+      {!!org?.feedbackEnabled && <FeedbackHost due={feedbackDue} loginCount={fb?.loginCount ?? 0} reviewUrl={googleReviewUrl()} />}
     </div>
   );
 }
