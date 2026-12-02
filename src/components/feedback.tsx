@@ -13,7 +13,7 @@ const EVENT = "gb:feedback-logout";
  * Feedback popup host. Shows once per login from the 2nd login on (about 20 s after the page
  * opens), and again when the user taps Log out — until feedback is given; then never again.
  */
-export function FeedbackHost({ due, loginCount }: { due: boolean; loginCount: number }) {
+export function FeedbackHost({ due, loginCount, reviewUrl = null }: { due: boolean; loginCount: number; reviewUrl?: string | null }) {
   const [mode, setMode] = useState<null | "auto" | "logout">(null);
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
@@ -39,7 +39,7 @@ export function FeedbackHost({ due, loginCount }: { due: boolean; loginCount: nu
   }, []);
 
   if (!mounted || !mode) return null;
-  return createPortal(<FeedbackDialog mode={mode} onClose={() => setMode(null)} />, document.body);
+  return createPortal(<FeedbackDialog mode={mode} reviewUrl={reviewUrl} onClose={() => setMode(null)} />, document.body);
 }
 
 /** Log-out button: if feedback is still due, the popup comes first. */
@@ -60,7 +60,7 @@ export function LogoutButton({ feedbackDue }: { feedbackDue: boolean }) {
   );
 }
 
-function FeedbackDialog({ mode, onClose }: { mode: "auto" | "logout"; onClose: () => void }) {
+function FeedbackDialog({ mode, reviewUrl, onClose }: { mode: "auto" | "logout"; reviewUrl: string | null; onClose: () => void }) {
   const [rating, setRating] = useState(0);
   const [tags, setTags] = useState<string[]>([]);
   const [comment, setComment] = useState("");
@@ -117,6 +117,8 @@ function FeedbackDialog({ mode, onClose }: { mode: "auto" | "logout"; onClose: (
               <a href={MANIMA_INSTA} target="_blank" rel="noopener noreferrer" className="rounded-xl border border-stone-200 bg-stone-50 px-3 py-2.5 hover:bg-brand-50">📸 Instagram @manima_stack</a>
             </div>
           </div>
+          {/* Same optional invitation for every rating, tag and comment — never filtered by sentiment, no incentive. */}
+          {reviewUrl && <GoogleReviewInvite url={reviewUrl} />}
           <button onClick={finish} disabled={leaving} className="btn-primary mt-5 w-full">{mode === "logout" ? (leaving ? "Logging out…" : "Done & log out") : "Done"}</button>
         </div>
       ) : (
@@ -172,6 +174,26 @@ function FeedbackDialog({ mode, onClose }: { mode: "auto" | "logout"; onClose: (
           </button>
         </div>
       )}
+    </div>
+  );
+}
+
+/** Optional link to Manima's Google review page. Opens Google in a new tab; nothing is sent or prefilled. */
+export function GoogleReviewInvite({ url }: { url: string }) {
+  return (
+    <div className="mt-4 rounded-2xl border border-stone-200 bg-stone-50 p-3 text-left" data-testid="google-review">
+      <p className="text-[13px] text-ink-700">
+        Would you also like to share your experience with {MANIMA_NAME} on Google? This is optional — your honest opinion is welcome.
+      </p>
+      <a
+        href={url}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="btn-secondary mt-2.5 w-full"
+        data-testid="google-review-link"
+      >
+        <span aria-hidden>💬</span> Review us on Google <span className="sr-only">(opens in a new tab)</span>
+      </a>
     </div>
   );
 }
