@@ -5,6 +5,7 @@ import { closingExport, distributionExport, moneyExport, reportsExport, stockExp
 import { transfersExport } from "@/lib/transfer-report";
 import { contactsExport } from "@/lib/outreach";
 import { feedbackExport } from "@/lib/feedback-report";
+import { returnsExport } from "@/lib/returns-overview";
 import { logActivity } from "@/lib/activity";
 
 export const runtime = "nodejs";
@@ -19,6 +20,7 @@ const BUILDERS = {
   transfers: transfersExport,
   contacts: contactsExport,
   feedback: (u: Parameters<typeof feedbackExport>[0]) => feedbackExport(u),
+  returns: returnsExport,
 } as const;
 
 const err = (error: string, status: number) => NextResponse.json({ error }, { status, headers: { "Cache-Control": "no-store" } });
@@ -32,7 +34,8 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ kind
   const build = BUILDERS[kind as keyof typeof BUILDERS];
   if (!build) return err("Unknown report.", 404);
   // Contact Collection Sevaks never download anything; outreach contacts are for Chakra / Sector Sevaks only.
-  if (u.role === "devotee" || u.role === "contact") return err("Reports are available to Sector Sevaks and Chakra Sevaks.", 403);
+  // Central Store Sevaks may be devotees by role; they can download the End of Drive returns list only.
+  if ((u.role === "devotee" || u.role === "contact") && !(kind === "returns" && u.isCentral)) return err("Reports are available to Sector Sevaks and Chakra Sevaks.", 403);
   const q = Object.fromEntries(req.nextUrl.searchParams.entries());
   const format = q.format === "pdf" ? "pdf" : "xlsx";
   try {

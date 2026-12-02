@@ -35,7 +35,8 @@ export default async function SourcesPage({ searchParams }: { searchParams: Prom
   const srcF = source ? sql`and ${SRC} = ${source}` : sql``;
   const dateF = sql`${from ? sql`and m.movement_date >= ${from}` : sql``} ${to ? sql`and m.movement_date <= ${to}` : sql``}`;
 
-  const [balance, flows, leftRows, dhams] = await Promise.all([
+  const isSevak = u.role !== "admin";
+  const [balance, flows, leftRows, dmgRows, dhams] = await Promise.all([
     rows<{ source: Source; place: string; qty: number }>(sql`
       select ${SRC} source,
         case when h.holder = 'central' then 'Central store' when h.holder like 'dham:%' then 'Dham store' when h.holder like 'devotee:%' then 'With devotees' else 'On the way' end
@@ -69,11 +70,25 @@ export default async function SourcesPage({ searchParams }: { searchParams: Prom
       ) h left join stock_lot l on l.id = h.lot_id
       where h.holder ~ '^(central|dham:|devotee:|transit:)' and ${inScope(sql`(case when h.holder ~ '^transit:[0-9]+$' then (select t.from_holder from dham_transfer t where t.id = substring(h.holder from 9)::int) else h.holder end)`)} ${srcF}
       group by 1, 2`),
+    // Damaged copies stay counted in Balance (shown as "incl. N damaged"); always today, like Balance.
+    rows<{ source: Source; bookId: number; qty: number }>(sql`
+      select ${SRC} source, m.book_id "bookId",
+        (sum(case when m.to_holder like 'damaged%' and ${inScope(sql`m.from_holder`)} then m.qty else 0 end)
+         - sum(case when m.from_holder like 'damaged:%' and ${inScope(sql`m.to_holder`)} then m.qty else 0 end))::int qty
+      from stock_movement m left join stock_lot l on l.id = m.lot_id
+      where m.reversed_by is null and (m.to_holder like 'damaged%' or m.from_holder like 'damaged:%') ${srcF}
+      group by 1, 2 having sum(m.qty) <> 0`),
     u.role === "admin" ? activeDhams() : Promise.resolve([]),
   ]);
   const left = new Map(leftRows.map((r) => [`${r.source}:${r.bookId}`, Number(r.qty)]));
-  const bookRows = flows.filter((f) => f.came || f.sold || f.damaged || f.moved || f.returned || left.get(`${f.source}:${f.bookId}`));
-  const totals = (["external_central", "temple_store", "unknown"] as Source[]).map((s) => ({ s, qty: balance.filter((b) => b.source === s).reduce((a, b) => a + Number(b.qty), 0) }));
+  const dmg = new Map(dmgRows.filter((r) => Number(r.qty) > 0).map((r) => [`${r.source}:${r.bookId}`, Number(r.qty)]));
+  const dmgBySource = (src: Source) => dmgRows.filter((r) => r.source === src).reduce((a, r) => a + Math.max(0, Number(r.qty)), 0);
+  const bal = (k: string) => (left.get(k) ?? 0) + (dmg.get(k) ?? 0);
+  const bookRows = flows.filter((f) => f.came || f.sold || f.damaged || f.moved || f.returned || bal(`${f.source}:${f.bookId}`));
+  const totals = (["external_central", "temple_store", "unknown"] as Source[]).map((s) => {
+    const d = dmgBySource(s);
+    return { s, d, qty: balance.filter((b) => b.source === s).reduce((a, b) => a + Number(b.qty), 0) + d };
+  });
 
   return (
     <>
@@ -88,27 +103,29 @@ export default async function SourcesPage({ searchParams }: { searchParams: Prom
             </select></label>} />
       </div>
       <div className="mb-4 grid grid-cols-3 gap-3" data-testid="source-totals">
-        {totals.map((t) => <StatCard key={t.s} label={`In hand · ${SOURCE_LABEL[t.s]}`} value={num(t.qty)} />)}
+        {totals.map((t) => <StatCard key={t.s} label={`Balance · ${SOURCE_LABEL[t.s]}`} value={num(t.qty)} hint={t.d ? `incl. ${num(t.d)} damaged` : undefined} />)}
       </div>
       <div className="grid gap-4">
-        <Card title="Copies in hand now">
-          {balance.length === 0 ? <EmptyState icon="📦" title="No stock." /> : (
-            <table className="data-table"><thead><tr><th>Source</th><th>Where</th><th className="text-right">Copies</th></tr></thead>
-              <tbody>{balance.map((b, i) => <tr key={i}><td><Badge tone={TONE[b.source]}>{SOURCE_LABEL[b.source]}</Badge></td><td>{b.place}</td><td className="text-right">{num(b.qty)}</td></tr>)}</tbody></table>
+        <Card title="Balance now">
+          {balance.length === 0 && !totals.some((t) => t.d) ? <EmptyState icon="📦" title="No stock." /> : (
+            <table className="data-table" data-testid="balance-now"><thead><tr><th>Source</th><th>Where</th><th className="text-right">Copies</th></tr></thead>
+              <tbody>{balance.map((b, i) => <tr key={i}><td><Badge tone={TONE[b.source]}>{SOURCE_LABEL[b.source]}</Badge></td><td>{b.place}</td><td className="text-right">{num(b.qty)}</td></tr>)}
+                {totals.filter((t) => t.d).map((t) => <tr key={`d-${t.s}`} className="bg-amber-50/60"><td><Badge tone={TONE[t.s]}>{SOURCE_LABEL[t.s]}</Badge></td><td>Damaged / lost (counted in Balance)</td><td className="text-right">{num(t.d)}</td></tr>)}</tbody></table>
           )}
         </Card>
         <Card title="By book" subtitle={from || to ? "In the chosen dates" : "All time"}>
           {bookRows.length === 0 ? <EmptyState icon="📚" title="Nothing in this period." /> : (<>
             <div className="overflow-x-auto"><table className="data-table" data-testid="source-books"><thead><tr><th>Book</th><th>Source</th>
-              <th className="text-right" title={dhamId == null ? "Received from outside" : "Came into this Dham: from Central, Temple Store or another Dham"}>Came in</th>
-              <th className="text-right">Sold</th><th className="text-right">Damaged</th>
+              <th className="text-right" title={dhamId == null ? "Received from outside" : "Received into this Dham: from Central, Temple Store or another Dham"}>Received</th>
+              <th className="text-right">Sold</th>
               <th className="text-right" title={dhamId == null ? "Given back to the Temple Store" : "Sent back at the end of a drive: to Central or the Temple"}>Returned</th>
-              <th className="text-right" title="Passed from one devotee or Dham to another. Still in stock, just with someone else.">Passed on</th>
-              <th className="text-right" title="Copies left right now">Left now</th></tr></thead>
+              {!isSevak && <th className="text-right" title="Passed from one devotee or Dham to another. Still in stock, just with someone else.">Passed on</th>}
+              <th className="text-right" title="Copies right now, including damaged ones">Balance</th></tr></thead>
               <tbody>{bookRows.map((f, i) => <tr key={i}><td>{f.title}{f.language ? <span className="text-ink-500"> ({f.language})</span> : null}</td><td><Badge tone={TONE[f.source]}>{SOURCE_LABEL[f.source]}</Badge></td>
-                <td className="text-right">{num(f.came)}</td><td className="text-right">{num(f.sold)}</td><td className="text-right">{num(f.damaged)}</td><td className="text-right">{num(f.returned)}</td><td className="text-right">{num(f.moved)}</td>
-                <td className="text-right font-bold" data-testid="left-now">{num(left.get(`${f.source}:${f.bookId}`) ?? 0)}</td></tr>)}</tbody></table></div>
-            <p className="mt-2 text-xs text-ink-500">Came in − Sold − Damaged − Returned = Left now. Passed on = handed from one devotee to another (still in stock). Left now is always today; the other columns follow the chosen dates.</p>
+                <td className="text-right">{num(f.came)}</td><td className="text-right">{num(f.sold)}</td><td className="text-right">{num(f.returned)}</td>{!isSevak && <td className="text-right">{num(f.moved)}</td>}
+                <td className="text-right" data-testid="left-now"><span className="font-bold">{num(bal(`${f.source}:${f.bookId}`))}</span>
+                  {dmg.get(`${f.source}:${f.bookId}`) ? <span className="block text-[11px] font-semibold text-amber-700">incl. {num(dmg.get(`${f.source}:${f.bookId}`)!)} damaged</span> : null}</td></tr>)}</tbody></table></div>
+            <p className="mt-2 text-xs text-ink-500">Received − Sold − Returned = Balance. Balance includes damaged copies (shown under the number).{!isSevak && " Passed on = handed from one devotee or Dham to another (still in stock)."} Balance is always today; the other columns follow the chosen dates.</p>
           </>)}
         </Card>
       </div>
