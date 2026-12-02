@@ -54,6 +54,9 @@ export const user = pgTable("user", {
   canDistributeBooks: boolean("can_distribute_books").notNull().default(true),
   /** Devotees only: read-only sales summary of their own Dham. */
   canViewDhamSales: boolean("can_view_dham_sales").notNull().default(false),
+  /** App feedback: logins counted so the ask starts from the 2nd login; set once feedback is given (never asked again). */
+  loginCount: integer("login_count").notNull().default(0),
+  feedbackAt: timestamp("feedback_at"),
   /** Central Store Sevak: receives into and sends from the Central Store. Given by a Chakra Sevak. */
   isCentralStoreSevak: boolean("is_central_store_sevak").notNull().default(false),
   /** The one main login: shown as "Admin". Other Chakra Sevaks can't edit, deactivate or delete it. */
@@ -115,6 +118,8 @@ export const organization = pgTable("organization", {
   city: text("city"),
   contactPhone: text("contact_phone"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
+  /** Chakra Sevak switch: ask every user once for app feedback (off by default). */
+  feedbackEnabled: boolean("feedback_enabled").notNull().default(false),
 });
 
 export const dham = pgTable("dham", {
@@ -942,3 +947,22 @@ export const dhamReturnLine = pgTable("dham_return_line", {
   qtyShort: integer("qty_short").notNull().default(0),
   qtyDamaged: integer("qty_damaged").notNull().default(0),
 });
+
+/* ------------------------------------------------------------------ */
+/* App feedback (one per user; anonymous rows keep no user, name or Dham) */
+/* ------------------------------------------------------------------ */
+export const appFeedback = pgTable(
+  "app_feedback",
+  {
+    id: serial("id").primaryKey(),
+    userId: text("user_id"), // null when anonymous
+    role: text("role").notNull(),
+    dhamId: integer("dham_id"), // null when anonymous
+    rating: integer("rating").notNull(), // 1–5
+    tags: text("tags").notNull().default(""), // comma-separated quick tags
+    comment: text("comment"),
+    anonymous: boolean("anonymous").notNull().default(false),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (t) => [index("app_feedback_created_idx").on(t.createdAt)],
+);

@@ -2,7 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { headers } from "next/headers";
-import { eq, or } from "drizzle-orm";
+import { eq, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { auth } from "@/lib/auth";
 import { db, schema } from "@/db";
@@ -43,6 +43,8 @@ export async function loginAction(_: ActionState, fd: FormData): Promise<ActionS
     return wrong;
   }
   await logActivity(u.id, `${u.name} logged in`, { dhamId: u.dhamId });
+  // Counted so the app-feedback ask starts from the 2nd login. Never blocks a login.
+  await db.update(schema.user).set({ loginCount: sql`${schema.user.loginCount} + 1` }).where(eq(schema.user.id, u.id)).catch(() => {});
   redirect(u.onboarded ? "/dashboard" : "/welcome");
 }
 

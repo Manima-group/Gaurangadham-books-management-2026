@@ -8,7 +8,7 @@ import { bottomNavFor, navFor } from "@/lib/nav";
 import { navBadges } from "@/lib/nav-badges";
 import { roleLabel } from "@/lib/terms";
 import { BottomNav, DesktopSidebar, MobileMenu } from "@/components/nav";
-import { logoutAction } from "@/app/actions/auth";
+import { FeedbackHost, LogoutButton } from "@/components/feedback";
 import { APP_NAME, APP_TAGLINE, MANIMA_LOGO_LIGHT_SVG, MANIMA_NAME, MANIMA_URL } from "@/lib/brand";
 import { BrandMark } from "@/components/brandmark";
 import { OfflineSync } from "@/components/pwa";
@@ -17,14 +17,17 @@ import { NavLoader } from "@/components/navloader";
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const u = await requireSignedIn();
   const items = navFor(u);
-  const [[{ unread }], [org], badges] = await Promise.all([
+  const [[{ unread }], [org], badges, [fb]] = await Promise.all([
     db
       .select({ unread: count() })
       .from(schema.notification)
       .where(and(eq(schema.notification.userId, u.id), eq(schema.notification.isRead, false))),
     db.select().from(schema.organization).limit(1),
     navBadges(u).catch(() => ({})),
+    db.select({ loginCount: schema.user.loginCount, feedbackAt: schema.user.feedbackAt }).from(schema.user).where(eq(schema.user.id, u.id)),
   ]);
+  // App feedback is asked once per user (from the 2nd login, and at log out) while the Chakra Sevak has it ON.
+  const feedbackDue = !!org?.feedbackEnabled && u.approvalStatus === "approved" && !!fb && !fb.feedbackAt;
   // After the page is sent: save a stock checkpoint if one is due (never slows the page).
   after(() => maybeCheckpoint().catch(() => {}));
   const place = u.role === "admin" ? "All Dhams" : u.dhamName ?? "No Dham assigned";
@@ -37,9 +40,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       <Link href="/welcome?again=1" className="block rounded-xl px-3 py-2 text-sm font-medium text-ink-700 hover:bg-stone-50 hover:text-ink-900">
         🧭 Show the guided tour again
       </Link>
-      <form action={logoutAction}>
-        <button className="w-full rounded-xl px-3 py-2 text-left text-sm font-medium text-red-700 hover:bg-red-50">⎋ Log out</button>
-      </form>
+      <LogoutButton feedbackDue={feedbackDue} />
     </div>
   );
 
@@ -114,6 +115,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         </main>
       </div>
       <BottomNav items={bottomNavFor(u)} />
+      {!!org?.feedbackEnabled && <FeedbackHost due={feedbackDue} loginCount={fb?.loginCount ?? 0} />}
     </div>
   );
 }
