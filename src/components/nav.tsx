@@ -44,13 +44,13 @@ function NavLink({ it, active, compact, badge }: { it: NavItem; active: boolean;
       href={it.href}
       aria-current={active ? "page" : undefined}
       title={compact ? it.label : undefined}
-      className={`group relative flex items-center gap-3 rounded-xl border-2 text-[14.5px] transition ${compact ? "justify-center px-0 py-1.5" : "px-2.5 py-2"} ${
+      className={`group relative flex items-center gap-3 rounded-xl border-2 text-[14.5px] transition duration-150 active:scale-[0.98] ${compact ? "justify-center px-0 py-1.5" : "px-2.5 py-2"} ${
         active
           ? "border-brand-700 bg-brand-500 font-bold text-white shadow-[0_6px_16px_-8px_rgb(217_85_18/0.9)]"
-          : "border-transparent font-medium text-ink-800 hover:border-stone-200 hover:bg-stone-50"
+          : "border-transparent font-medium text-ink-800 hover:translate-x-0.5 hover:border-brand-200 hover:bg-brand-50 hover:font-semibold hover:text-brand-900 focus-visible:border-brand-300 focus-visible:bg-brand-50"
       }`}
     >
-      <span aria-hidden className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[17px] ${active ? "bg-white/25" : "bg-stone-100 group-hover:bg-white"}`}>
+      <span aria-hidden className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[17px] transition ${active ? "bg-white/25" : "bg-stone-100 group-hover:bg-brand-100 group-hover:ring-1 group-hover:ring-brand-300"}`}>
         {it.icon}
       </span>
       {compact ? (
@@ -88,6 +88,25 @@ export function SideNav({ items, compact, badges = {} }: { items: NavItem[]; com
         {groups.map(([g, list], i) => <div key={g || "main"} className={i ? "border-t border-stone-200 pt-2" : ""}>{links(list)}</div>)}
       </nav>
     );
+  return <Accordion groups={groups} current={current} links={links} badges={badges} />;
+}
+
+/** Only one menu section is open at a time; the section holding the current page opens by itself. */
+function Accordion({ groups, current, links, badges }: { groups: [string, NavItem[]][]; current?: string; links: (l: NavItem[]) => React.ReactNode; badges: Badges }) {
+  const KEY = "gb-nav-open";
+  const holding = groups.find(([g, list]) => g && list.some((it) => it.href === current))?.[0];
+  const [openG, setOpenG] = useState<string | null>(holding ?? null);
+  useEffect(() => {
+    if (holding) return setOpenG(holding);
+    try { const v = localStorage.getItem(KEY); setOpenG(v === "" ? null : v ?? groups.find(([g]) => g)?.[0] ?? null); } catch {}
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [holding]);
+  const toggle = (g: string) =>
+    setOpenG((o) => {
+      const next = o === g ? null : g;
+      try { localStorage.setItem(KEY, next ?? ""); } catch {}
+      return next;
+    });
   return (
     <nav aria-label="Main menu" className="space-y-1.5">
       {groups.map(([g, list]) =>
@@ -95,7 +114,8 @@ export function SideNav({ items, compact, badges = {} }: { items: NavItem[]; com
           <NavGroup
             key={g}
             title={g}
-            holdsCurrent={list.some((it) => it.href === current)}
+            open={openG === g}
+            onToggle={() => toggle(g)}
             waiting={list.reduce((a, it) => a + (badges[it.href] ?? 0), 0)}
           >
             {links(list)}
@@ -108,36 +128,26 @@ export function SideNav({ items, compact, badges = {} }: { items: NavItem[]; com
   );
 }
 
-/**
- * A menu section that folds open/closed with one tap on its heading. Open by default; a folded
- * section stays folded on this device. The section holding the current page always opens, and a
- * folded section still shows how many things are waiting inside it.
- */
-function NavGroup({ title, holdsCurrent, waiting, children }: { title: string; holdsCurrent: boolean; waiting: number; children: React.ReactNode }) {
-  const key = `gb-nav-${title}`;
-  const [open, setOpen] = useState(true);
-  useEffect(() => {
-    if (holdsCurrent) return setOpen(true);
-    try { setOpen(localStorage.getItem(key) !== "0"); } catch {}
-  }, [key, holdsCurrent]);
-  const toggle = () =>
-    setOpen((o) => {
-      try { localStorage.setItem(key, o ? "0" : "1"); } catch {}
-      return !o;
-    });
+/** A menu section heading; tap to open it (others close). A closed section still shows how many things wait inside. */
+function NavGroup({ title, open, onToggle, waiting, children }: { title: string; open: boolean; onToggle: () => void; waiting: number; children: React.ReactNode }) {
   const id = `nav-${title.replace(/\W+/g, "-").toLowerCase()}`;
   return (
     <div className="border-t border-stone-100 pt-1.5">
       <button
         type="button"
-        onClick={toggle}
+        onClick={onToggle}
         aria-expanded={open}
         aria-controls={id}
-        className="flex min-h-9 w-full items-center gap-2 rounded-lg px-3 text-left text-[11px] font-bold uppercase tracking-[0.12em] text-ink-500 transition hover:bg-stone-50 hover:text-ink-900"
+        className={`group flex min-h-10 w-full items-center gap-2 rounded-xl px-3 text-left text-[11.5px] font-bold uppercase tracking-[0.12em] transition hover:bg-brand-50 hover:text-brand-900 ${open ? "text-ink-900" : "text-ink-500"}`}
       >
         <span className="flex-1">{title}</span>
         {!open && waiting > 0 && <span className="rounded-full bg-red-100 px-2 py-0.5 text-[11px] font-bold normal-case tracking-normal text-red-700">{waiting}</span>}
-        <span aria-hidden className={`text-xs transition-transform ${open ? "rotate-0" : "-rotate-90"}`}>▾</span>
+        <span
+          aria-hidden
+          className={`flex h-7 w-7 items-center justify-center rounded-full transition duration-200 ${open ? "bg-brand-100 text-brand-700" : "-rotate-90 bg-stone-100 text-ink-500 group-hover:bg-brand-100 group-hover:text-brand-700"}`}
+        >
+          <svg viewBox="0 0 20 20" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"><path d="M5 7.5l5 5 5-5" /></svg>
+        </span>
       </button>
       <div id={id} hidden={!open} className="pt-1">{children}</div>
     </div>
