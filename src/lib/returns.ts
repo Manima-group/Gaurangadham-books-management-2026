@@ -8,7 +8,9 @@ import { availableFor } from "./transfers";
 export const TR = (id: number) => `transit:r${id}`;
 export const refRet = (id: number) => `RT-${String(id).padStart(5, "0")}`;
 
-export type ShelfRow = { bookId: number; title: string; language: string; free: number; central: number; temple: number };
+/** dCentral / dTemple = damaged copies kept at the Dham (damaged:<id>), by source — they go back too. */
+export type ShelfRow = { bookId: number; title: string; language: string; free: number; central: number; temple: number; dCentral: number; dTemple: number };
+export const DMG = (dhamId: number) => `damaged:${dhamId}`;
 
 /**
  * What a Dham can return at the end of a drive, per book, split by source (FIFO lots).
@@ -20,6 +22,7 @@ export async function shelfForReturn(dhamId: number, exec: Exec = db): Promise<S
   const free = await availableFor(holder, exec);
   const books = (await exec.execute(sql`select id, title, language from book order by title, language`)) as unknown as { id: number; title: string; language: string }[];
   const lots = await lotBalances(exec, holder, books.map((b) => Number(b.id)));
+  const dlots = await lotBalances(exec, DMG(dhamId), books.map((b) => Number(b.id)));
   const out: ShelfRow[] = [];
   for (const b of books) {
     const id = Number(b.id);
@@ -29,7 +32,10 @@ export async function shelfForReturn(dhamId: number, exec: Exec = db): Promise<S
     const f = Math.max(free.get(id) ?? 0, 0);
     let over = central + temple - f;
     if (over > 0) { const c = Math.min(central, over); central -= c; over -= c; temple -= Math.min(temple, over); }
-    if (central + temple > 0 || f > 0) out.push({ bookId: id, title: b.title, language: b.language, free: f, central, temple });
+    const dl = dlots.get(id) ?? [];
+    const dCentral = dl.filter((l) => l.source !== "temple_store").reduce((a, l) => a + Math.max(l.qty, 0), 0);
+    const dTemple = dl.filter((l) => l.source === "temple_store").reduce((a, l) => a + Math.max(l.qty, 0), 0);
+    if (central + temple + dCentral + dTemple > 0 || f > 0) out.push({ bookId: id, title: b.title, language: b.language, free: f, central, temple, dCentral, dTemple });
   }
   return out;
 }

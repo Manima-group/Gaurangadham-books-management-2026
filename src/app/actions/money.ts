@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { and, eq, sql } from "drizzle-orm";
 import { z } from "zod";
-import { settleIfDone, stallCollectedBy } from "@/lib/stalls";
+import { lostChargedBy, settleIfDone, stallCollectedBy } from "@/lib/stalls";
 import { db, schema } from "@/db";
 import { fail, fromZod, ok, type ActionState } from "@/lib/action";
 import { requireApproved, requireUser } from "@/lib/session";
@@ -68,7 +68,7 @@ export async function submitMoney(_: ActionState, fd: FormData): Promise<ActionS
     }
     const [m] = (await tx.execute(sql`
       select
-        ((select coalesce(sum(collected_paise),0) from daily_report where devotee_id = ${u.id} and status in ('submitted','approved','changes_required')) + ${stallCollectedBy(sql`${u.id}`)})::bigint as collected,
+        ((select coalesce(sum(collected_paise),0) from daily_report where devotee_id = ${u.id} and status in ('submitted','approved','changes_required')) + ${stallCollectedBy(sql`${u.id}`)} + ${lostChargedBy(sql`${u.id}`)})::bigint as collected,
         (select coalesce(sum(amount_paise),0) from money_submission where devotee_id = ${u.id} and status <> 'disputed')::bigint as submitted`)) as unknown as { collected: number; submitted: number }[];
     const remaining = Number(m.collected) - Number(m.submitted);
     if (amountPaise > remaining) return { remaining };

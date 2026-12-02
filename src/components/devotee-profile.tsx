@@ -79,8 +79,9 @@ function BooksTab({ books, amounts }: { books: Books; amounts: Map<number, { app
   if (books.length === 0)
     return <Card><EmptyState icon="📚" title="No books given to this devotee yet.">Books appear here once the Dham gives them some.</EmptyState></Card>;
   const hasTransfers = books.some((b) => b.transferIn || b.transferOut);
+  const hasLost = books.some((b) => b.lost);
   return (
-    <Card id="books" title="Book Inventory" subtitle="Remaining = received + transfer in − transferred out − sold − returned. Includes damaged copies (see Damaged). Current stock, not affected by any date filter.">
+    <Card id="books" title="Book Inventory" subtitle="Remaining = received + transfer in − transferred out − sold − returned − lost. Includes damaged copies (see Damaged). Current stock, not affected by any date filter.">
       <div className="overflow-x-auto">
         <table className="w-full min-w-[600px] text-sm">
           <thead className="text-left text-xs text-ink-500">
@@ -91,6 +92,7 @@ function BooksTab({ books, amounts }: { books: Books; amounts: Map<number, { app
               <th className="px-2 text-right">Sold</th>
               <th className="px-2 text-right">Returned</th>
               <th className="px-2 text-right">Damaged</th>
+              {hasLost && <th className="px-2 text-right" title="Lost copies the devotee paid for">Lost (paid)</th>}
               <th className="px-2 text-right">Remaining</th>
               <th className="pl-2 text-right">Sales amount</th>
             </tr>
@@ -106,6 +108,7 @@ function BooksTab({ books, amounts }: { books: Books; amounts: Map<number, { app
                   <td className="px-2 text-right tabular-nums">{num(b.sold)}{b.pendingSold ? <span className="block text-[11px] text-amber-700">+{num(b.pendingSold)} waiting</span> : null}</td>
                   <td className="px-2 text-right tabular-nums">{num(b.returned)}</td>
                   <td className={`px-2 text-right tabular-nums ${b.damaged ? "font-semibold text-amber-700" : ""}`} data-testid="damaged">{num(b.damaged)}</td>
+                  {hasLost && <td className="px-2 text-right tabular-nums text-red-700" data-testid="lost">{b.lost ? `${num(b.lost)} · ${inr(b.lost * b.pricePaise)}` : "—"}</td>}
                   <td className="px-2 text-right font-bold tabular-nums text-brand-700" data-testid="remaining">{num(b.holding + b.damaged)}</td>
                   <td className="pl-2 text-right tabular-nums">{inr(a?.approved ?? 0)}{a?.pending ? <span className="block text-[11px] text-amber-700">+{inr(a.pending)} waiting</span> : null}</td>
                 </tr>

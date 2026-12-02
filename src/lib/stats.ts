@@ -1,6 +1,6 @@
 import "server-only";
 import { sql, type SQL } from "drizzle-orm";
-import { stallCollectedInDham } from "./stalls";
+import { lostChargedInDham, stallCollectedInDham } from "./stalls";
 import { db } from "@/db";
 import { movementTotals, scopeStock, total } from "./stock";
 
@@ -72,7 +72,14 @@ export async function moneySummary(f: Filters) {
     ? [{ c: 0 }]
     : await rows<{ c: number }>(sql`select coalesce(sum(ss.total_paise),0)::bigint as c from stall_sale ss join "user" su on su.id = ss.recipient_id where ${sql.join(sc, sql` and `)}`);
   const stallCollected = Number(st.c);
-  const collected = Number(r.collected) + stallCollected;
+  // Price of lost books the devotee must pay counts as collected money too (not as a sale).
+  const lc: SQL[] = [sql`true`];
+  if (f.devoteeId) lc.push(sql`lc.devotee_id = ${f.devoteeId}`);
+  if (f.dhamId != null) lc.push(sql`lc.dham_id = ${f.dhamId}`);
+  if (f.from) lc.push(sql`(lc.created_at at time zone 'Asia/Kolkata')::date >= ${f.from}`);
+  if (f.to) lc.push(sql`(lc.created_at at time zone 'Asia/Kolkata')::date <= ${f.to}`);
+  const [lo] = f.campaignId ? [{ c: 0 }] : await rows<{ c: number }>(sql`select coalesce(sum(lc.amount_paise),0)::bigint as c from lost_charge lc where ${sql.join(lc, sql` and `)}`);
+  const collected = Number(r.collected) + stallCollected + Number(lo.c);
   const submitted = Number(m.submitted);
   return {
     salesApproved: Number(r.sales_approved),
@@ -142,7 +149,7 @@ export async function dhamHealth(today: string) {
       (select count(*) from "user" u where u.dham_id = d.id and u.role = 'devotee' and u.is_active)::int as devotees,
       (select count(*) from daily_report r where r.dham_id = d.id and r.report_date = ${today} and r.status <> 'draft')::int as reported_today,
       (select count(*) from daily_report r where r.dham_id = d.id and r.status = 'submitted')::int as awaiting,
-      ((select coalesce(sum(collected_paise),0) from daily_report r where r.dham_id = d.id and r.status in ('submitted','approved','changes_required')) + ${stallCollectedInDham(sql`d.id`)})::bigint as collected,
+      ((select coalesce(sum(collected_paise),0) from daily_report r where r.dham_id = d.id and r.status in ('submitted','approved','changes_required')) + ${stallCollectedInDham(sql`d.id`)} + ${lostChargedInDham(sql`d.id`)})::bigint as collected,
       (select coalesce(sum(amount_paise),0) from money_submission m where m.dham_id = d.id and m.status <> 'disputed')::bigint as submitted,
       (select coalesce(sum(sales_paise),0) from daily_report r where r.dham_id = d.id and r.status = 'approved')::bigint as sales
     from dham d order by d.name`);

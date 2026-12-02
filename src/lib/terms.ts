@@ -71,7 +71,7 @@ export const MOVEMENT_LABEL: Record<string, string> = {
   assign_devotee: "Given to devotee",
   sold: "Sold",
   returned: "Returned to Dham",
-  damaged: "Damaged / lost",
+  damaged: "Damaged",
   correction: "Undone (correction)",
   transfer_out: "Books Transfer — sent",
   transfer_in: "Given to Devotee — Transfer / received",
@@ -79,6 +79,8 @@ export const MOVEMENT_LABEL: Record<string, string> = {
   transfer_loss: "Books Transfer — written off",
   stall_transfer: "Shared stall — handed to another devotee",
   returned_temple: "End of drive — returned to the Temple Store",
+  lost: "Lost — paid by the devotee",
+  damaged_return: "End of drive — damaged copies sent back",
 };
 
 export const SIZE_LABEL: Record<string, string> = { big: "Big book", small: "Small book" };

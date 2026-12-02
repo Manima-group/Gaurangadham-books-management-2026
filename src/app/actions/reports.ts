@@ -139,7 +139,8 @@ export async function saveSalesReport(_: ActionState, fd: FormData): Promise<Act
     if (before) {
       const [m] = (await tx.execute(sql`select
         (coalesce((select sum(collected_paise) from daily_report where devotee_id = ${u.id} and id <> ${existing!.id} and status in ('submitted','approved','changes_required')),0)
-         + coalesce((select sum(total_paise) from stall_sale where recipient_id = ${u.id}),0))::bigint as other,
+         + coalesce((select sum(total_paise) from stall_sale where recipient_id = ${u.id}),0)
+         + coalesce((select sum(amount_paise) from lost_charge where devotee_id = ${u.id}),0))::bigint as other,
         coalesce((select sum(amount_paise) from money_submission where devotee_id = ${u.id} and status <> 'disputed'),0)::bigint as given`)) as unknown as { other: number; given: number }[];
       if (Number(m.other) + collectedPaise < Number(m.given))
         return fail("You have already handed over more money than this.", `Money collected can't be less than ${inr(Number(m.given) - Number(m.other))}.`, { collected: "Too low" });

@@ -23,7 +23,8 @@ export const SOURCE_LABEL = { external_central: "External", temple_store: "Templ
 export type Source = keyof typeof SOURCE_LABEL;
 export const SOURCES = ["external_central", "temple_store"] as const;
 
-const LOT_HOLDER = /^(central|dham:\d+|devotee:.+|transit:[cr]?\d+)$/;
+// damaged:<dhamId> = damaged copies kept at a Dham (still counted in Balance, sent back at end of drive).
+const LOT_HOLDER = /^(central|dham:\d+|devotee:.+|transit:[cr]?\d+|damaged:\d+)$/;
 
 type LotBal = { lot: number | null; source: Source; qty: number };
 

@@ -9,7 +9,7 @@ import { dhamManagers, logActivity, notify } from "@/lib/activity";
 import { H, lockHolders, lockKey } from "@/lib/stock";
 import { insertMovements } from "@/lib/lots";
 import { num, todayIST } from "@/lib/format";
-import { TR, refRet, shelfForReturn } from "@/lib/returns";
+import { DMG, TR, refRet, shelfForReturn } from "@/lib/returns";
 
 function qtys(fd: FormData, prefix: string) {
   const out = new Map<number, number>();
@@ -41,12 +41,13 @@ export async function sendReturns(_: ActionState, fd: FormData): Promise<ActionS
   const clientKey = String(fd.get("clientKey") || "").slice(0, 64) || null;
   const reference = String(fd.get("reference") || "").trim().slice(0, 100) || null;
   const note = String(fd.get("note") || "").trim().slice(0, 300) || null;
-  const c = qtys(fd, "central_"), t = qtys(fd, "temple_");
-  if (Object.keys({ ...c.errors, ...t.errors }).length) return fail("Some numbers are not valid.", undefined, { ...c.errors, ...t.errors });
-  if (!c.out.size && !t.out.size) return fail("Type how many copies go back.");
+  const c = qtys(fd, "central_"), t = qtys(fd, "temple_"), dc = qtys(fd, "dcentral_"), dt = qtys(fd, "dtemple_");
+  const bad = { ...c.errors, ...t.errors, ...dc.errors, ...dt.errors };
+  if (Object.keys(bad).length) return fail("Some numbers are not valid.", undefined, bad);
+  if (!c.out.size && !t.out.size && !dc.out.size && !dt.out.size) return fail("Type how many copies go back.");
   const date = todayIST();
   const res = await db.transaction(async (tx) => {
-    await lockHolders(tx, [H.dham(dhamId)]);
+    await lockHolders(tx, [H.dham(dhamId), DMG(dhamId)]);
     if (clientKey) {
       const [dup] = await tx.select({ id: schema.dhamReturn.id }).from(schema.dhamReturn)
         .where(and(eq(schema.dhamReturn.sentBy, u.id), eq(schema.dhamReturn.clientKey, clientKey)));
@@ -56,22 +57,33 @@ export async function sendReturns(_: ActionState, fd: FormData): Promise<ActionS
     const errs: Record<string, string> = {};
     for (const [b, n] of c.out) if (n > (shelf.get(b)?.central ?? 0)) errs[`central_${b}`] = `Only ${num(shelf.get(b)?.central ?? 0)} from Central`;
     for (const [b, n] of t.out) if (n > (shelf.get(b)?.temple ?? 0)) errs[`temple_${b}`] = `Only ${num(shelf.get(b)?.temple ?? 0)} from Temple`;
+    for (const [b, n] of dc.out) if (n > (shelf.get(b)?.dCentral ?? 0)) errs[`dcentral_${b}`] = `Only ${num(shelf.get(b)?.dCentral ?? 0)} damaged`;
+    for (const [b, n] of dt.out) if (n > (shelf.get(b)?.dTemple ?? 0)) errs[`dtemple_${b}`] = `Only ${num(shelf.get(b)?.dTemple ?? 0)} damaged`;
     if (Object.keys(errs).length) return { errs };
     const made: { target: "central" | "temple"; id: number; total: number }[] = [];
-    for (const [target, m] of [["central", c.out], ["temple", t.out]] as const) {
-      if (!m.size) continue;
+    for (const [target, m, dm] of [["central", c.out, dc.out], ["temple", t.out, dt.out]] as const) {
+      if (!m.size && !dm.size) continue;
       const [r] = await tx.insert(schema.dhamReturn).values({
         dhamId, target, status: target === "central" ? "on_the_way" : "recorded", reference, note,
         clientKey: clientKey ? `${clientKey}:${target}` : null, sentBy: u.id,
         ...(target === "temple" ? { receivedBy: u.id, receivedAt: new Date() } : {}),
       }).returning({ id: schema.dhamReturn.id });
-      await tx.insert(schema.dhamReturnLine).values([...m].map(([bookId, qty]) => ({ returnId: r.id, bookId, qtySent: qty, ...(target === "temple" ? { qtyReceived: qty } : {}) })));
+      const bookIds = [...new Set([...m.keys(), ...dm.keys()])];
+      await tx.insert(schema.dhamReturnLine).values(bookIds.map((bookId) => {
+        const qty = m.get(bookId) ?? 0;
+        return { returnId: r.id, bookId, qtySent: qty, qtySentDamaged: dm.get(bookId) ?? 0, ...(target === "temple" ? { qtyReceived: qty } : {}) };
+      }));
       const base = { movementDate: date, reference: `return:${r.id}`, createdBy: u.id, dhamId };
-      await insertMovements(tx, [...m].map(([bookId, qty]) => target === "central"
+      // Damaged copies leave the Dham's damaged shelf; they were already taken out of usable stock when marked damaged.
+      if (dm.size) await insertMovements(tx, [...dm].map(([bookId, qty]) => ({
+        ...base, kind: "damaged_return" as const, bookId, qty, fromHolder: DMG(dhamId), toHolder: target === "central" ? TR(r.id) : "temple",
+        note: `${refRet(r.id)} damaged copies back to ${target === "central" ? "Central" : "the Temple Store"}`,
+      })), { sources: target === "central" ? ["external_central", "unknown"] : ["temple_store"] });
+      if (m.size) await insertMovements(tx, [...m].map(([bookId, qty]) => target === "central"
         ? { ...base, kind: "transfer_out" as const, bookId, qty, fromHolder: H.dham(dhamId), toHolder: TR(r.id), note: `${refRet(r.id)} back to Central` }
         : { ...base, kind: "returned_temple" as const, bookId, qty, fromHolder: H.dham(dhamId), toHolder: "temple", note: `${refRet(r.id)} back to the Temple Store` }),
         { sources: target === "central" ? ["external_central", "unknown"] : ["temple_store"] });
-      made.push({ target, id: r.id, total: [...m.values()].reduce((a, b) => a + b, 0) });
+      made.push({ target, id: r.id, total: [...m.values(), ...dm.values()].reduce((a, b) => a + b, 0) });
     }
     return { made };
   });
@@ -116,6 +128,7 @@ export async function receiveReturn(_: ActionState, fd: FormData): Promise<Actio
     await insertMovements(tx, plan.flatMap((p) => [
       ...(p.a ? [{ ...base, kind: "transfer_in" as const, bookId: p.l.bookId, qty: p.a, fromHolder: TR(id), toHolder: H.central, note: `${refRet(id)} received at Central` }] : []),
       ...(p.b ? [{ ...base, kind: "damaged" as const, bookId: p.l.bookId, qty: p.b, fromHolder: TR(id), toHolder: "damaged", note: `${refRet(id)} damaged on arrival` }] : []),
+      ...(p.l.qtySentDamaged ? [{ ...base, kind: "damaged" as const, bookId: p.l.bookId, qty: p.l.qtySentDamaged, fromHolder: TR(id), toHolder: "damaged", note: `${refRet(id)} sent back damaged` }] : []),
       ...(p.short ? [{ ...base, dhamId: r.dhamId, kind: "transfer_return" as const, bookId: p.l.bookId, qty: p.short, fromHolder: TR(id), toHolder: H.dham(r.dhamId), note: `${refRet(id)} short — back to the Dham` }] : []),
     ]));
     for (const p of plan) await tx.update(schema.dhamReturnLine).set({ qtyReceived: p.a, qtyDamaged: p.b, qtyShort: p.short }).where(eq(schema.dhamReturnLine.id, p.l.id));

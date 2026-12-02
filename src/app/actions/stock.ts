@@ -13,7 +13,7 @@ import { reverseMovements } from "@/lib/ledger";
 import { availableFor } from "@/lib/transfers";
 import { mayHoldBooks } from "@/lib/access";
 import { createLot, insertMovements, SOURCE_LABEL } from "@/lib/lots";
-import { num, todayIST } from "@/lib/format";
+import { inr, num, todayIST } from "@/lib/format";
 
 const dateField = z
   .string()
@@ -241,16 +241,20 @@ export async function assignToDevotee(_: ActionState, fd: FormData): Promise<Act
 export async function takeBack(_: ActionState, fd: FormData): Promise<ActionState> {
   const u = await requireUser("admin", "manager");
   const devoteeId = String(fd.get("devoteeId") || "");
-  const kind: "damaged" | "returned" = fd.get("kind") === "damaged" ? "damaged" : "returned";
+  const k = String(fd.get("kind") || "");
+  // returned = good copies back to the Dham shelf; damaged = book kept at the Dham as damaged (counted in Balance,
+  // sent back at end of drive); lost = book is gone, the devotee pays the book price.
+  const kind: "damaged" | "returned" | "lost" = k === "damaged" ? "damaged" : k === "lost" ? "lost" : "returned";
   const note = String(fd.get("note") || "").trim();
   const [dev] = await db.select().from(schema.user).where(eq(schema.user.id, devoteeId));
   if (!dev || !dev.dhamId) return fail("Please choose the devotee.");
   if (u.role === "manager" && dev.dhamId !== u.dhamId) return fail("This devotee belongs to another Dham.");
-  if (kind === "damaged" && !note) return fail("Please write what happened to the books.", undefined, { note: "Reason is required for damaged or lost books." });
+  if (kind !== "returned" && !note) return fail("Please write what happened to the books.", undefined, { note: "Reason is required for damaged or lost books." });
   const { lines, errors } = readQtys(fd);
   if (Object.keys(errors).length) return fail("Some quantities are not valid.", undefined, errors);
   if (!lines.length) return fail("Please enter a quantity for at least one book.");
   const books = await db.select().from(schema.book).where(inArray(schema.book.id, lines.map((l) => l.bookId)));
+  const priceOf = (id: number) => books.find((b) => b.id === id)?.pricePaise ?? 0;
   const date = todayIST();
   const short = await db.transaction(async (tx) => {
     await lockHolders(tx, [H.devotee(devoteeId)]);
@@ -262,13 +266,14 @@ export async function takeBack(_: ActionState, fd: FormData): Promise<ActionStat
       if (l.qty > free) short[`qty_${l.bookId}`] = `Only ${num(Math.max(free, 0))} with the devotee`;
     }
     if (Object.keys(short).length) return short;
-    await insertMovements(tx, 
+    const toHolder = kind === "damaged" ? `damaged:${dev.dhamId}` : kind === "lost" ? "lost" : H.dham(dev.dhamId!);
+    await insertMovements(tx,
     lines.map((l) => ({
       kind,
       bookId: l.bookId,
       qty: l.qty,
       fromHolder: H.devotee(devoteeId),
-      toHolder: kind === "damaged" ? "damaged" : H.dham(dev.dhamId!),
+      toHolder,
       dhamId: dev.dhamId,
       devoteeId,
       movementDate: date,
@@ -276,15 +281,25 @@ export async function takeBack(_: ActionState, fd: FormData): Promise<ActionStat
       createdBy: u.id,
     })),
     );
+    if (kind === "lost")
+      await tx.insert(schema.lostCharge).values(lines.map((l) => ({
+        devoteeId, dhamId: dev.dhamId, bookId: l.bookId, qty: l.qty, amountPaise: l.qty * priceOf(l.bookId),
+        note, createdBy: u.id,
+      })));
     return null;
   });
   if (short) return fail("The devotee does not have that many copies.", "Some copies may be in a report that is still being reviewed.", short);
   const named = lines.map((l) => ({ title: books.find((b) => b.id === l.bookId)?.title ?? "Book", qty: l.qty }));
-  const verb = kind === "damaged" ? "recorded as damaged/lost" : "returned to the Dham";
+  const charge = lines.reduce((a, l) => a + l.qty * priceOf(l.bookId), 0);
+  const verb = kind === "damaged" ? "kept at the Dham as damaged" : kind === "lost" ? `recorded as lost (${dev.name} pays ${inr(charge)})` : "returned to the Dham";
   await logActivity(u.id, `${u.name}: ${summary(named)} from ${dev.name} ${verb}`, { dhamId: dev.dhamId });
-  await notify([devoteeId], kind === "damaged" ? "Books marked as damaged/lost" : "Books taken back by your Sector Sevak", summary(named), "/my/books");
+  await notify([devoteeId],
+    kind === "damaged" ? "Books marked as damaged" : kind === "lost" ? `Lost books: please pay ${inr(charge)}` : "Books taken back by your Sector Sevak",
+    kind === "lost" ? `${summary(named)} recorded as lost. ${inr(charge)} is added to the money you submit.` : summary(named),
+    kind === "lost" ? "/money" : "/my/books");
   revalidatePath("/stock");
-  return ok(`${summary(named)} ${verb}.`, "Stock has been updated for both the devotee and the Dham.");
+  return ok(`${summary(named)} ${verb}.`,
+    kind === "lost" ? `${inr(charge)} is added to ${dev.name}'s money to submit, like a sale.` : kind === "damaged" ? "They stay counted in the Dham's Balance and can be sent back at the end of the drive." : "Stock has been updated for both the devotee and the Dham.");
 }
 
 /* ---------------- Undo a book movement ---------------- */
@@ -296,6 +311,8 @@ export async function undoMovement(_: ActionState, fd: FormData): Promise<Action
   if (!m) return fail("This entry was not found.");
   if (m.reversedBy) return fail("This was already undone.");
   if (m.kind === "correction") return fail("An undo can't be undone. Record the books again instead.");
+  if (m.kind === "lost") return fail("Lost books can't be undone here.", "The devotee was already charged for them. Ask the Chakra Sevak.");
+  if (m.kind === "damaged_return") return fail("This is part of an End of Drive return.", "It can't be undone here.");
   if (m.kind.startsWith("transfer_")) return fail("This is part of a Dham transfer.", "Transfers can't be undone here. Ask the other Dham to send the books back with a new transfer.");
   if (m.reportId) return fail("This came from a daily report.", "Delete that report instead — its stock is reversed with it.");
   if (u.role === "manager" && m.dhamId !== u.dhamId) return fail("This belongs to another Dham.");

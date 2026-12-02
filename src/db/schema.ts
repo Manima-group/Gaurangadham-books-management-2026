@@ -184,7 +184,7 @@ export const stockMovement = pgTable(
   {
     id: serial("id").primaryKey(),
     kind: text("kind", {
-      enum: ["received", "assign_dham", "assign_devotee", "sold", "returned", "damaged", "correction", "transfer_out", "transfer_in", "transfer_return", "transfer_loss", "stall_transfer", "returned_temple"],
+      enum: ["received", "assign_dham", "assign_devotee", "sold", "returned", "damaged", "correction", "transfer_out", "transfer_in", "transfer_return", "transfer_loss", "stall_transfer", "returned_temple", "lost", "damaged_return"],
     }).notNull(),
     bookId: integer("book_id").notNull(),
     qty: integer("qty").notNull(),
@@ -946,6 +946,8 @@ export const dhamReturnLine = pgTable("dham_return_line", {
   qtyReceived: integer("qty_received").notNull().default(0),
   qtyShort: integer("qty_short").notNull().default(0),
   qtyDamaged: integer("qty_damaged").notNull().default(0),
+  /** Damaged copies sent back on purpose (from the Dham's damaged shelf). Separate from good copies. */
+  qtySentDamaged: integer("qty_sent_damaged").notNull().default(0),
 });
 
 /* ------------------------------------------------------------------ */
@@ -965,4 +967,24 @@ export const appFeedback = pgTable(
     createdAt: timestamp("created_at").notNull().defaultNow(),
   },
   (t) => [index("app_feedback_created_idx").on(t.createdAt)],
+);
+
+/* ------------------------------------------------------------------ */
+/* Lost books: the devotee pays the book price (counts as money collected) */
+/* ------------------------------------------------------------------ */
+export const lostCharge = pgTable(
+  "lost_charge",
+  {
+    id: serial("id").primaryKey(),
+    devoteeId: text("devotee_id").notNull(),
+    dhamId: integer("dham_id"),
+    bookId: integer("book_id").notNull(),
+    qty: integer("qty").notNull(),
+    amountPaise: integer("amount_paise").notNull(),
+    movementId: integer("movement_id"),
+    note: text("note"),
+    createdBy: text("created_by").notNull(),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (t) => [index("lost_charge_devotee_idx").on(t.devoteeId), index("lost_charge_dham_idx").on(t.dhamId)],
 );
