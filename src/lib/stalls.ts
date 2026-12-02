@@ -35,6 +35,14 @@ export const stallCollectedInDham = (dhamIdCol: ReturnType<typeof sql>, upTo?: s
   sql`coalesce((select sum(ss.total_paise) from stall_sale ss join "user" su on su.id = ss.recipient_id where su.dham_id = ${dhamIdCol}
     ${upTo ? sql`and (ss.created_at at time zone 'Asia/Kolkata')::date <= ${upTo}` : sql``}), 0)`;
 
+/** Price of lost books a devotee must pay. Counted in their "collected" money, like a sale. */
+export const lostChargedBy = (userIdCol: ReturnType<typeof sql>) =>
+  sql`coalesce((select sum(lc.amount_paise) from lost_charge lc where lc.devotee_id = ${userIdCol}), 0)`;
+/** Lost-book charges of a Dham's devotees (optionally up to a date, IST). */
+export const lostChargedInDham = (dhamIdCol: ReturnType<typeof sql>, upTo?: string) =>
+  sql`coalesce((select sum(lc.amount_paise) from lost_charge lc where lc.dham_id = ${dhamIdCol}
+    ${upTo ? sql`and (lc.created_at at time zone 'Asia/Kolkata')::date <= ${upTo}` : sql``}), 0)`;
+
 /* ---------------- Who may do what ---------------- */
 
 export const canCreateStall = (u: AppUser) => u.approvalStatus === "approved" && u.dhamId != null && (u.role === "manager" || (u.role === "devotee" && u.canDistribute));
