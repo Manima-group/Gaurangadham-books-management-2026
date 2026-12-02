@@ -146,7 +146,7 @@ function FeedbackDialog({ mode, reviewUrl, onClose }: { mode: "auto" | "logout";
           </div>
           <p className="mt-1 h-5 text-center text-sm font-bold text-amber-700" aria-live="polite">{rating ? `${rating} · ${RATING_WORD[rating]}` : "Tap a star"}</p>
 
-          <p className="mt-4 text-sm font-semibold">What stands out? <span className="font-normal text-ink-500">(tap any)</span></p>
+          <p className="mt-4 text-sm font-semibold">What do you like? <span className="font-normal text-ink-500">(tap any)</span></p>
           <div className="mt-2 flex flex-wrap gap-2">
             {FEEDBACK_TAGS.map((t) => (
               <button key={t} type="button" aria-pressed={tags.includes(t)} onClick={() => toggleTag(t)}
@@ -156,10 +156,10 @@ function FeedbackDialog({ mode, reviewUrl, onClose }: { mode: "auto" | "logout";
             ))}
           </div>
 
-          <label htmlFor="fb-comment" className="mt-4 block text-sm font-semibold">Describe your experience</label>
-          <p className="text-xs text-ink-500">What do you like? What should we improve or add? (optional)</p>
+          <label htmlFor="fb-comment" className="mt-4 block text-sm font-semibold">Share your experience</label>
+          <p className="text-xs text-ink-500">What do you like most? Any idea to make it even better? (optional)</p>
           <textarea id="fb-comment" value={comment} onChange={(e) => setComment(e.target.value)} maxLength={2000} rows={3}
-            placeholder="e.g. Adding today's sales is very easy, but the stock page is slow on mobile data…"
+            placeholder="e.g. Adding today's sales is so quick! It would be nice if…"
             className="mt-1.5 w-full rounded-2xl border border-stone-200 px-3 py-2.5 text-sm focus:border-brand-400 focus:outline-none focus:ring-2 focus:ring-brand-200" />
 
           <label className="mt-3 flex cursor-pointer items-center gap-2.5 text-sm">
