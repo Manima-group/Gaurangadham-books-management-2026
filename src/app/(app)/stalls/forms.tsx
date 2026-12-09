@@ -7,6 +7,7 @@ import {
 } from "@/app/actions/stalls";
 import { ActionForm, SubmitButton } from "@/components/client";
 import { Field } from "@/components/ui";
+import { MobileInput } from "@/components/inputs";
 
 const rupees = (p: number) => new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 2, minimumFractionDigits: p % 100 ? 2 : 0 }).format(p / 100);
 const newKey = () => (typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`);
@@ -51,7 +52,7 @@ export function InviteForm({ stallId, members, multi }: { stallId: number; membe
           )}
           {multi && (
             <Field label="…or by mobile number (any Dham)" htmlFor="phone" error={s.fieldErrors?.phone} optional>
-              <input id="phone" name="phone" inputMode="tel" className="field-input" placeholder="10-digit mobile" />
+              <MobileInput id="phone" name="phone" placeholder="10-digit mobile" />
             </Field>
           )}
           <SubmitButton size="sm" pending="Inviting…">Invite</SubmitButton>
