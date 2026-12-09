@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { addPerson, resetPassword, updatePerson } from "@/app/actions/setup";
 import { ActionForm, SubmitButton } from "@/components/client";
 import { Field } from "@/components/ui";
+import { EmailInput, MobileInput } from "@/components/inputs";
 
 function suggest() {
   const words = ["krishna", "govinda", "madhava", "keshava", "radha", "gopal"];
@@ -41,7 +42,7 @@ export function PersonForm({ role, dhams, isAdmin }: { role: string; dhams: { id
             <input id="pname" name="name" className="field-input" autoComplete="off" />
           </Field>
           <Field label="Mobile number" htmlFor="phone" error={s.fieldErrors?.phone} help="They will log in with this number.">
-            <input id="phone" name="phone" inputMode="tel" className="field-input" placeholder="10-digit number" autoComplete="off" />
+            <MobileInput id="phone" name="phone" placeholder="10-digit number" autoComplete="off" />
           </Field>
           {isAdmin && r !== "admin" && (
             <Field label="Dham" htmlFor="dhamId" error={s.fieldErrors?.dhamId}>
@@ -52,7 +53,7 @@ export function PersonForm({ role, dhams, isAdmin }: { role: string; dhams: { id
             </Field>
           )}
           <Field label="Email" htmlFor="email" optional error={s.fieldErrors?.email} help="Not required. They can also log in with email if you add one.">
-            <input id="email" name="email" type="email" className="field-input" autoComplete="off" />
+            <EmailInput id="email" name="email" autoComplete="off" />
           </Field>
           <Field label="Starting password" htmlFor="password" error={s.fieldErrors?.password} help="Share this with them personally. They can change it later in My Account.">
             <input id="password" name="password" value={pw} onChange={(e) => setPw(e.target.value)} className="field-input font-mono" autoComplete="off" />
@@ -112,10 +113,10 @@ export function EditPersonForm({
             <input id={`n-${p.id}`} name="name" defaultValue={p.name} className="field-input" />
           </Field>
           <Field label="Mobile number (for login)" htmlFor={`ph-${p.id}`} error={s.fieldErrors?.phone}>
-            <input id={`ph-${p.id}`} name="phone" inputMode="tel" defaultValue={p.phone ?? ""} className="field-input" />
+            <MobileInput id={`ph-${p.id}`} name="phone" defaultValue={p.phone ?? ""} />
           </Field>
           <Field label="Email" htmlFor={`e-${p.id}`} optional error={s.fieldErrors?.email}>
-            <input id={`e-${p.id}`} name="email" type="email" defaultValue={p.email.endsWith(".local") ? "" : p.email} className="field-input" />
+            <EmailInput id={`e-${p.id}`} name="email" defaultValue={p.email.endsWith(".local") ? "" : p.email} />
           </Field>
           {isAdmin && (
             <div className="grid gap-3 sm:grid-cols-2">

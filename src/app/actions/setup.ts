@@ -11,6 +11,7 @@ import { logActivity, notify } from "@/lib/activity";
 import { hashPassword } from "@/lib/auth";
 import { inr, toPaise } from "@/lib/format";
 import { APP_NAME } from "@/lib/brand";
+import { normalizeMobile } from "@/lib/outreach";
 
 const s = (min = 1, msg = "This field is required.") => z.string().trim().min(min, msg);
 const opt = z
@@ -24,7 +25,12 @@ const opt = z
 export async function saveOrganization(_: ActionState, fd: FormData): Promise<ActionState> {
   const u = await requireUser("admin");
   const p = z
-    .object({ name: s(2, "Please enter the organisation name."), city: opt, contactPhone: opt })
+    .object({
+      name: s(2, "Please enter the organisation name."),
+      city: opt,
+      contactPhone: opt.refine((v) => !v || !!normalizeMobile(v), "Please enter a valid 10-digit mobile number or leave it empty.")
+        .transform((v) => (v ? normalizeMobile(v) : v)),
+    })
     .safeParse(Object.fromEntries(fd));
   if (!p.success) return fromZod(p.error);
   const [existing] = await db.select().from(schema.organization).limit(1);
@@ -191,8 +197,8 @@ const PersonSchema = z
     phone: z
       .string()
       .trim()
-      .transform((v) => v.replace(/[^\d]/g, "").slice(-10))
-      .refine((v) => v.length === 10, "Please enter a 10-digit mobile number."),
+      .transform((v) => normalizeMobile(v) ?? "")
+      .refine((v) => v.length === 10, "Please enter a valid 10-digit mobile number (starts with 6, 7, 8 or 9)."),
     email: z
       .string()
       .trim()
@@ -392,8 +398,8 @@ const EditPerson = z.object({
   phone: z
     .string()
     .trim()
-    .transform((v) => v.replace(/[^\d]/g, "").slice(-10))
-    .refine((v) => v.length === 10, "Please enter a 10-digit mobile number."),
+    .transform((v) => normalizeMobile(v) ?? "")
+    .refine((v) => v.length === 10, "Please enter a valid 10-digit mobile number (starts with 6, 7, 8 or 9)."),
   email: z
     .string()
     .trim()

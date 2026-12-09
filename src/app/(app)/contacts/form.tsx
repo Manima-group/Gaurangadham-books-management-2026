@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { ActionForm, SubmitButton } from "@/components/client";
 import type { ActionState } from "@/lib/action";
 import { addContact, addEvent, updateContact } from "@/app/actions/outreach";
+import { EmailInput, MobileInput } from "@/components/inputs";
 
 const err = "mt-1 block text-sm font-medium text-red-700";
 type Interest = { key: string; label: string; icon: string };
@@ -66,7 +67,7 @@ export function ContactForm({
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="block text-sm font-semibold text-ink-900">
               Mobile number
-              <input name="mobile" defaultValue={values?.mobile} inputMode="tel" placeholder="10-digit mobile" autoComplete="off" className="field-input mt-1" data-testid="c-mobile" />
+              <MobileInput name="mobile" defaultValue={values?.mobile} placeholder="10-digit mobile" autoComplete="off" className="field-input mt-1" data-testid="c-mobile" />
               {s.fieldErrors?.mobile && <span className={err}>{s.fieldErrors.mobile}</span>}
             </label>
             <label className="block text-sm font-semibold text-ink-900">
@@ -91,8 +92,8 @@ export function ContactForm({
               <span aria-hidden className="transition group-open:rotate-180">▾</span>
             </summary>
             <div className="grid gap-3 border-t border-stone-100 p-3 sm:grid-cols-2">
-              <label className="text-sm font-semibold text-ink-700">Alternate mobile<input name="altMobile" defaultValue={values?.altMobile ?? ""} inputMode="tel" className="field-input mt-1" />{s.fieldErrors?.altMobile && <span className={err}>{s.fieldErrors.altMobile}</span>}</label>
-              <label className="text-sm font-semibold text-ink-700">Email<input name="email" type="email" defaultValue={values?.email ?? ""} className="field-input mt-1" />{s.fieldErrors?.email && <span className={err}>{s.fieldErrors.email}</span>}</label>
+              <label className="text-sm font-semibold text-ink-700">Alternate mobile<MobileInput name="altMobile" defaultValue={values?.altMobile ?? ""} className="field-input mt-1" />{s.fieldErrors?.altMobile && <span className={err}>{s.fieldErrors.altMobile}</span>}</label>
+              <label className="text-sm font-semibold text-ink-700">Email<EmailInput name="email" defaultValue={values?.email ?? ""} className="field-input mt-1" />{s.fieldErrors?.email && <span className={err}>{s.fieldErrors.email}</span>}</label>
               <label className="text-sm font-semibold text-ink-700">Locality / city<input name="city" defaultValue={values?.city ?? ""} className="field-input mt-1" /></label>
               <label className="text-sm font-semibold text-ink-700">Age group
                 <select name="ageGroup" defaultValue={values?.ageGroup ?? ""} className="field-input mt-1"><option value="">—</option>{ageGroups.map((a) => <option key={a}>{a}</option>)}</select>
