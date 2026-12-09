@@ -47,7 +47,7 @@ export async function inviteContext(token: string) {
   return { state: "ok" as const, invite: inv, dham: d, sector: sectorLabel(d.name, sevaks.map((s) => s.name)) };
 }
 
-export const sectorLabel = (dham: string, sevaks: string[]) => (sevaks.length ? `Sector of ${sevaks.join(", ")}` : `${dham} Sector`);
+export const sectorLabel = (dham: string, sevaks: string[]) => (sevaks.length ? `Sector Sevak: ${sevaks.join(", ")}` : `${dham} Sector`);
 
 /** Invites a Sevak may see/manage: own Dham (Sector Sevak) or any (Chakra Sevak). */
 export async function invitesFor(u: AppUser) {
