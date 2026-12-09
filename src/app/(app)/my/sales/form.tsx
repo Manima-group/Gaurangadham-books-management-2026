@@ -6,6 +6,7 @@ import { saveSalesReport } from "@/app/actions/reports";
 import { offlineCapable } from "@/lib/offline-queue";
 import { ActionMessage, PendingProvider, SubmitButton, useFormAction } from "@/components/client";
 import { BookCover } from "@/components/ui";
+import { extraHint } from "@/lib/extra-math";
 
 type B = { id: number; title: string; language: string; coverUrl: string | null; pricePaise: number; available: number; size?: string };
 type Slot = "" | "morning" | "afternoon" | "evening";
@@ -281,6 +282,14 @@ export function SalesForm({
             <div className="space-y-1.5">
               <label htmlFor="collected" className="text-sm font-semibold">Money collected today (₹) <span className="font-normal text-ink-500">— optional</span></label>
               <input id="collected" name="collected" inputMode="decimal" value={collected} onChange={(e) => setCollected(e.target.value)} placeholder="Leave empty = same as sales" className="field-input text-lg font-bold" />
+              {(() => {
+                const h = extraHint(totals.amount, collected.trim() === "" ? null : Math.round(Number(collected) * 100));
+                return h ? (
+                  <p className={`rounded-lg px-3 py-2 text-sm ${h.tone === "extra" ? "bg-emerald-50 text-emerald-800" : "bg-amber-50 text-amber-800"}`} data-testid="extra-hint" aria-live="polite">
+                    {h.tone === "extra" ? "➕ " : "➖ "}{h.text}
+                  </p>
+                ) : null;
+              })()}
             </div>
           )}
           <fieldset className="space-y-2">

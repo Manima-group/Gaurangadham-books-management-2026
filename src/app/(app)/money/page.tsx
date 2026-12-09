@@ -14,6 +14,8 @@ import { FilterBar } from "@/components/filters";
 import { ConfirmMoney } from "./confirm";
 import { DeleteButton } from "@/components/delete";
 import { deleteMoney } from "@/app/actions/money";
+import { extraMoney } from "@/lib/extra-money";
+import { ExtraMoneyCard } from "./extra";
 
 export default async function MoneyPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const u = await requireUser("admin", "manager");
@@ -28,11 +30,12 @@ export default async function MoneyPage({ searchParams }: { searchParams: Promis
   else if (sp.status) c.push(eq(m.status, sp.status as "received"));
   if (sp.from) c.push(gte(m.submissionDate, sp.from));
   if (sp.to) c.push(lte(m.submissionDate, sp.to));
-  const [sum, balances, rows, dhams] = await Promise.all([
+  const [sum, balances, rows, dhams, extra] = await Promise.all([
     moneySummary({ dhamId }),
     devoteeBalances(dhamId),
     db.select({ m, name: schema.user.name, dham: schema.dham.name }).from(m).innerJoin(schema.user, eq(schema.user.id, m.devoteeId)).innerJoin(schema.dham, eq(schema.dham.id, m.dhamId)).where(c.length ? and(...c) : undefined).orderBy(desc(m.createdAt)).limit(150),
     u.role === "admin" ? allDhams() : Promise.resolve([]),
+    extraMoney({ dhamId }),
   ]);
   const people = await db.select({ id: schema.user.id, name: schema.user.name }).from(schema.user);
   const who = new Map(people.map((p) => [p.id, p.name]));
@@ -52,6 +55,11 @@ export default async function MoneyPage({ searchParams }: { searchParams: Promis
         <StatCard label="Confirmed as received" value={inr(sum.receivedConfirmed)} href={withQuery("/money", { dham: sp.dham, status: toConfirm ? "submitted" : "received" })} hint={toConfirm ? `${toConfirm} waiting for confirmation` : "All confirmed"} />
         <StatCard label="Money yet to submit" value={inr(sum.pendingMoney)} tone={sum.pendingMoney ? "amber" : "green"} href="#balances" />
       </div>
+      {extra.total.extra > 0 && (
+        <a href="#extra" className="mb-4 -mt-2 block rounded-xl bg-emerald-50 px-4 py-2.5 text-sm text-emerald-900 hover:underline" data-testid="extra-banner">
+          ➕ Extra money collected (above book value): <b>{inr(extra.total.extra)}</b> from {extra.total.people} {extra.total.people === 1 ? "devotee" : "devotees"} — see below
+        </a>
+      )}
 
       <div className="mb-4"><DownloadReport kind="money" params={sp} /></div>
       <div className="grid gap-4 xl:grid-cols-5">
@@ -121,6 +129,7 @@ export default async function MoneyPage({ searchParams }: { searchParams: Promis
           )}
         </Card>
       </div>
+      <ExtraMoneyCard data={extra} showDham={u.role === "admin" && dhamId == null} />
     </>
   );
 }

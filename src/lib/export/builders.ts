@@ -9,6 +9,7 @@ import { devoteeBalances } from "@/lib/balances";
 import { H, holderStock, scopeStock, devoteeStocksForDham } from "@/lib/stock";
 import { todayIST } from "@/lib/format";
 import type { ReportSpec } from "./render";
+import { extraMoney } from "@/lib/extra-money";
 
 type P = Record<string, string | undefined>;
 const dateLabel = (d?: string) => (d ? new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", year: "numeric" }).format(new Date(d + "T00:00:00+05:30")) : "");
@@ -187,7 +188,7 @@ export async function moneyExport(u: AppUser, p: P): Promise<ReportSpec> {
     .innerJoin(schema.dham, eq(schema.dham.id, m.dhamId))
     .where(c.length ? and(...c) : undefined)
     .orderBy(desc(m.submissionDate));
-  const bal = await devoteeBalances(dhamId);
+  const [bal, extra] = await Promise.all([devoteeBalances(dhamId), extraMoney({ dhamId })]);
   return {
     title: "Collected Money Report",
     filename: `collected-money-${todayIST()}`,
@@ -206,6 +207,18 @@ export async function moneyExport(u: AppUser, p: P): Promise<ReportSpec> {
         ],
         rows: bal.map((b) => ({ ...b, position: moneyPosition(b.collected, b.submitted).label })),
         totals: ["collected", "submitted", "received", "pending"],
+      },
+      {
+        name: "Extra money by devotee",
+        columns: [
+          { header: "Devotee", key: "name" },
+          ...(!dhamId ? [{ header: "Dham", key: "dham" }] : []),
+          { header: "Extra (above book value)", key: "extra", kind: "money" as const },
+          { header: "Days with extra", key: "days", kind: "int" as const },
+          { header: "Short (below book value)", key: "short", kind: "money" as const },
+        ],
+        rows: extra.rows,
+        totals: ["extra", "days", "short"],
       },
       {
         name: "Money submissions",
