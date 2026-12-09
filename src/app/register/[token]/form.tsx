@@ -4,7 +4,7 @@ import { registerDevotee } from "@/app/actions/registration";
 import { ActionForm, SubmitButton } from "@/components/client";
 import { Field } from "@/components/ui";
 
-export function RegisterForm({ token }: { token: string }) {
+export function RegisterForm({ token, needsApproval }: { token: string; needsApproval: boolean }) {
   return (
     <ActionForm action={registerDevotee} resetOnSuccess={false}>
       {(s) => (
@@ -28,7 +28,11 @@ export function RegisterForm({ token }: { token: string }) {
           </label>
           {s.fieldErrors?.consent && <p className="text-sm font-medium text-red-700">{s.fieldErrors.consent}</p>}
           <SubmitButton className="w-full min-h-14 text-lg" pending="Registering…">Register</SubmitButton>
-          <p className="text-center text-xs text-ink-500">After registering you can log in at once. Your Sector Sevak approves you and turns on what you need.</p>
+          <p className="text-center text-xs text-ink-500" data-testid="register-after">
+            {needsApproval
+              ? "After registering you can log in at once. Your Sector Sevak approves you and turns on what you need."
+              : "After registering you can start at once — contacts and book distribution. You can sell once your Sector Sevak gives you books."}
+          </p>
         </>
       )}
     </ActionForm>

@@ -6,6 +6,8 @@ import { requireUser } from "@/lib/session";
 import { allDhams } from "@/lib/lookups";
 import { Badge, Card, EmptyState, PageHeader } from "@/components/ui";
 import { ReviewForm } from "../access-forms";
+import { QrModeCard } from "../qr-mode";
+import { qrNeedsApproval } from "@/lib/registration";
 
 const fmt = (d: Date) => new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" }).format(d);
 const PERM = { approval: "Registration", book_distribution: "Book Distribution", dham_sales_view: "Dham Sales View", central_store: "Central Store Sevak" } as const;
@@ -16,7 +18,7 @@ export default async function RequestsPage({ searchParams }: { searchParams: Pro
   const c: SQL[] = [eq(schema.user.role, "devotee"), eq(schema.user.approvalStatus, "pending")];
   if (u.role !== "admin") c.push(eq(schema.user.dhamId, u.dhamId ?? -1));
   if (q) c.push(sql`(${schema.user.name} ilike ${"%" + q + "%"} or ${schema.user.phone} like ${"%" + q.replace(/\D/g, "") + "%"})`);
-  const [pending, dhams] = await Promise.all([db.select().from(schema.user).where(and(...c)).orderBy(desc(schema.user.createdAt)).limit(200), allDhams()]);
+  const [pending, dhams, needsApproval] = await Promise.all([db.select().from(schema.user).where(and(...c)).orderBy(desc(schema.user.createdAt)).limit(200), allDhams(), qrNeedsApproval()]);
   const dn = new Map(dhams.map((d) => [d.id, d.name]));
   // Possible duplicates: an existing (non-pending) devotee with the same name in the same Dham. Accounts are never merged.
   const names = [...new Set(pending.map((p) => p.name.toLowerCase()))];
@@ -47,6 +49,7 @@ export default async function RequestsPage({ searchParams }: { searchParams: Pro
         next="Approval alone gives no access. Tick Book Distribution or Dham Sales View only for those who need it; you can change it later on the devotee list."
         actions={<Link href="/people/registration" className="btn-secondary btn-sm">Registration QR</Link>}
       />
+      <QrModeCard on={needsApproval} canSwitch={u.role === "admin"} />
       <div className="grid gap-4 lg:grid-cols-5">
         <Card title={`Waiting for approval (${pending.length})`} className="lg:col-span-3">
           <form className="mb-3 flex gap-2" role="search">

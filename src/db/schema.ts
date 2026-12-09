@@ -120,6 +120,9 @@ export const organization = pgTable("organization", {
   createdAt: timestamp("created_at").notNull().defaultNow(),
   /** Chakra Sevak switch: ask every user once for app feedback (off by default). */
   feedbackEnabled: boolean("feedback_enabled").notNull().default(false),
+  /** Chakra Sevak switch. ON: QR sign-ups wait for Sector Sevak approval (old flow).
+   *  OFF (default): QR sign-ups get approved at once with Book Distribution on. */
+  qrNeedsApproval: boolean("qr_needs_approval").notNull().default(false),
 });
 
 export const dham = pgTable("dham", {

@@ -1,6 +1,7 @@
 import { requireUser } from "@/lib/session";
 import { activeDhams } from "@/lib/lookups";
-import { baseUrl, inviteLink, invitesFor, qrDataUrl } from "@/lib/registration";
+import { baseUrl, inviteLink, invitesFor, qrDataUrl, qrNeedsApproval } from "@/lib/registration";
+import { QrModeCard } from "../qr-mode";
 import { revokeInvite } from "@/app/actions/registration";
 import { Card, EmptyState, PageHeader } from "@/components/ui";
 import { InviteForm } from "../access-forms";
@@ -10,7 +11,7 @@ const fmt = (d: Date) => new Intl.DateTimeFormat("en-IN", { day: "numeric", mont
 export default async function RegistrationPage() {
   const u = await requireUser("manager", "admin");
   const isAdmin = u.role === "admin";
-  const [invites, dhams, base] = await Promise.all([invitesFor(u), activeDhams(), baseUrl()]);
+  const [invites, dhams, base, needsApproval] = await Promise.all([invitesFor(u), activeDhams(), baseUrl(), qrNeedsApproval()]);
   const rows = await Promise.all(invites.map(async ({ inv, dham }) => { const link = inviteLink(base, inv.token); return { inv, dham, link, qr: await qrDataUrl(link) }; }));
   return (
     <>
@@ -18,8 +19,11 @@ export default async function RegistrationPage() {
         title="Registration QR"
         crumbs={[{ label: "Home", href: "/dashboard" }, { label: isAdmin ? "Sevaks & Devotees" : "My Devotees", href: "/people" }, { label: "Registration QR" }]}
         doHere="Create a QR that new devotees scan to register themselves under your Dham. Print it as PDF or share the link."
-        next="New registrations wait in Registration Requests until you approve them. Approval gives no access by itself — you turn on Book Distribution or Dham Sales View."
+        next={needsApproval
+          ? "New registrations wait in Registration Requests until you approve them. Approval gives no access by itself — you turn on Book Distribution or Dham Sales View."
+          : "New registrations get Contacts and Book Distribution at once. Send them books so they can start. You can still turn access off or deactivate anyone on the devotee list."}
       />
+      <QrModeCard on={needsApproval} canSwitch={isAdmin} />
       <div className="grid gap-4 lg:grid-cols-5">
         <Card title="Create a registration QR" className="lg:col-span-2 lg:self-start">
           <InviteForm dhams={dhams.map((d) => ({ id: d.id, name: d.name }))} isAdmin={isAdmin} ownDham={u.dhamName ?? null} />

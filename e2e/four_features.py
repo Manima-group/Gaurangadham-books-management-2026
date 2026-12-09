@@ -41,6 +41,8 @@ with sync_playwright() as p:
     b = p.chromium.launch(executable_path="/opt/pw-browsers/chromium-1243/chrome-linux64/chrome")
 
     # =============== A. QR self-registration ===============
+    # This section checks the approval flow (Chakra Sevak switch ON). The default (OFF, access at once) is in e2e/qr_auto_access.py.
+    q("update organization set qr_needs_approval = true")
     m = login(b, "9000000002", "manager123")
     go(m, "/people/registration")
     m.select_option("#days", "30"); m.click("button:has-text('Create Registration QR')")
