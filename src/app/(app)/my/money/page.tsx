@@ -9,13 +9,15 @@ import { MoneyForm } from "./form";
 import { myStallsWithMoney } from "@/lib/stalls";
 import { DeleteButton } from "@/components/delete";
 import { deleteMoney } from "@/app/actions/money";
+import { extraMoney } from "@/lib/extra-money";
 
 export default async function MyMoney() {
   const u = await requireApproved("devotee", "manager"); // money already collected can be handed over even after Book Distribution is turned off
-  const [m, rows, stalls] = await Promise.all([
+  const [m, rows, stalls, extra] = await Promise.all([
     moneySummary({ devoteeId: u.id }),
     db.select().from(schema.moneySubmission).where(eq(schema.moneySubmission.devoteeId, u.id)).orderBy(desc(schema.moneySubmission.createdAt)),
     myStallsWithMoney(u.id),
+    extraMoney({ devoteeId: u.id }),
   ]);
   const remaining = Math.max(m.collected - m.submitted, 0);
   const pos = moneyPosition(m.collected, m.submitted);
@@ -32,6 +34,14 @@ export default async function MyMoney() {
         <div><p className="text-xs text-ink-500">Already submitted</p><p className="text-lg font-bold tabular-nums sm:text-2xl">{inr(m.submitted)}</p></div>
         <div className="rounded-xl bg-brand-50"><p className="text-xs text-ink-500">Remaining to submit</p><p className="text-lg font-bold tabular-nums text-brand-700 sm:text-2xl">{inr(remaining)}</p></div>
         <div className="col-span-3 mt-1"><Badge tone={pos.tone}>{pos.label}</Badge></div>
+        {(extra.total.extra > 0 || extra.total.short > 0) && (
+          <p className="col-span-3 mt-1 text-sm text-ink-700" data-testid="my-extra">
+            {extra.total.extra > 0 && <>➕ Extra collected (above book value): <b className="text-emerald-800">{inr(extra.total.extra)}</b> on {extra.total.days} {extra.total.days === 1 ? "day" : "days"}</>}
+            {extra.total.extra > 0 && extra.total.short > 0 && " · "}
+            {extra.total.short > 0 && <>➖ Short: <b className="text-amber-800">{inr(extra.total.short)}</b></>}
+            <span className="block text-xs text-ink-500">Already included in “Money collected”.</span>
+          </p>
+        )}
       </div>
       <div className="grid gap-4 lg:grid-cols-2">
         <Card title="New money submission">
