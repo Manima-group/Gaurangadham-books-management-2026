@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getUser } from "@/lib/session";
-import { inviteContext } from "@/lib/registration";
+import { inviteContext, qrNeedsApproval } from "@/lib/registration";
 import { APP_NAME, APP_TAGLINE } from "@/lib/brand";
 import { BrandMark } from "@/components/brandmark";
 import { RegisterForm } from "./form";
@@ -12,7 +12,7 @@ export default async function RegisterPage({ params }: { params: Promise<{ token
   const { token } = await params;
   const u = await getUser();
   if (u) redirect("/dashboard"); // already logged in: never re-register or change Dham
-  const ctx = await inviteContext(token);
+  const [ctx, needsApproval] = await Promise.all([inviteContext(token), qrNeedsApproval()]);
   return (
     <main className="flex min-h-dvh items-start justify-center bg-paper px-4 py-8 sm:items-center">
       <div className="w-full max-w-md animate-fade-up">
@@ -33,7 +33,7 @@ export default async function RegisterPage({ params }: { params: Promise<{ token
                   {ctx.dham.name} — {ctx.sector}
                 </p>
               </div>
-              <RegisterForm token={token} />
+              <RegisterForm token={token} needsApproval={needsApproval} />
             </>
           ) : (
             <div data-testid="register-invalid">

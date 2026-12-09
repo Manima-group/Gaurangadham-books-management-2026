@@ -71,3 +71,10 @@ export function canManageAccess(u: AppUser, target: { role: string; dhamId: numb
   if (u.role === "admin") return true;
   return u.role === "manager" && u.dhamId != null && target.dhamId === u.dhamId;
 }
+
+/** Chakra Sevak switch: do QR sign-ups wait for Sector Sevak approval? No organisation row yet → no (default OFF). */
+export async function qrNeedsApproval() {
+  const [org] = await db.select({ v: schema.organization.qrNeedsApproval }).from(schema.organization).limit(1);
+  return org?.v ?? false;
+}
+

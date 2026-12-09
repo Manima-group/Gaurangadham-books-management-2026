@@ -4,7 +4,7 @@ import { and, eq } from "drizzle-orm";
 import PDFDocument from "pdfkit";
 import { db, schema } from "@/db";
 import { getUser } from "@/lib/session";
-import { baseUrl, inviteLink, qrPng, sectorLabel } from "@/lib/registration";
+import { baseUrl, inviteLink, qrNeedsApproval, qrPng, sectorLabel } from "@/lib/registration";
 import { APP_NAME } from "@/lib/brand";
 
 export const runtime = "nodejs";
@@ -42,7 +42,7 @@ export async function GET(_: Request, { params }: { params: Promise<{ id: string
   doc.image(png, (doc.page.width - size) / 2, doc.y + 24, { width: size, height: size });
   doc.y += size + 48;
   doc.font("b").fontSize(16).fillColor("#0f1d3a").text(`Scan this QR to register as a devotee under ${d.name} (${sector})`, 48, doc.y, { align: "center", width: W });
-  doc.moveDown(0.8).font(FONT).fontSize(10).fillColor("#64748b").text("Your Sector Sevak approves each registration.", { align: "center", width: W });
+  doc.moveDown(0.8).font(FONT).fontSize(10).fillColor("#64748b").text((await qrNeedsApproval()) ? "Your Sector Sevak approves each registration." : "You can start at once after registering.", { align: "center", width: W });
   doc.moveDown(0.3).fontSize(8).text(link, { align: "center", width: W });
   doc.end();
   const body = await done;

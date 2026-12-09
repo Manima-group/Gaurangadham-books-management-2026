@@ -11,7 +11,8 @@ import { auth, hashPassword } from "@/lib/auth";
 import { fail, fromZod, ok, type ActionState } from "@/lib/action";
 import { requireApproved, requireUser } from "@/lib/session";
 import { dhamManagers, logActivity, notify } from "@/lib/activity";
-import { canManageAccess, clientIp, INVITE_DAYS, inviteContext, ipHash, newToken, RATE } from "@/lib/registration";
+import { canManageAccess, clientIp, INVITE_DAYS, inviteContext, ipHash, newToken, qrNeedsApproval, RATE } from "@/lib/registration";
+import { qrJoinAccess } from "@/lib/qr-access";
 
 /* ---------------- Invites (Sector Sevak / Chakra Sevak) ---------------- */
 
@@ -84,6 +85,9 @@ export async function registerDevotee(_: ActionState, fd: FormData): Promise<Act
       "Please log in with it. If you forgot the password, ask your Sector Sevak to reset it.",
       { phone: "Already registered — please log in" },
     );
+  // Chakra Sevak switch, read on the server at sign-up time. OFF (default): access at once.
+  const needsApproval = await qrNeedsApproval();
+  const access = qrJoinAccess(needsApproval);
   const id = randomUUID();
   const email = `m${d.phone}@users.gaurangadham.local`;
   const password = await hashPassword(d.password);
@@ -97,8 +101,7 @@ export async function registerDevotee(_: ActionState, fd: FormData): Promise<Act
         role: "devotee",
         dhamId: ctx.dham.id, // from the invite on the server — never from the form
         phone: d.phone,
-        approvalStatus: "pending",
-        canDistributeBooks: false,
+        ...access,
         canViewDhamSales: false,
         registeredVia: ctx.invite.id,
         addedBy: ctx.invite.createdBy,
@@ -112,8 +115,15 @@ export async function registerDevotee(_: ActionState, fd: FormData): Promise<Act
     .update(schema.registrationAttempt)
     .set({ ok: true })
     .where(and(eq(schema.registrationAttempt.ipHash, ip), eq(schema.registrationAttempt.inviteId, ctx.invite.id), sql`${schema.registrationAttempt.createdAt} > now() - interval '1 hour'`));
-  await logActivity(id, `${d.name} registered with the ${ctx.dham.name} QR — awaiting Sector Sevak approval`, { dhamId: ctx.dham.id });
-  await notify(await dhamManagers(ctx.dham.id, true), "New registration request", `${d.name} registered for ${ctx.dham.name}. Please review.`, "/people/requests");
+  if (needsApproval) {
+    await logActivity(id, `${d.name} registered with the ${ctx.dham.name} QR — awaiting Sector Sevak approval`, { dhamId: ctx.dham.id });
+    await notify(await dhamManagers(ctx.dham.id, true), "New registration request", `${d.name} registered for ${ctx.dham.name}. Please review.`, "/people/requests");
+  } else {
+    await audit(id, id, "approval", "pending", "approved", "Joined by QR — approval switch OFF");
+    await audit(id, id, "book_distribution", "off", "on", "Joined by QR — approval switch OFF");
+    await logActivity(id, `${d.name} joined ${ctx.dham.name} with the QR — Book Distribution and Contacts on`, { dhamId: ctx.dham.id });
+    await notify(await dhamManagers(ctx.dham.id, true), "New devotee joined", `${d.name} joined ${ctx.dham.name} with the QR. Send books to start distribution.`, "/people");
+  }
   try {
     await auth.api.signInEmail({ body: { email, password: d.password }, headers: await headers() });
   } catch {
@@ -232,4 +242,20 @@ export async function toggleCentral(fd: FormData) {
   await audit(id, u.id, "central_store", p.isCentralStoreSevak ? "on" : "off", value ? "on" : "off", null);
   await logActivity(u.id, `${u.name} ${value ? "made" : "removed"} ${p.name} ${value ? "a" : "as"} Central Store Sevak`, { dhamId: p.dhamId });
   revalidatePath("/people");
+}
+
+/* ---------------- Chakra Sevak switch: QR sign-ups need approval? ---------------- */
+
+export async function setQrApproval(_: ActionState, fd: FormData): Promise<ActionState> {
+  const u = await requireUser("admin");
+  const on = fd.get("value") === "on";
+  const [org] = await db.select({ id: schema.organization.id }).from(schema.organization).limit(1);
+  if (!org) return fail("Organisation not set up yet.", "Finish step 1 of Setup first.");
+  await db.update(schema.organization).set({ qrNeedsApproval: on }).where(eq(schema.organization.id, org.id));
+  await logActivity(u.id, `${u.name} turned QR sign-up approval ${on ? "ON (Sector Sevak approves each)" : "OFF (access at once)"}`, {});
+  revalidatePath("/people/requests");
+  revalidatePath("/people/registration");
+  return ok(on
+    ? "Approval ON — new QR sign-ups wait for the Sector Sevak."
+    : "Approval OFF — new QR sign-ups get Contacts and Book Distribution at once.");
 }
