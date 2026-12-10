@@ -5,6 +5,7 @@ import { and, eq, ne, sql } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { db, schema } from "@/db";
+import { newDevoteeDefaults } from "@/lib/registration";
 import { fail, fromZod, ok, type ActionState } from "@/lib/action";
 import { allowSelfWrite, requireUser, requireSignedIn } from "@/lib/session";
 import { logActivity, notify } from "@/lib/activity";
@@ -256,6 +257,7 @@ export async function addPerson(_: ActionState, fd: FormData): Promise<ActionSta
   if (emailDup) return fail("This email is already registered.", `It belongs to ${emailDup.name}.`, { email: "Already registered" });
 
   const vf = await viewerFields(d.role, d.viewAs, d.dhamId, d.viewUserId);
+  const defaults = await newDevoteeDefaults();
   if (!vf.ok) return fail(vf.error, undefined, { viewUserId: vf.error });
   const id = randomUUID();
   const password = await hashPassword(d.password);
@@ -274,7 +276,10 @@ export async function addPerson(_: ActionState, fd: FormData): Promise<ActionSta
         // A Sector Sevak added by a Sector Sevak (or ticked) is a Co-Sevak. A Chakra Sevak is always just Chakra Sevak.
         isCoSevak: d.role === "manager" && (u.role === "manager" || fd.get("coSevak") === "on"),
         addedBy: u.id,
-        canSeeAvailability: u.role === "admin" && (d.role === "manager" || d.role === "devotee") && fd.get("canSeeAvailability") === "on",
+        canSeeAvailability: u.role === "admin"
+          ? (d.role === "manager" || d.role === "devotee") && fd.get("canSeeAvailability") === "on"
+          : d.role === "devotee" && defaults.availability, // a Sector Sevak's new devotee follows the Chakra Sevak's default
+        ...(d.role === "devotee" ? { canViewDhamSales: defaults.dhamSales } : {}),
       });
       await tx.insert(schema.account).values({ id: randomUUID(), accountId: id, providerId: "credential", userId: id, password });
     });

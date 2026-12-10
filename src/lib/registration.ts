@@ -72,6 +72,15 @@ export function canManageAccess(u: AppUser, target: { role: string; dhamId: numb
   return u.role === "manager" && u.dhamId != null && target.dhamId === u.dhamId;
 }
 
+/** Chakra Sevak setting: default access for new devotees. No organisation row yet → Dham Sales View on, Book Availability off. */
+export async function newDevoteeDefaults() {
+  const [org] = await db
+    .select({ dhamSales: schema.organization.newDevoteeDhamSales, availability: schema.organization.newDevoteeAvailability })
+    .from(schema.organization)
+    .limit(1);
+  return { dhamSales: org?.dhamSales ?? true, availability: org?.availability ?? false };
+}
+
 /** Chakra Sevak switch: do QR sign-ups wait for Sector Sevak approval? No organisation row yet → no (default OFF). */
 export async function qrNeedsApproval() {
   const [org] = await db.select({ v: schema.organization.qrNeedsApproval }).from(schema.organization).limit(1);

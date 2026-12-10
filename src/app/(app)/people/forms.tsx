@@ -54,7 +54,7 @@ function ViewerFields({ prefix, dhams, devotees, viewAs, dhamId, viewUserId, err
 /** Today in IST as yyyy-mm-dd (for the date picker's minimum). */
 const today = () => new Date(Date.now() + 5.5 * 3600 * 1000).toISOString().slice(0, 10);
 
-export function PersonForm({ role, dhams, isAdmin, devotees = [] }: { role: string; dhams: { id: number; name: string }[]; isAdmin: boolean; devotees?: DevoteeOpt[] }) {
+export function PersonForm({ role, dhams, isAdmin, devotees = [], defaultAvailability = false }: { role: string; dhams: { id: number; name: string }[]; isAdmin: boolean; devotees?: DevoteeOpt[]; defaultAvailability?: boolean }) {
   const [r, setR] = useState(role);
   // Suggest a password only in the browser (a random value during server render would not match)
   const [pw, setPw] = useState("");
@@ -116,7 +116,7 @@ export function PersonForm({ role, dhams, isAdmin, devotees = [] }: { role: stri
           )}
           {isAdmin && r !== "admin" && r !== "viewer" && (
             <label className="flex items-center gap-3 text-sm">
-              <input type="checkbox" name="canSeeAvailability" className="h-9 w-9 shrink-0 accent-brand-600" />
+              <input key={r} type="checkbox" name="canSeeAvailability" defaultChecked={r === "devotee" && defaultAvailability} className="h-9 w-9 shrink-0 accent-brand-600" />
               <span><b>Can see Book Availability</b> in all Dhams (which Dham and which devotee has each book, with mobile numbers).</span>
             </label>
           )}

@@ -9,7 +9,7 @@ import { Badge, Card, EmptyState, PageHeader } from "@/components/ui";
 import { EditPersonForm, PersonForm, ResetPasswordForm } from "./forms";
 import { AccessToggle } from "./access-forms";
 import { toggleCentral } from "@/app/actions/registration";
-import { canManageAccess } from "@/lib/registration";
+import { canManageAccess, newDevoteeDefaults } from "@/lib/registration";
 import { DeleteButton } from "@/components/delete";
 import { deletePerson } from "@/app/actions/setup";
 import { fmtDate, todayIST } from "@/lib/format";
@@ -25,6 +25,7 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
   else if (sp.dham) c.push(eq(schema.user.dhamId, Number(sp.dham)));
   const mayManage = (p: { id: string; role: string; isCoSevak: boolean; isMainAdmin: boolean }) =>
     !(p.isMainAdmin && p.id !== u.id) && isAdmin || (p.id !== u.id && (p.role === "devotee" || p.role === "contact" || (p.role === "manager" && p.isCoSevak)));
+  const defaults = await newDevoteeDefaults();
   const [people, dhams, all] = await Promise.all([
     db.select().from(schema.user).where(and(...c)).orderBy(asc(schema.user.name)),
     activeDhams(),
@@ -67,7 +68,7 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
           {isAdmin && dhams.length === 0 && role !== "admin" && role !== "viewer" ? (
             <EmptyState icon="🛕" title="Add a Dham first." action={<Link href="/dhams" className="btn-primary btn-sm">Add a Dham</Link>}>Sector Sevaks and devotees belong to a Dham.</EmptyState>
           ) : (
-            <PersonForm key={role} role={role} dhams={dhams.map((d) => ({ id: d.id, name: d.name }))} isAdmin={isAdmin} devotees={watchable} />
+            <PersonForm key={role} role={role} dhams={dhams.map((d) => ({ id: d.id, name: d.name }))} isAdmin={isAdmin} devotees={watchable} defaultAvailability={defaults.availability} />
           )}
         </Card>
         <Card title={`${label} (${people.length})`} className="lg:col-span-3" actions={isAdmin && role !== "admin" && role !== "viewer" ? (

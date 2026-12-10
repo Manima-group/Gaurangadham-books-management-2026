@@ -13,7 +13,7 @@ def register(p, name, phone):
 def login(p, phone, pw):
     p.goto(f"{B}/login"); p.fill("#identifier",phone); p.fill("#password",pw); p.click("button:has-text('Log in')")
     p.wait_for_url(re.compile(r"/(dashboard|welcome)"),timeout=20000)
-sql("delete from session where user_id in (select id from \"user\" where phone in ('9111100001','9111100002')); delete from account where user_id in (select id from \"user\" where phone in ('9111100001','9111100002')); delete from access_audit where user_id in (select id from \"user\" where phone in ('9111100001','9111100002')); delete from \"user\" where phone in ('9111100001','9111100002'); delete from registration_attempt; update organization set qr_needs_approval=false;")
+sql("delete from session where user_id in (select id from \"user\" where phone in ('9111100001','9111100002')); delete from account where user_id in (select id from \"user\" where phone in ('9111100001','9111100002')); delete from access_audit where user_id in (select id from \"user\" where phone in ('9111100001','9111100002')); delete from \"user\" where phone in ('9111100001','9111100002'); delete from registration_attempt; update organization set qr_needs_approval=false, new_devotee_dham_sales=true, new_devotee_availability=false;")
 with sync_playwright() as pw:
     br=pw.chromium.launch()
     # Case 1: switch OFF (default) -> instant access
@@ -23,14 +23,14 @@ with sync_playwright() as pw:
     check("register shows Sector Sevak label", "Sector Sevak:" in p.inner_text("[data-testid=register-context]"))
     register(p,"Auto Devotee","9111100001")
     row=sql("select approval_status, can_distribute_books, can_view_dham_sales from \"user\" where phone='9111100001'")
-    check("OFF: user approved + distribute on + dham sales off", row=="approved|t|f")
+    check("OFF: user approved + distribute on + dham sales on (new-devotee default)", row=="approved|t|t")
     p.goto(f"{B}/dashboard"); body=p.inner_text("body")
     check("OFF: not on pending page", "awaiting" not in body.lower() and "waiting for approval" not in body.lower())
     nav=p.content()
     check("OFF: menu has books (My Sales) and contacts", "/my/sales" in nav and "/contacts/new" in nav)
     p.goto(f"{B}/my/sales"); check("OFF: My Sales page opens", "/my/sales" in p.url)
     p.goto(f"{B}/contacts/new"); check("OFF: Contacts page opens", "/contacts/new" in p.url)
-    check("OFF: audit rows written", sql("select count(*) from access_audit a join \"user\" u on u.id=a.user_id where u.phone='9111100001'")=="2")
+    check("OFF: audit rows written", sql("select count(*) from access_audit a join \"user\" u on u.id=a.user_id where u.phone='9111100001'")=="3")
     c.close()
     # Admin turns switch ON
     c=br.new_context(); p=c.new_page(); login(p,"9000000001","admin123")

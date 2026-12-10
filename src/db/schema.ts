@@ -129,6 +129,10 @@ export const organization = pgTable("organization", {
   /** Chakra Sevak switch. ON: QR sign-ups wait for Sector Sevak approval (old flow).
    *  OFF (default): QR sign-ups get approved at once with Book Distribution on. */
   qrNeedsApproval: boolean("qr_needs_approval").notNull().default(false),
+  /** Chakra Sevak setting: access every new devotee gets once approved (QR join, approval or added by a Sevak).
+   *  Dham Sales View is low risk (own-Dham totals only) → ON by default; Book Availability shows mobile numbers → OFF. */
+  newDevoteeDhamSales: boolean("new_devotee_dham_sales").notNull().default(true),
+  newDevoteeAvailability: boolean("new_devotee_availability").notNull().default(false),
 });
 
 export const dham = pgTable("dham", {

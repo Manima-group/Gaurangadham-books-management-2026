@@ -42,7 +42,7 @@ with sync_playwright() as p:
 
     # =============== A. QR self-registration ===============
     # This section checks the approval flow (Chakra Sevak switch ON). The default (OFF, access at once) is in e2e/qr_auto_access.py.
-    q("update organization set qr_needs_approval = true")
+    q("update organization set qr_needs_approval = true, new_devotee_dham_sales = false, new_devotee_availability = false")  # this suite checks the "nothing by default" flow
     m = login(b, "9000000002", "manager123")
     go(m, "/people/registration")
     m.select_option("#days", "30"); m.click("button:has-text('Create Registration QR')")
