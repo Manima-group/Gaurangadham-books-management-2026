@@ -569,6 +569,19 @@ export async function updateDrive(_: ActionState, fd: FormData): Promise<ActionS
 
 /* ---------------- Notifications ---------------- */
 
+/** Open one notification: mark it read (the bell count drops at once) and give back where it points. */
+export async function openNotification(id: number): Promise<{ link: string | null }> {
+  const u = await requireSignedIn();
+  allowSelfWrite(); // own notifications only
+  const [row] = await db
+    .update(schema.notification)
+    .set({ isRead: true })
+    .where(and(eq(schema.notification.id, Number(id)), eq(schema.notification.userId, u.selfId)))
+    .returning({ link: schema.notification.link });
+  revalidatePath("/", "layout");
+  return { link: row?.link ?? null };
+}
+
 export async function deleteNotification(_: ActionState, fd: FormData): Promise<ActionState> {
   const u = await requireSignedIn();
   allowSelfWrite(); // own notifications / password / tour only

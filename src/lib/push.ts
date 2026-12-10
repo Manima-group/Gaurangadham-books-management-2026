@@ -31,25 +31,31 @@ function ready(): boolean {
 
 export type PushMessage = { title: string; body?: string; link?: string };
 
-/** Send a pop-up to every phone of these people. Never throws. Returns how many phones got it. */
-export async function sendPush(userIds: string[], msg: PushMessage): Promise<number> {
+/**
+ * Send a pop-up to every phone of these people. Never throws. Returns how many phones got it.
+ * linkFor: a different link per person (e.g. one that also marks their own notification as read).
+ */
+export async function sendPush(userIds: string[], msg: PushMessage, linkFor?: (userId: string) => string | undefined): Promise<number> {
   try {
     const ids = [...new Set(userIds.filter(Boolean))];
     if (!ids.length || !ready()) return 0;
     const subs = await db.select().from(schema.pushSubscription).where(inArray(schema.pushSubscription.userId, ids));
     if (!subs.length) return 0;
-    const payload = JSON.stringify({
-      title: msg.title.slice(0, 120),
-      body: (msg.body ?? "").slice(0, 300),
-      url: msg.link && msg.link.startsWith("/") ? msg.link : "/notifications",
-    });
+    const payload = (userId: string) => {
+      const link = linkFor?.(userId) ?? msg.link;
+      return JSON.stringify({
+        title: msg.title.slice(0, 120),
+        body: (msg.body ?? "").slice(0, 300),
+        url: link && link.startsWith("/") ? link : "/notifications",
+      });
+    };
     let sent = 0;
     const gone: number[] = [];
     const used: number[] = [];
     await Promise.all(
       subs.map(async (s) => {
         try {
-          await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, payload, { TTL: 60 * 60 * 24, urgency: "high", timeout: 8000 });
+          await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, payload(s.userId), { TTL: 60 * 60 * 24, urgency: "high", timeout: 8000 });
           sent++;
           used.push(s.id);
         } catch (e) {

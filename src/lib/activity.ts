@@ -22,9 +22,14 @@ export async function logActivity(
 export async function notify(userIds: string[], title: string, body?: string, link?: string) {
   const ids = [...new Set(userIds.filter(Boolean))];
   if (!ids.length) return;
-  await db.insert(schema.notification).values(ids.map((userId) => ({ userId, title, body, link })));
+  const rows = await db
+    .insert(schema.notification)
+    .values(ids.map((userId) => ({ userId, title, body, link })))
+    .returning({ id: schema.notification.id, userId: schema.notification.userId });
+  const own = new Map(rows.map((r) => [r.userId, r.id]));
   // Also pop up on their phones — after the response is sent, so it never slows or breaks the action.
-  const push = () => sendPush(ids, { title, body, link }).then(() => {});
+  // Tapping the pop-up goes through /n/<id>: marks that notification read, then opens its page.
+  const push = () => sendPush(ids, { title, body, link }, (userId) => (own.has(userId) ? `/n/${own.get(userId)}` : undefined)).then(() => {});
   try {
     after(push);
   } catch {
