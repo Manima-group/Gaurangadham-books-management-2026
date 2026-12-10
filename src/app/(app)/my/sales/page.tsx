@@ -82,7 +82,7 @@ export default async function SalesPage({ searchParams }: { searchParams: Promis
           {report.collectedPaise !== report.salesPaise && <p className="mt-2 text-sm text-ink-500">Money collected: {inr(report.collectedPaise)}</p>}
           {report.remarks && <p className="mt-2 rounded-xl bg-stone-50 px-3 py-2 text-sm">“{report.remarks}”</p>}
         </Card>
-        <div className="mt-4 flex flex-wrap items-center gap-2">
+        <div className="mt-4 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center [&>*]:min-w-0 [&>a]:px-2 max-sm:[&>a]:text-sm sm:[&>a]:px-5 [&>:first-child]:col-span-2 [&>div]:col-span-2 [&>div>button]:w-full sm:[&>div>button]:w-auto">
           <Link href="/my/books" className="btn-primary">📚 See my books</Link>
           <Link href="/my/money" className="btn-secondary">💰 Hand over money</Link>
           {editable && <Link href={`/my/sales?date=${date}&edit=1`} className="btn-secondary" data-testid="edit-report">✏️ Edit this report</Link>}

@@ -126,7 +126,7 @@ export function SmallAction({ action, fields, label, variant = "secondary", pend
 export function CancelForm({ stallId }: { stallId: number }) {
   return (
     <details>
-      <summary className="tap cursor-pointer text-sm font-semibold text-red-700">Cancel this stall</summary>
+      <summary className="tap cursor-pointer text-sm font-semibold text-red-700 hover:text-red-800 hover:underline">Cancel this stall</summary>
       <ActionForm action={cancelStall} className="mt-2 space-y-2">
         <input type="hidden" name="stallId" value={stallId} />
         <Field label="Reason" htmlFor="cancel-reason" optional><input id="cancel-reason" name="reason" className="field-input" /></Field>
@@ -194,7 +194,7 @@ export function QuickSellForm({ stallId, books, recipients, me }: {
 export function UndoSaleForm({ stallId, saleId }: { stallId: number; saleId: number }) {
   return (
     <details className="inline-block">
-      <summary className="tap cursor-pointer text-xs font-semibold text-red-700" data-testid={`undo-${saleId}`}>Undo</summary>
+      <summary className="tap cursor-pointer text-xs font-semibold text-red-700 hover:text-red-800 hover:underline" data-testid={`undo-${saleId}`}>Undo</summary>
       <ActionForm action={reverseSale} className="mt-1 flex gap-1">
         <input type="hidden" name="stallId" value={stallId} />
         <input type="hidden" name="saleId" value={saleId} />

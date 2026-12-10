@@ -87,7 +87,7 @@ export function ContactForm({
           )}
 
           <details className="group rounded-xl border border-stone-200 [&_summary::-webkit-details-marker]:hidden" open={!!(values?.email || values?.altMobile || values?.remarks)}>
-            <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between px-3 text-sm font-semibold text-ink-700">
+            <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between rounded-xl px-3 text-sm font-semibold text-ink-700 transition hover:bg-stone-50">
               More details (optional)
               <span aria-hidden className="transition group-open:rotate-180">▾</span>
             </summary>

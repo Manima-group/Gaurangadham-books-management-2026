@@ -75,7 +75,7 @@ export function BookImport({ columns }: { columns: readonly Col[] }) {
       </div>
 
       <details className="rounded-xl border border-stone-200 bg-stone-50/60 [&_summary::-webkit-details-marker]:hidden">
-        <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between px-3 text-sm font-semibold text-ink-700">What to type in each column <span aria-hidden>▾</span></summary>
+        <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between rounded-xl px-3 text-sm font-semibold text-ink-700 transition hover:bg-stone-100">What to type in each column <span aria-hidden>▾</span></summary>
         <div className="overflow-x-auto border-t border-stone-200 p-3">
           <table className="data-table min-w-[520px] text-sm">
             <thead><tr><th>Column</th><th>Required</th><th>Example</th><th>What to type</th></tr></thead>

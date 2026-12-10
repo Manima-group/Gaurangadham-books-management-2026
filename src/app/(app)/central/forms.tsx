@@ -46,7 +46,7 @@ export function SendForm({ dhams, books, requestId, dhamId }: { dhams: { id: num
 
 export function DeclineForm({ id }: { id: number }) {
   return (
-    <details><summary className="tap cursor-pointer text-sm font-semibold text-red-700">Decline</summary>
+    <details><summary className="tap cursor-pointer text-sm font-semibold text-red-700 hover:text-red-800 hover:underline">Decline</summary>
       <ActionForm action={declineCentralRequest} className="mt-2 flex gap-2">
         <input type="hidden" name="id" value={id} />
         <input name="reason" className="field-input" placeholder="Reason" aria-label="Reason" />

@@ -52,7 +52,7 @@ export function ReviewForm({ id, hasDifference }: { id: number; hasDifference: b
 export function ReopenForm({ id }: { id: number }) {
   return (
     <details>
-      <summary className="tap cursor-pointer text-sm font-semibold text-brand-700" data-testid="reopen-report">Correct this report</summary>
+      <summary className="tap cursor-pointer text-sm font-semibold text-brand-700 hover:text-brand-800 hover:underline" data-testid="reopen-report">Correct this report</summary>
       <ActionForm action={reopenReport} className="mt-2 space-y-2" resetOnSuccess={false}>
         {(s) => (
           <>

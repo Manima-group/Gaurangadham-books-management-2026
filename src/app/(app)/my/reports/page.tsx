@@ -26,7 +26,7 @@ export default async function MyReports() {
         <ul className="space-y-2">
           {rows.map((r) => (
             <li key={r.id} className="space-y-1">
-              <Link href={`/my/sales?date=${r.reportDate}`} className="block rounded-2xl border border-stone-200 bg-white p-4 shadow-sm hover:border-brand-300">
+              <Link href={`/my/sales?date=${r.reportDate}`} className="block rounded-2xl border border-stone-200 bg-white p-4 shadow-sm transition hover:border-brand-300 hover:shadow-card active:scale-[0.99]">
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-semibold">{fmtDate(r.reportDate)}</span>
                   <ReportStatus status={r.status} />

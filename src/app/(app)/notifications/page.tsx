@@ -45,7 +45,7 @@ export default async function NotificationsPage() {
               );
               return (
                 <li key={n.id} className="flex items-center gap-1">
-                  <div className="min-w-0 flex-1">{n.link ? <Link href={n.link} className="block hover:bg-brand-50/40">{body}</Link> : body}</div>
+                  <div className="min-w-0 flex-1">{n.link ? <Link href={n.link} className="block rounded-lg transition hover:bg-brand-50/40 active:bg-brand-50">{body}</Link> : body}</div>
                   <NotifDelete id={n.id} />
                 </li>
               );
