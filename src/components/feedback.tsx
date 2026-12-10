@@ -151,7 +151,7 @@ function FeedbackDialog({ mode, reviewUrl, onClose }: { mode: "auto" | "logout";
           <div className="mt-2 flex flex-wrap gap-2">
             {FEEDBACK_TAGS.map((t) => (
               <button key={t} type="button" aria-pressed={tags.includes(t)} onClick={() => toggleTag(t)}
-                className={`rounded-full border px-3 py-1.5 text-[13px] transition ${tags.includes(t) ? "border-brand-400 bg-brand-50 font-semibold text-brand-800" : "border-stone-200 text-ink-700 hover:bg-stone-50"}`}>
+                className={`rounded-full border px-3 py-1.5 text-[13px] transition ${tags.includes(t) ? "sel-chip border-transparent font-semibold" : "border-stone-200 text-ink-700 hover:bg-stone-50"}`}>
                 {t}
               </button>
             ))}

@@ -18,7 +18,7 @@ export function BookTotals({ books, active }: { books: DevoteeBook[]; active?: T
       href={active === k ? "/my/books" : `/my/books?show=${k}#detail`}
       scroll={false}
       aria-current={active === k ? "true" : undefined}
-      className={`block rounded-2xl p-3 text-center transition hover:-translate-y-0.5 hover:shadow-card ${cls} ${active === k ? "ring-2 ring-brand-500" : ""}`}
+      className={`block rounded-2xl p-3 text-center transition hover:-translate-y-0.5 hover:shadow-card ${cls} ${active === k ? "sel-tile border" : ""}`}
       data-testid={`total-${k}`}
     >
       <p className="font-display text-3xl font-extrabold tabular-nums">{num(sum(k))}</p>

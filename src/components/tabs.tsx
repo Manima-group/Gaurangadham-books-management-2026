@@ -10,7 +10,7 @@ export function TabLinks({ items, label }: { items: { href: string; label: strin
           href={t.href}
           aria-current={t.active ? "page" : undefined}
           className={`inline-flex min-h-11 flex-1 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-4 text-sm font-semibold transition ${
-            t.active ? "bg-white text-brand-700 shadow-card" : "text-ink-600 hover:bg-white/70 hover:text-ink-900 active:bg-white"
+            t.active ? "sel-tab" : "text-ink-600 hover:bg-white/70 hover:text-ink-900 active:bg-white"
           }`}
         >
           {t.label}

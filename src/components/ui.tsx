@@ -162,6 +162,7 @@ export function StatCard({
   tone = "gray",
   href,
   icon,
+  active,
 }: {
   label: string;
   value: ReactNode;
@@ -169,6 +170,8 @@ export function StatCard({
   tone?: Tone;
   href?: string;
   icon?: string;
+  /** This tile is the filter currently applied: shown selected. */
+  active?: boolean;
 }) {
   const valueTone: Record<Tone, string> = {
     gray: "text-ink-900",
@@ -188,21 +191,22 @@ export function StatCard({
   };
   const body = (
     <div
-      className={`relative h-full rounded-2xl border border-stone-200/80 bg-white p-4 shadow-card ${
-        href ? "transition duration-200 group-hover:border-stone-300 group-hover:shadow-lift" : ""
+      className={`relative h-full rounded-2xl border p-4 transition duration-200 ${
+        active ? "sel-tile" : `border-stone-200/80 bg-white shadow-card ${href ? "group-hover:border-stone-300 group-hover:shadow-lift" : ""}`
       }`}
     >
+      {active && <span className="absolute -top-2.5 left-3 rounded-full bg-brand-600 px-2 py-0.5 text-[11px] font-bold text-white shadow-sm">✓ Showing</span>}
       <div className="flex items-start justify-between gap-2">
         <p className="text-[13px] font-medium leading-snug text-ink-500">{label}</p>
         {icon && <span aria-hidden className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-base ${chip[tone]}`}>{icon}</span>}
       </div>
       <p className={`mt-1 font-display text-[22px] font-extrabold tabular-nums tracking-tight sm:text-[26px] ${valueTone[tone]}`}>{value}</p>
       {hint && <p className="mt-0.5 pr-4 text-xs leading-snug text-ink-500">{hint}</p>}
-      {href && <span aria-hidden className="absolute bottom-3 right-3 text-sm text-ink-400 transition group-hover:translate-x-0.5 group-hover:text-brand-600">›</span>}
+      {href && !active && <span aria-hidden className="absolute bottom-3 right-3 text-sm text-ink-400 transition group-hover:translate-x-0.5 group-hover:text-brand-600">›</span>}
     </div>
   );
   return href ? (
-    <Link href={href} className="group block rounded-2xl transition active:scale-[0.98] focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-200">
+    <Link href={href} aria-current={active ? "true" : undefined} className="group block rounded-2xl transition active:scale-[0.98] focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-200">
       {body}
     </Link>
   ) : (

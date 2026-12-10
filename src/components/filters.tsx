@@ -70,11 +70,11 @@ export function FilterBar({
                 aria-current={active ? "true" : undefined}
                 className={`inline-flex min-h-10 shrink-0 items-center whitespace-nowrap rounded-full px-4 text-sm font-semibold transition active:scale-[0.97] ${
                   active
-                    ? "bg-brand-600 text-white shadow-sm"
+                    ? "sel-chip"
                     : "border border-stone-300 bg-white text-ink-700 hover:border-stone-400 hover:bg-stone-50 hover:text-ink-900 active:bg-stone-100"
                 }`}
               >
-                {o.label}
+                {active && <span aria-hidden className="mr-1">✓</span>}{o.label}
               </Link>
             );
           })}

@@ -51,8 +51,8 @@ export default async function DistributionPage({ searchParams }: { searchParams:
       {!mgr && <div className="mb-4"><DownloadReport kind="distribution" params={{ period, size }} /></div>}
       <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatCard label={`Books distributed · ${PERIOD_LABEL[period]}`} value={num(size === "big" ? tot.big : size === "small" ? tot.small : tot.big + tot.small)} tone="green" href="#books" hint="Tap: book names & counts" />
-        <StatCard label="📕 Big books" value={num(tot.big)} tone="purple" href={q({ size: "big" })} />
-        <StatCard label="📗 Small books" value={num(tot.small)} tone="blue" href={q({ size: "small" })} />
+        <StatCard active={size === "big"} label="📕 Big books" value={num(tot.big)} tone="purple" href={q({ size: size === "big" ? undefined : "big" })} />
+        <StatCard active={size === "small"} label="📗 Small books" value={num(tot.small)} tone="blue" href={q({ size: size === "small" ? undefined : "small" })} />
         {!mgr && <StatCard label="Value" value={inr(tot.amt)} hint={`${tot.people} devotees distributed`} href="#dhams" />}
       </div>
 

@@ -70,8 +70,8 @@ export default async function DhamDistribution({
       <div className="mb-4"><DownloadReport kind="distribution" params={{ period, size, dham: String(id) }} /></div>
       <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatCard label={`${size === "big" ? "Big books" : size === "small" ? "Small books" : "Books"} · ${PERIOD_LABEL[period]}`} value={num(tot.big + tot.small)} tone="green" href="#books" hint="Tap: book names & counts" />
-        <StatCard label="📕 Big books" value={num(split.big)} tone="purple" href={q({ size: "big" })} />
-        <StatCard label="📗 Small books" value={num(split.small)} tone="blue" href={q({ size: "small" })} />
+        <StatCard active={size === "big"} label="📕 Big books" value={num(split.big)} tone="purple" href={q({ size: size === "big" ? undefined : "big" })} />
+        <StatCard active={size === "small"} label="📗 Small books" value={num(split.small)} tone="blue" href={q({ size: size === "small" ? undefined : "small" })} />
         <StatCard label="Devotees distributed" value={`${active.length} of ${people.length}`} hint={inr(tot.amt)} href="#devotees" />
       </div>
 
