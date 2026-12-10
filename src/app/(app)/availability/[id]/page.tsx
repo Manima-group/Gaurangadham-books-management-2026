@@ -70,7 +70,7 @@ export default async function AvailabilityBookPage({
               {b.devotees.length === 0 ? (
                 <p className="text-sm text-ink-500">No devotee is holding this book now.</p>
               ) : (
-                <Paged as="ul" className="divide-y divide-stone-100" testId="avail-devotees" pageSize={10} label="devotees" height="sm">
+                <Paged as="ul" className="divide-y divide-stone-100" testId="avail-devotees" pageSize={10} label="devotees">
                   {b.devotees.map((d) => (
                     <li key={d.id} className="flex flex-wrap items-center justify-between gap-2 py-3">
                       <div>

@@ -12,7 +12,7 @@ export function ContactList({ data, base, keep, showCollector }: { data: Data; b
   if (!data.rows.length) return <EmptyState icon="📇" title="No contacts here yet.">Contacts you add appear here.</EmptyState>;
   return (
     <>
-      <Paged as="ul" className="space-y-2" testId="contact-list" pageSize={50} label="contacts">
+      <Paged as="ul" className="space-y-2" testId="contact-list" height="md" pageSize={50} label="contacts">
         {data.rows.map((c) => (
           <li key={c.id}>
             <Link href={`/contacts/${c.id}`} className="block rounded-2xl border border-stone-200/80 bg-white p-3.5 shadow-card transition hover:border-brand-300" data-testid="contact-row">

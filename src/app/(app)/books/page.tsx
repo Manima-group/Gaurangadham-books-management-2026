@@ -43,7 +43,7 @@ export default async function BooksPage() {
           {books.length === 0 ? (
             <EmptyState title="No books added yet.">Add your first book using the form.</EmptyState>
           ) : (
-            <Paged as="ul" className="divide-y divide-stone-100" pageSize={10} label="books" height="lg">
+            <Paged as="ul" className="divide-y divide-stone-100" pageSize={10} label="books">
               {books.map((b) => (
                 <li key={b.id} className="py-3">
                   <div className="flex flex-wrap items-center gap-x-3 gap-y-2">

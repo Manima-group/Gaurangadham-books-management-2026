@@ -130,7 +130,7 @@ export function BookImport({ columns }: { columns: readonly Col[] }) {
             {errors > 0 && <span className="rounded-full bg-red-50 px-2.5 py-1 font-semibold text-red-800 ring-1 ring-red-200">⛔ {errors} with problems</span>}
             {copies > 0 && <span className="rounded-full bg-stone-100 px-2.5 py-1 font-semibold text-ink-700 ring-1 ring-stone-200">📦 {copies.toLocaleString("en-IN")} copies to Central Store</span>}
           </div>
-          <div className="max-h-[26rem] overflow-auto rounded-xl border border-stone-200">
+          <div className="scroll-panel rounded-xl border border-stone-200">
             <table className="data-table min-w-[760px] text-sm">
               <thead className="sticky top-0"><tr><th>Row</th><th>Status</th><th>Book</th><th>Code</th><th>Size</th><th className="text-right">Price</th><th className="text-right">Copies</th><th>Source</th></tr></thead>
               <tbody>

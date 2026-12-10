@@ -91,7 +91,7 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
           {people.length === 0 ? (
             <EmptyState icon="🙋" title={`No ${label.toLowerCase()} yet.`}>Add one using the form.</EmptyState>
           ) : (
-            <Paged as="ul" className="divide-y divide-stone-100" label={label.toLowerCase()} height="lg" testId="people-list">
+            <Paged as="ul" className="divide-y divide-stone-100" label={label.toLowerCase()} testId="people-list">
               {people.map((p) => (
                 <li key={p.id} className="py-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">

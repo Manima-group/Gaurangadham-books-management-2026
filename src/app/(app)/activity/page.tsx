@@ -37,7 +37,7 @@ export default async function ActivityPage({ searchParams }: { searchParams: Pro
         {rows.length === 0 ? (
           <EmptyState icon="🕘" title="No activity yet.">Actions such as receiving books or approving reports will appear here.</EmptyState>
         ) : (
-          <Paged as="ol" className="space-y-3" pageSize={60} label="actions">
+          <Paged as="ol" className="space-y-3" pageSize={60} label="actions" height="md">
             {rows.slice(0, 60).map((a) => (
               <li key={a.id} className="flex gap-3 text-sm">
                 <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-brand-500" aria-hidden />

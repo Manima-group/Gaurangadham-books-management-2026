@@ -231,7 +231,7 @@ export default async function StallPage({ params }: { params: Promise<{ id: stri
 
         <Card title="Sales" subtitle="Newest first. An undo adds an opposite entry; nothing is deleted." className="lg:col-span-2">
           {sales.length === 0 ? <p className="text-sm text-ink-500">No sales yet.</p> : (
-            <Paged as="ul" className="divide-y divide-stone-100 text-sm" testId="stall-sales" pageSize={10} label="sales" height="sm">
+            <Paged as="ul" className="divide-y divide-stone-100 text-sm" testId="stall-sales" pageSize={10} label="sales">
               {sales.map((x) => (
                 <li key={x.id} className={`flex flex-wrap items-center gap-2 py-2 ${x.reversed_by ? "text-ink-400 line-through" : ""}`}>
                   <span className="font-semibold tabular-nums">{inr(x.total_paise)}</span>
