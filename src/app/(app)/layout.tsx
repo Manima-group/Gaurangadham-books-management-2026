@@ -14,6 +14,8 @@ import { APP_NAME, APP_TAGLINE, MANIMA_LOGO_LIGHT_SVG, MANIMA_NAME, MANIMA_URL }
 import { BrandMark } from "@/components/brandmark";
 import { OfflineSync } from "@/components/pwa";
 import { NavLoader } from "@/components/navloader";
+import { ReadOnlyBanner, ReadOnlyGuard } from "@/components/read-only";
+import { fmtDate } from "@/lib/format";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const u = await requireSignedIn();
@@ -28,7 +30,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     db.select({ loginCount: schema.user.loginCount, feedbackAt: schema.user.feedbackAt }).from(schema.user).where(eq(schema.user.id, u.id)),
   ]);
   // App feedback is asked once per user (from the 2nd login, and at log out) while the Chakra Sevak has it ON.
-  const feedbackDue = !!org?.feedbackEnabled && u.approvalStatus === "approved" && !!fb && !fb.feedbackAt;
+  const feedbackDue = !u.readOnly && !!org?.feedbackEnabled && u.approvalStatus === "approved" && !!fb && !fb.feedbackAt;
   // After the page is sent: save a stock checkpoint if one is due (never slows the page).
   after(() => maybeCheckpoint().catch(() => {}));
   const place = u.role === "admin" ? "All Dhams" : u.dhamName ?? "No Dham assigned";
@@ -86,7 +88,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             <div className="min-w-0">
               <p className="truncate font-display text-[15px] font-bold text-ink-900">Hare Krishna, {u.name.split(" ")[0]} 🙏</p>
               <p className="truncate text-xs font-medium text-ink-500">
-                {roleLabel(u)}{u.isCoSevak ? " (Co-Sevak 🛠)" : ""} · {place}
+                {u.readOnly ? "Darshan Sevak 👁" : roleLabel(u)}{u.isCoSevak ? " (Co-Sevak 🛠)" : ""} · {place}
               </p>
             </div>
           </div>
@@ -110,13 +112,14 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             )}
           </div>
         </header>
-        <OfflineSync userId={u.id} role={u.role} />
+        {u.readOnly && <><ReadOnlyBanner until={u.accessUntil ? fmtDate(u.accessUntil) : null} /><ReadOnlyGuard /></>}
+        {!u.readOnly && <OfflineSync userId={u.id} role={u.role} />}
         <main className="mx-auto w-full max-w-[1240px] flex-1 animate-fade-up px-4 pb-28 pt-5 sm:px-6 sm:pt-6 lg:px-8 lg:pb-12">
           <NavLoader>{children}</NavLoader>
         </main>
       </div>
       <BottomNav items={bottomNavFor(u)} />
-      {!!org?.feedbackEnabled && <FeedbackHost due={feedbackDue} loginCount={fb?.loginCount ?? 0} reviewUrl={googleReviewUrl()} />}
+      {!!org?.feedbackEnabled && !u.readOnly && <FeedbackHost due={feedbackDue} loginCount={fb?.loginCount ?? 0} reviewUrl={googleReviewUrl()} />}
     </div>
   );
 }

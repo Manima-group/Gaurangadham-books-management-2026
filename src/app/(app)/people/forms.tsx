@@ -11,6 +11,9 @@ function suggest() {
   return words[Math.floor(Math.random() * words.length)] + (100 + Math.floor(Math.random() * 900));
 }
 
+/** Today in IST as yyyy-mm-dd (for the date picker's minimum). */
+const today = () => new Date(Date.now() + 5.5 * 3600 * 1000).toISOString().slice(0, 10);
+
 export function PersonForm({ role, dhams, isAdmin }: { role: string; dhams: { id: number; name: string }[]; isAdmin: boolean }) {
   const [r, setR] = useState(role);
   // Suggest a password only in the browser (a random value during server render would not match)
@@ -21,12 +24,13 @@ export function PersonForm({ role, dhams, isAdmin }: { role: string; dhams: { id
       {(s) => (
         <>
           {isAdmin ? (
-            <Field label="Role" htmlFor="role" help={r === "manager" ? "Runs one Dham: receives books, gives them to devotees, reviews reports." : r === "admin" ? "Sees and manages everything." : r === "contact" ? "Only collects contacts of interested people at book tables and programmes. Sees nothing about books or money." : "Distributes books and reports daily sales from their phone."}>
+            <Field label="Role" htmlFor="role" help={r === "manager" ? "Runs one Dham: receives books, gives them to devotees, reviews reports." : r === "admin" ? "Sees and manages everything." : r === "viewer" ? "Sees every screen a Chakra Sevak sees — all Dhams, reports, money, people — but can't change anything. Access ends on the date you choose." : r === "contact" ? "Only collects contacts of interested people at book tables and programmes. Sees nothing about books or money." : "Distributes books and reports daily sales from their phone."}>
               <select id="role" name="role" value={r} onChange={(e) => setR(e.target.value)} className="field-input">
                 <option value="devotee">Devotee</option>
                 <option value="manager">Sector Sevak</option>
                 <option value="admin">Chakra Sevak</option>
                 <option value="contact">Contact Collection Sevak</option>
+                <option value="viewer">Darshan Sevak (view only)</option>
               </select>
             </Field>
           ) : (
@@ -44,7 +48,12 @@ export function PersonForm({ role, dhams, isAdmin }: { role: string; dhams: { id
           <Field label="Mobile number" htmlFor="phone" error={s.fieldErrors?.phone} help="They will log in with this number.">
             <MobileInput id="phone" name="phone" placeholder="10-digit number" autoComplete="off" />
           </Field>
-          {isAdmin && r !== "admin" && (
+          {isAdmin && r === "viewer" && (
+            <Field label="Access until" htmlFor="accessUntil" error={s.fieldErrors?.accessUntil} help="Last day they can log in. After this day the app logs them out automatically. You can extend it any time.">
+              <input id="accessUntil" name="accessUntil" type="date" min={today()} className="field-input" data-testid="access-until" />
+            </Field>
+          )}
+          {isAdmin && r !== "admin" && r !== "viewer" && (
             <Field label="Dham" htmlFor="dhamId" error={s.fieldErrors?.dhamId}>
               <select id="dhamId" name="dhamId" className="field-input" defaultValue="">
                 <option value="">Choose a Dham…</option>
@@ -64,13 +73,13 @@ export function PersonForm({ role, dhams, isAdmin }: { role: string; dhams: { id
               <span><b>Co-Sevak</b> — an extra Sector Sevak who helps maintain this Dham (shown with a badge).</span>
             </label>
           )}
-          {isAdmin && r !== "admin" && (
+          {isAdmin && r !== "admin" && r !== "viewer" && (
             <label className="flex items-center gap-3 text-sm">
               <input type="checkbox" name="canSeeAvailability" className="h-9 w-9 shrink-0 accent-brand-600" />
               <span><b>Can see Book Availability</b> in all Dhams (which Dham and which devotee has each book, with mobile numbers).</span>
             </label>
           )}
-          <SubmitButton>{r === "manager" ? "Add Sector Sevak" : r === "admin" ? "Add Chakra Sevak" : r === "contact" ? "Add Contact Collection Sevak" : "Add Devotee"}</SubmitButton>
+          <SubmitButton>{r === "manager" ? "Add Sector Sevak" : r === "admin" ? "Add Chakra Sevak" : r === "contact" ? "Add Contact Collection Sevak" : r === "viewer" ? "Add Darshan Sevak" : "Add Devotee"}</SubmitButton>
         </>
       )}
     </ActionForm>
@@ -99,7 +108,7 @@ export function EditPersonForm({
   dhams,
   isAdmin,
 }: {
-  p: { id: string; name: string; phone: string | null; email: string; role: string; dhamId: number | null };
+  p: { id: string; name: string; phone: string | null; email: string; role: string; dhamId: number | null; accessUntil?: string | null };
   dhams: { id: number; name: string }[];
   isAdmin: boolean;
 }) {
@@ -126,9 +135,15 @@ export function EditPersonForm({
                   <option value="manager">Sector Sevak</option>
                   <option value="admin">Chakra Sevak</option>
                   <option value="contact">Contact Collection Sevak</option>
+                  <option value="viewer">Darshan Sevak (view only)</option>
                 </select>
               </Field>
-              {r !== "admin" && (
+              {r === "viewer" && (
+                <Field label="Access until" htmlFor={`au-${p.id}`} error={s.fieldErrors?.accessUntil}>
+                  <input id={`au-${p.id}`} name="accessUntil" type="date" defaultValue={p.accessUntil ?? ""} className="field-input" />
+                </Field>
+              )}
+              {r !== "admin" && r !== "viewer" && (
                 <Field label="Dham" htmlFor={`d-${p.id}`} error={s.fieldErrors?.dhamId}>
                   <select id={`d-${p.id}`} name="dhamId" defaultValue={p.dhamId ?? ""} className="field-input">
                     <option value="">Choose…</option>

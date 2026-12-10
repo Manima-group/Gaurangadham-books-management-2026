@@ -8,7 +8,10 @@ export function middleware(req: NextRequest) {
   if (!hasSession && !open) {
     return NextResponse.redirect(new URL("/login", req.url));
   }
-  return NextResponse.next();
+  // Tell the server code how the page was asked for (GET = view, POST = save). Always overwritten, so a browser can't fake it.
+  const h = new Headers(req.headers);
+  h.set("x-gb-method", req.method);
+  return NextResponse.next({ request: { headers: h } });
 }
 
 export const config = {

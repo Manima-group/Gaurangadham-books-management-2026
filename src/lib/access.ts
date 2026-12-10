@@ -11,3 +11,6 @@ export function mayHoldBooks(p: { role: string; isActive?: boolean | null; appro
 
 /** Contacts a not-yet-approved devotee may add per hour; others. Keeps a fresh self-registration from being used for spam. */
 export const CONTACT_RATE = { pendingPerHour: 20, perHour: 120 };
+
+/** Darshan Sevak access has ended: the last day (yyyy-mm-dd, IST) is before today. No date = never ends. */
+export const accessEnded = (accessUntil: string | null | undefined, today: string) => !!accessUntil && accessUntil < today;

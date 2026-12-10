@@ -12,12 +12,13 @@ import { toggleCentral } from "@/app/actions/registration";
 import { canManageAccess } from "@/lib/registration";
 import { DeleteButton } from "@/components/delete";
 import { deletePerson } from "@/app/actions/setup";
+import { fmtDate, todayIST } from "@/lib/format";
 
 export default async function PeoplePage({ searchParams }: { searchParams: Promise<{ role?: string; dham?: string }> }) {
   const u = await requireUser("admin", "manager");
   const sp = await searchParams;
   const isAdmin = u.role === "admin";
-  const allowed = isAdmin ? ["manager", "devotee", "contact", "admin"] : ["devotee", "manager", "contact"];
+  const allowed = isAdmin ? ["manager", "devotee", "contact", "admin", "viewer"] : ["devotee", "manager", "contact"];
   const role = (allowed.includes(sp.role ?? "") ? sp.role : "devotee") as Role;
   const c: SQL[] = [eq(schema.user.role, role)];
   if (!isAdmin) c.push(eq(schema.user.dhamId, u.dhamId!));
@@ -30,7 +31,8 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
     allDhams(),
   ]);
   const dn = new Map(all.map((d) => [d.id, d.name]));
-  const label = { manager: "Sector Sevaks", devotee: "Devotees", admin: "Chakra Sevaks", contact: "Contact Collection Sevaks" }[role];
+  const label = { manager: "Sector Sevaks", devotee: "Devotees", admin: "Chakra Sevaks", contact: "Contact Collection Sevaks", viewer: "Darshan Sevaks" }[role];
+  const today = todayIST();
 
   return (
     <>
@@ -54,14 +56,14 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
         )}
       </div>
       <div className="grid gap-4 lg:grid-cols-5">
-        <Card title={`Add a ${role === "manager" ? "Sector Sevak" : role === "admin" ? "Chakra Sevak" : "Devotee"}`} className="lg:col-span-2 lg:self-start">
-          {isAdmin && dhams.length === 0 && role !== "admin" ? (
+        <Card title={`Add a ${role === "manager" ? "Sector Sevak" : role === "admin" ? "Chakra Sevak" : role === "viewer" ? "Darshan Sevak" : "Devotee"}`} className="lg:col-span-2 lg:self-start">
+          {isAdmin && dhams.length === 0 && role !== "admin" && role !== "viewer" ? (
             <EmptyState icon="🛕" title="Add a Dham first." action={<Link href="/dhams" className="btn-primary btn-sm">Add a Dham</Link>}>Sector Sevaks and devotees belong to a Dham.</EmptyState>
           ) : (
             <PersonForm key={role} role={role} dhams={dhams.map((d) => ({ id: d.id, name: d.name }))} isAdmin={isAdmin} />
           )}
         </Card>
-        <Card title={`${label} (${people.length})`} className="lg:col-span-3" actions={isAdmin && role !== "admin" ? (
+        <Card title={`${label} (${people.length})`} className="lg:col-span-3" actions={isAdmin && role !== "admin" && role !== "viewer" ? (
           <form action="/people" className="flex gap-2">
             <input type="hidden" name="role" value={role} />
             <select name="dham" defaultValue={sp.dham ?? ""} className="field-input py-2 text-sm" aria-label="Filter by Dham">
@@ -86,6 +88,8 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
                         {p.role === "admin" && p.isMainAdmin && <Badge tone="purple" title="Main login. Other Chakra Sevaks can't change it.">Admin</Badge>}
                         {p.id === u.id && <Badge tone="green">You</Badge>}
                         {p.isActive ? null : <Badge>Inactive</Badge>}
+                        {p.role === "viewer" && <Badge tone="amber" title="Sees everything, changes nothing">👁 View only</Badge>}
+                        {p.role === "viewer" && p.accessUntil && (p.accessUntil < today ? <Badge tone="red">Access ended {fmtDate(p.accessUntil)}</Badge> : <Badge tone="blue">Until {fmtDate(p.accessUntil)}</Badge>)}
                         {p.isCentralStoreSevak && <Badge tone="purple">Central Store Sevak</Badge>}
                         {p.role === "devotee" && p.approvalStatus === "pending" && <Badge tone="amber">Awaiting approval</Badge>}
                         {p.role === "devotee" && p.approvalStatus === "rejected" && <Badge tone="red">Not approved</Badge>}
