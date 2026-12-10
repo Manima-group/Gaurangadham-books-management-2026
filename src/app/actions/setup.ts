@@ -466,6 +466,7 @@ const EditPerson = z.object({
   accessUntil: z.string().optional(),
   viewAs: z.enum(["admin", "manager", "devotee"]).optional(),
   viewUserId: z.string().optional(),
+  team: z.enum(["devotee", "cosevak"]).optional(),
 });
 
 export async function updatePerson(_: ActionState, fd: FormData): Promise<ActionState> {
@@ -481,7 +482,12 @@ export async function updatePerson(_: ActionState, fd: FormData): Promise<Action
   const email = d.email ?? (cur.email.endsWith("@users.gaurangadham.local") ? `m${d.phone}@users.gaurangadham.local` : cur.email);
   const [dupE] = await db.select().from(schema.user).where(and(eq(schema.user.email, email), ne(schema.user.id, d.id)));
   if (dupE) return fail("This email belongs to someone else.", undefined, { email: "Already registered" });
-  const role = u.role === "admin" && d.role ? d.role : cur.role;
+  // A Sector Sevak may move a devotee of their own Dham to Co-Sevak, or a Co-Sevak back to devotee.
+  const teamOk = u.role === "manager" && d.team && (cur.role === "devotee" || (cur.role === "manager" && cur.isCoSevak));
+  if (teamOk && d.team === "cosevak" && cur.role === "devotee" && cur.approvalStatus !== "approved")
+    return fail("Please approve this devotee first.", "Only an approved devotee can become a Co-Sevak.");
+  const role = u.role === "admin" && d.role ? d.role : teamOk ? (d.team === "cosevak" ? "manager" : "devotee") : cur.role;
+  const isCoSevak = role !== "manager" ? false : u.role === "admin" ? fd.get("coSevak") === "on" : teamOk ? true : cur.isCoSevak;
   const level = role === "viewer" ? (u.role === "admin" && d.viewAs ? d.viewAs : (cur.viewAs ?? "admin")) : null;
   const dhamId = !needsDham(role, level) ? null : u.role === "admin" && d.dhamId ? d.dhamId : cur.dhamId;
   if (needsDham(role, level) && !dhamId) return fail("Please choose the Dham.", undefined, { dhamId: "Please choose the Dham." });
@@ -496,10 +502,12 @@ export async function updatePerson(_: ActionState, fd: FormData): Promise<Action
   const accessUntil = role === "viewer" ? (d.accessUntil || cur.accessUntil) : null;
   if (role === "viewer" && (!accessUntil || !/^\d{4}-\d{2}-\d{2}$/.test(accessUntil)))
     return fail("Please choose the last day of access.", undefined, { accessUntil: "Choose a date" });
-  await db.update(schema.user).set({ name: d.name, phone: d.phone, email, role, dhamId, accessUntil, ...vf.set, ...(allDhamRole(role) ? { isCoSevak: false } : {}), ...(role === "viewer" ? { isCentralStoreSevak: false, canSeeAvailability: false } : {}), updatedAt: new Date() }).where(eq(schema.user.id, d.id));
-  if (role !== cur.role) {
-    await db.insert(schema.accessAudit).values({ userId: d.id, actorId: u.id, permission: "role", oldValue: cur.role, newValue: role, reason: null });
-    await logActivity(u.id, `${u.name} changed the role of ${d.name} from ${ROLE_LABEL[cur.role]} to ${ROLE_LABEL[role]}`, { dhamId, entity: "user", entityId: d.id });
+  await db.update(schema.user).set({ name: d.name, phone: d.phone, email, role, dhamId, accessUntil, ...vf.set, isCoSevak, ...(role === "viewer" ? { isCentralStoreSevak: false, canSeeAvailability: false } : {}), updatedAt: new Date() }).where(eq(schema.user.id, d.id));
+  if (role !== cur.role || isCoSevak !== cur.isCoSevak) {
+    const key = (r: string, co: boolean) => (r === "manager" && co ? "cosevak" : r);
+    const label = (r: string, co: boolean) => ROLE_LABEL[r as keyof typeof ROLE_LABEL] + (r === "manager" && co ? " (Co-Sevak)" : "");
+    await db.insert(schema.accessAudit).values({ userId: d.id, actorId: u.id, permission: "role", oldValue: key(cur.role, cur.isCoSevak), newValue: key(role, isCoSevak), reason: null });
+    await logActivity(u.id, `${u.name} changed the role of ${d.name} from ${label(cur.role, cur.isCoSevak)} to ${label(role, isCoSevak)}`, { dhamId, entity: "user", entityId: d.id });
   }
   await logActivity(u.id, `${u.name} updated the details of ${d.name}`, { dhamId });
   revalidatePath("/people");

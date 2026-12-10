@@ -70,7 +70,7 @@ export default async function RequestsPage({ searchParams }: { searchParams: Pro
             <ul className="space-y-2 text-sm" data-testid="access-audit">
               {recent.map(({ a, who, whom }) => (
                 <li key={a.id} className="rounded-lg bg-stone-50 px-3 py-2">
-                  <p><b>{whom}</b> · {PERM[a.permission]}: {a.permission === "role" ? ROLE_LABEL[a.oldValue as Role] ?? a.oldValue ?? "—" : a.oldValue ?? "—"} → <Badge tone={a.newValue === "on" || a.newValue === "approved" ? "green" : a.permission === "role" ? "purple" : "gray"}>{a.permission === "role" ? ROLE_LABEL[a.newValue as Role] ?? a.newValue : a.newValue}</Badge></p>
+                  <p><b>{whom}</b> · {PERM[a.permission]}: {a.permission === "role" ? roleName(a.oldValue) : a.oldValue ?? "—"} → <Badge tone={a.newValue === "on" || a.newValue === "approved" ? "green" : a.permission === "role" ? "purple" : "gray"}>{a.permission === "role" ? roleName(a.newValue) : a.newValue}</Badge></p>
                   <p className="text-xs text-ink-500">by {who ?? "—"} · {fmt(a.createdAt)}{a.reason ? ` · “${a.reason}”` : ""}</p>
                 </li>
               ))}
@@ -80,4 +80,9 @@ export default async function RequestsPage({ searchParams }: { searchParams: Pro
       </div>
     </>
   );
+}
+
+function roleName(v: string | null) {
+  if (!v) return "—";
+  return v === "cosevak" ? "Sector Sevak (Co-Sevak)" : ROLE_LABEL[v as Role] ?? v;
 }
