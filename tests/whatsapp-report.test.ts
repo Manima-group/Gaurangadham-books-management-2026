@@ -106,7 +106,30 @@ async function main() {
   assert.equal(after.lastSentFor, todayIST());
   assert.match(after.lastRunResult ?? "", /2 of 2 sent/);
 
+  // Any person, with a chosen template and Dham: a devotee gets All Dhams, the Sector Sevak another Dham.
+  const [dev] = await rows<{ id: string }>(sql`select id from "user" where role = 'devotee' and phone is not null limit 1`);
+  const other = figs.find((f) => f.dhamId !== Number(mgr.dham_id))!;
+  await db.insert(schema.whatsappRecipient).values({ userId: dev.id, addedBy: admin.id, report: "all" });
+  await db.update(schema.whatsappRecipient).set({ report: "dham", dhamId: other.dhamId }).where(eq(schema.whatsappRecipient.userId, mgr.id));
+  n = calls.length;
+  const chosen = await sendDailyReports(date, { settings: s });
+  assert.equal(chosen.length, 3);
+  assert.ok(chosen.every((r) => r.ok), JSON.stringify(chosen));
+  const got = calls.slice(n);
+  assert.equal(got.filter((c) => c.body.template.name === "all_dhams_daily_sales").length, 2, "Chakra Sevak (old row) + devotee get All Dhams");
+  const mgrCall = got.find((c) => c.body.template.name === "dham_daily_sales")!;
+  assert.equal(mgrCall.body.template.components[0].parameters[1].text, other.dham, "Sector Sevak gets the Dham chosen for them");
+  // A one-Dham choice without a Dham (and a person without one) fails clearly instead of sending.
+  await db.update(schema.whatsappRecipient).set({ report: "dham", dhamId: null }).where(eq(schema.whatsappRecipient.userId, dev.id));
+  const [devRow] = await rows<{ dham_id: number | null }>(sql`select dham_id from "user" where id = ${dev.id}`);
+  if (devRow.dham_id == null) {
+    const [r] = await sendDailyReports(date, { settings: s, onlyUserId: dev.id });
+    assert.equal(r.ok, false);
+  }
+
   // Dry run sends nothing and returns previews.
+  n = calls.length;
+  await db.update(schema.whatsappRecipient).set({ report: "all" }).where(eq(schema.whatsappRecipient.userId, dev.id));
   const dry = await sendDailyReports(date, { dryRun: true });
   assert.equal(calls.length, n);
   assert.ok(dry.every((r) => r.preview?.includes("Report from Gaurangadham Grantha Seva")));

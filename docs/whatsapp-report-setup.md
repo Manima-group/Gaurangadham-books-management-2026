@@ -85,8 +85,11 @@ Create a free cron-job.org job:
 The endpoint sends **once per IST day**, at or after the time set in the app. Extra calls do nothing.
 `vercel.json` also has a nightly Vercel Cron (about 10:30–11:30 PM IST) as a backup, in case cron-job.org misses a day.
 
-## 5. In the app (Chakra Sevak → Setup → WhatsApp Daily Report)
-- Turn ON each Sector Sevak and the Chakra Sevak (their phone number in the app is used).
+## 5. In the app (Chakra Sevak / Admin → Setup → WhatsApp Daily Report)
+- **Add a person**: anyone in the people list with a phone number (Chakra Sevak, Sector Sevak or devotee).
+  Choose their report: **One Dham** (`dham_daily_sales`, then pick the Dham) or **All Dhams** (`all_dhams_daily_sales`).
+- In the list you can change a person's report or Dham, turn them ON/OFF, or remove them.
+- People added before this choice existed keep working: Chakra Sevak → All Dhams, others → their own Dham.
 - Tap **Send test now** for one person to check.
 - Set the send time, which day the report covers, and turn daily sending ON.
 

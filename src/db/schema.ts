@@ -1030,13 +1030,19 @@ export const whatsappSettings = pgTable("whatsapp_settings", {
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });
 
-/** A Sevak who gets the daily report. Sector Sevak: own Dham. Chakra Sevak: all Dhams. Number = user.phone. */
+/**
+ * A person who gets the daily report (any person in the app; number = user.phone).
+ * `report` picks the template: "dham" = one Dham's figures (`dhamId`), "all" = all Dhams.
+ * Null (rows made before this choice existed): Chakra Sevak → all, others → their own Dham.
+ */
 export const whatsappRecipient = pgTable(
   "whatsapp_recipient",
   {
     id: serial("id").primaryKey(),
     userId: text("user_id").notNull(),
     isActive: boolean("is_active").notNull().default(true),
+    report: text("report", { enum: ["dham", "all"] }),
+    dhamId: integer("dham_id"),
     lastSentAt: timestamp("last_sent_at"),
     /** "ok" or the error of the last try. */
     lastResult: text("last_result"),

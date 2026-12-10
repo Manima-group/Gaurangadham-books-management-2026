@@ -30,4 +30,8 @@ CREATE TABLE IF NOT EXISTS whatsapp_recipient (
 );
 CREATE UNIQUE INDEX IF NOT EXISTS wa_recipient_user_uq ON whatsapp_recipient (user_id);
 
+-- Any person as recipient, with their own template and Dham (see whatsapp-recipient-choice-migration.sql)
+ALTER TABLE whatsapp_recipient ADD COLUMN IF NOT EXISTS report text;
+ALTER TABLE whatsapp_recipient ADD COLUMN IF NOT EXISTS dham_id integer;
+
 SELECT * FROM whatsapp_settings;

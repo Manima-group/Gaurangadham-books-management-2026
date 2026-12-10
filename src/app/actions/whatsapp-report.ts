@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { db, schema } from "@/db";
 import { fail, fromZod, ok, type ActionState } from "@/lib/action";
@@ -38,25 +38,80 @@ export async function saveWhatsappSettings(_: ActionState, fd: FormData): Promis
   return ok("WhatsApp report settings saved.", v.isEnabled === "on" ? `It will go out every day at about ${v.sendTime} IST.` : "Daily sending is OFF.");
 }
 
-async function target(userId: string) {
-  const [p] = await db.select({ id: schema.user.id, name: schema.user.name, role: schema.user.role, phone: schema.user.phone })
+async function person(userId: string) {
+  const [p] = await db.select({ id: schema.user.id, name: schema.user.name, phone: schema.user.phone, isActive: schema.user.isActive, dhamId: schema.user.dhamId })
     .from(schema.user).where(eq(schema.user.id, userId));
-  return p && (p.role === "admin" || p.role === "manager") ? p : null;
+  return p ?? null;
 }
 
-/** Add or remove a Sector / Chakra Sevak from the daily report. */
+/** Reads template ("dham" | "all") and Dham from a form; a one-Dham report needs an active Dham. */
+async function readChoice(fd: FormData): Promise<{ report: "dham" | "all"; dhamId: number | null; dhamName?: string } | string> {
+  const report = fd.get("report") === "all" ? "all" : fd.get("report") === "dham" ? "dham" : null;
+  if (!report) return "Choose which report this person gets.";
+  if (report === "all") return { report, dhamId: null };
+  const dhamId = Number(fd.get("dhamId"));
+  if (!Number.isInteger(dhamId) || dhamId <= 0) return "Choose the Dham for the one-Dham report.";
+  const [d] = await db.select({ name: schema.dham.name }).from(schema.dham).where(and(eq(schema.dham.id, dhamId), eq(schema.dham.isActive, true)));
+  if (!d) return "That Dham is not active.";
+  return { report, dhamId, dhamName: d.name };
+}
+const choiceText = (c: { report: string; dhamName?: string }) => (c.report === "all" ? "All Dhams report" : `${c.dhamName} report`);
+
+/** Chakra Sevak / Admin: add any person from the people list, with the report they get. */
+export async function addWhatsappRecipient(_: ActionState, fd: FormData): Promise<ActionState> {
+  const u = await requireUser("admin");
+  const p = await person(String(fd.get("userId") ?? ""));
+  if (!p || !p.isActive) return fail("Choose a person from the list.", undefined, { userId: "Choose a person." });
+  if (!p.phone) return fail(`${p.name} has no phone number saved.`, "Add it in Sevaks & Devotees first.");
+  const c = await readChoice(fd);
+  if (typeof c === "string") return fail(c);
+  const [exists] = await db.select({ id: schema.whatsappRecipient.id }).from(schema.whatsappRecipient).where(eq(schema.whatsappRecipient.userId, p.id));
+  if (exists) return fail(`${p.name} is already in the list.`, "Change their report in the list below.");
+  await db.insert(schema.whatsappRecipient).values({ userId: p.id, isActive: true, report: c.report, dhamId: c.dhamId, addedBy: u.id });
+  await logActivity(u.id, `${u.name} added ${p.name} to the daily WhatsApp report (${choiceText(c)})`);
+  revalidatePath("/whatsapp-report");
+  return ok(`${p.name} will get the ${choiceText(c)} on WhatsApp.`, "Tap “Send test now” next to their name to check it reaches them.");
+}
+
+/** Change which report a person gets (template and Dham). */
+export async function updateWhatsappRecipient(_: ActionState, fd: FormData): Promise<ActionState> {
+  const u = await requireUser("admin");
+  const p = await person(String(fd.get("userId") ?? ""));
+  if (!p) return fail("Person not found.");
+  const c = await readChoice(fd);
+  if (typeof c === "string") return fail(c);
+  const [r] = await db.update(schema.whatsappRecipient).set({ report: c.report, dhamId: c.dhamId })
+    .where(eq(schema.whatsappRecipient.userId, p.id)).returning({ id: schema.whatsappRecipient.id });
+  if (!r) return fail(`${p.name} is not in the list.`);
+  await logActivity(u.id, `${u.name} changed ${p.name}'s daily WhatsApp report to the ${choiceText(c)}`);
+  revalidatePath("/whatsapp-report");
+  return ok(`${p.name} now gets the ${choiceText(c)}.`);
+}
+
+/** Turn a person's daily report ON or OFF (they stay in the list). */
 export async function setWhatsappRecipient(_: ActionState, fd: FormData): Promise<ActionState> {
   const u = await requireUser("admin");
-  const userId = String(fd.get("userId") ?? "");
   const on = fd.get("value") === "on";
-  const p = await target(userId);
-  if (!p) return fail("Only Sector Sevaks and Chakra Sevaks can get this report.");
+  const p = await person(String(fd.get("userId") ?? ""));
+  if (!p) return fail("Person not found.");
   if (on && !p.phone) return fail(`${p.name} has no phone number saved.`, "Add it in Sevaks & Devotees first.");
-  await db.insert(schema.whatsappRecipient).values({ userId, isActive: on, addedBy: u.id })
-    .onConflictDoUpdate({ target: schema.whatsappRecipient.userId, set: { isActive: on } });
+  const [r] = await db.update(schema.whatsappRecipient).set({ isActive: on })
+    .where(eq(schema.whatsappRecipient.userId, p.id)).returning({ id: schema.whatsappRecipient.id });
+  if (!r) return fail(`${p.name} is not in the list.`);
   await logActivity(u.id, `${u.name} turned ${on ? "ON" : "OFF"} the daily WhatsApp sales report for ${p.name}`);
   revalidatePath("/whatsapp-report");
   return ok(`Daily report ${on ? "ON" : "OFF"} for ${p.name}.`);
+}
+
+/** Take a person out of the list. */
+export async function removeWhatsappRecipient(_: ActionState, fd: FormData): Promise<ActionState> {
+  const u = await requireUser("admin");
+  const p = await person(String(fd.get("id") ?? ""));
+  if (!p) return fail("Person not found.");
+  await db.delete(schema.whatsappRecipient).where(eq(schema.whatsappRecipient.userId, p.id));
+  await logActivity(u.id, `${u.name} removed ${p.name} from the daily WhatsApp report`);
+  revalidatePath("/whatsapp-report");
+  return ok(`${p.name} removed from the WhatsApp report.`);
 }
 
 /** Send the report to one person now (same day and template as the daily send), to check the setup. */
