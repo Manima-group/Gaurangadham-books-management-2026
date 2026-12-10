@@ -44,19 +44,19 @@ export default async function BooksPage() {
             <ul className="divide-y divide-stone-100">
               {books.map((b) => (
                 <li key={b.id} className="py-3">
-                  <div className="flex items-center gap-3">
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
                     <BookCover title={b.title} url={b.coverUrl} size={36} />
-                    <div className="min-w-0 flex-1">
+                    <div className="min-w-[12rem] flex-1">
                       <p className="font-semibold">{b.title} <Badge tone={b.size === "big" ? "purple" : "blue"}>{b.size === "big" ? "Big" : "Small"}</Badge> {!b.isActive && <Badge>Inactive</Badge>}</p>
                       <p className="text-sm text-ink-500">{b.language} · Book Code {b.sku} · <span className="font-semibold text-ink-900">{inr(b.pricePaise)}</span></p>
                     </div>
-                    <form action={toggleBook}>
+                    <form action={toggleBook} className="max-sm:ml-12">
                       <input type="hidden" name="id" value={b.id} />
                       <button className="btn-secondary btn-sm">{b.isActive ? "Mark as Inactive" : "Mark as Active"}</button>
                     </form>
                   </div>
                   <details className="mt-2">
-                    <summary className="cursor-pointer text-sm font-semibold text-brand-700">Edit details</summary>
+                    <summary className="tap cursor-pointer text-sm font-semibold text-brand-700 hover:text-brand-800 hover:underline">Edit details</summary>
                     <div className="mt-3 space-y-3 rounded-xl bg-stone-50 p-3">
                       <BookForm book={b} />
                       <DeleteButton action={deleteBook} id={b.id} label="Delete book" confirm={`Delete "${b.title}"?`} />

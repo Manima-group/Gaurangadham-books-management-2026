@@ -54,7 +54,7 @@ export default async function DrivesPage() {
                     </form>
                   </div>
                   <details className="mt-2">
-                    <summary className="tap cursor-pointer text-sm font-semibold text-brand-700">Edit · delete</summary>
+                    <summary className="tap cursor-pointer text-sm font-semibold text-brand-700 hover:text-brand-800 hover:underline">Edit · delete</summary>
                     <div className="mt-2 space-y-3 rounded-xl bg-stone-50 p-3">
                       <DriveForm dhams={dhams.map((d) => ({ id: d.id, name: d.name }))} today={today} drive={c} />
                       <DeleteButton action={deleteDrive} id={c.id} label="Delete drive" confirm={`Delete "${c.name}"? Reports are kept.`} />

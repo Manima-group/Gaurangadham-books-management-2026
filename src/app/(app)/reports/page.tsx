@@ -75,7 +75,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
           <ul className="divide-y divide-stone-100 md:hidden">
             {list.map(({ r, name, dham }) => (
               <li key={r.id}>
-                <Link href={`/reports/${r.id}`} className="block py-3">
+                <Link href={`/reports/${r.id}`} className="-mx-2 block rounded-xl px-2 py-3 transition hover:bg-stone-50 active:bg-stone-100">
                   <div className="flex items-center justify-between gap-2"><span className="font-semibold">{name}</span><ReportStatus status={r.status} /></div>
                   <p className="text-sm text-ink-500">{fmtDate(r.reportDate)}{u.role === "admin" ? ` · ${dham}` : ""} · {num(r.totalSold)} books · {inr(r.salesPaise)}</p>
                   {r.collectedPaise !== r.salesPaise && <p className="text-xs font-semibold text-amber-700">⚠ Collected {inr(r.collectedPaise)}</p>}

@@ -39,7 +39,7 @@ export async function DevoteeDashboard({ user }: { user: AppUser }) {
 
       {/* 1. Today — one clear action */}
       {needsFix ? (
-        <Link href={`/my/sales?date=${today}`} className="block rounded-3xl bg-amber-50 p-5 ring-1 ring-amber-200">
+        <Link href={`/my/sales?date=${today}`} className="block rounded-3xl bg-amber-50 p-5 ring-1 ring-amber-200 transition hover:bg-amber-100/70 active:scale-[0.99]">
           <p className="font-display text-lg font-bold text-amber-900">✏️ Your Sector Sevak asked for a change</p>
           {todayReport.reviewNote && <p className="mt-1 text-amber-900">“{todayReport.reviewNote}”</p>}
           <span className="btn-warn mt-3 w-full">Fix today's sales</span>

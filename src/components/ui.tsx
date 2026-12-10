@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import type { Tone } from "@/lib/terms";
 import { REPORT_STATUS, MONEY_STATUS } from "@/lib/terms";
 import { HelpTip } from "./helptip";
+import { PopoverDetails } from "./popover";
 export { HelpTip };
 
 const TONES: Record<Tone, string> = {
@@ -33,7 +34,7 @@ export function PageHeader({
   actions?: ReactNode;
 }) {
   return (
-    <header className="relative mb-5 sm:mb-6">
+    <header className="relative mb-4 sm:mb-6">
       {crumbs && crumbs.length > 0 && (
         <nav aria-label="You are here" className="mb-1.5 flex flex-wrap items-center gap-1 text-[13px] font-medium text-ink-500">
           {crumbs.map((c, i) => (
@@ -52,7 +53,7 @@ export function PageHeader({
       )}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex min-w-0 items-start gap-2">
-          <h1 className="font-display text-[24px] font-extrabold leading-tight tracking-tight text-ink-900 sm:text-[28px]">{title}</h1>
+          <h1 className="font-display text-[22px] font-extrabold leading-tight tracking-tight text-balance text-ink-900 sm:text-[28px]">{title}</h1>
           {(doHere || next) && <PageHelp doHere={doHere} next={next} />}
         </div>
         {actions && <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:justify-end [&>*:only-child]:col-span-2 [&>*]:min-w-0 [&>*]:px-3 sm:[&>*]:px-4">{actions}</div>}
@@ -64,9 +65,9 @@ export function PageHeader({
 /** The page's guidance, folded into a small "ⓘ Help" button next to the title. */
 function PageHelp({ doHere, next }: { doHere?: ReactNode; next?: ReactNode }) {
   return (
-    <details className="group shrink-0 [&_summary::-webkit-details-marker]:hidden">
+    <PopoverDetails className="group shrink-0 [&_summary::-webkit-details-marker]:hidden">
       <summary
-        className="mt-0.5 inline-flex min-h-9 cursor-pointer list-none items-center gap-1 rounded-full border border-stone-200 bg-white px-2.5 text-xs font-semibold text-ink-500 transition hover:border-brand-300 hover:text-brand-700 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-100 group-open:border-brand-300 group-open:bg-brand-50 group-open:text-brand-700 sm:mt-1.5"
+        className="mt-0.5 inline-flex min-h-9 cursor-pointer list-none items-center gap-1 rounded-full border border-stone-200 bg-white px-2.5 text-xs font-semibold text-ink-500 transition hover:border-brand-300 hover:bg-brand-50/50 hover:text-brand-700 active:scale-95 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-100 group-open:border-brand-300 group-open:bg-brand-50 group-open:text-brand-700 sm:mt-1.5"
         aria-label="How this page works"
       >
         <span aria-hidden className="text-sm leading-none">ⓘ</span> Help
@@ -85,7 +86,7 @@ function PageHelp({ doHere, next }: { doHere?: ReactNode; next?: ReactNode }) {
           </p>
         )}
       </div>
-    </details>
+    </PopoverDetails>
   );
 }
 
@@ -110,13 +111,13 @@ export function Section({
 }) {
   return (
     <details id={id} open={defaultOpen} className="group scroll-mt-20 rounded-2xl border border-stone-200/80 bg-white shadow-card [&_summary::-webkit-details-marker]:hidden">
-      <summary className="flex min-h-14 cursor-pointer list-none items-center gap-3 rounded-2xl px-4 py-3 transition hover:bg-stone-50/70 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-100 sm:px-5">
+      <summary className="flex min-h-14 cursor-pointer list-none items-center gap-3 rounded-2xl px-4 py-3 transition hover:bg-stone-50/70 active:bg-stone-100/70 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-100 sm:px-5">
         {icon && <span aria-hidden className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-stone-100 text-lg">{icon}</span>}
         <span className="min-w-0 flex-1">
           <span className="block font-display text-[15px] font-bold text-ink-900">{title}</span>
           {hint && <span className="block truncate text-xs text-ink-500">{hint}</span>}
         </span>
-        <span aria-hidden className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-stone-100 text-ink-500 transition group-open:rotate-180">▾</span>
+        <span aria-hidden className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-stone-100 text-ink-500 transition group-hover:bg-brand-50 group-hover:text-brand-700 group-open:rotate-180">▾</span>
       </summary>
       <div className="border-t border-stone-100 px-4 py-4 sm:px-5">{children}</div>
     </details>
@@ -201,7 +202,7 @@ export function StatCard({
     </div>
   );
   return href ? (
-    <Link href={href} className="group block rounded-2xl focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-200">
+    <Link href={href} className="group block rounded-2xl transition active:scale-[0.98] focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-200">
       {body}
     </Link>
   ) : (
@@ -250,7 +251,7 @@ export function EmptyState({
   action?: ReactNode;
 }) {
   return (
-    <div className="flex flex-col items-center rounded-2xl border border-dashed border-stone-300 bg-white/60 px-6 py-10 text-center">
+    <div className="flex flex-col items-center rounded-2xl border border-dashed border-stone-300 bg-white/60 px-5 py-8 text-center sm:px-6 sm:py-10">
       <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-stone-100 text-2xl" aria-hidden>
         {icon}
       </span>

@@ -35,6 +35,13 @@ export function DeleteButton({
       if (after) router.replace(after);
     }
   }, [state.at, state.status, after, router]);
+  // Esc backs out of the "Sure?" step, like any other prompt.
+  useEffect(() => {
+    if (!asking || pending) return;
+    const esc = (e: KeyboardEvent) => e.key === "Escape" && setAsking(false);
+    window.addEventListener("keydown", esc);
+    return () => window.removeEventListener("keydown", esc);
+  }, [asking, pending]);
   return (
     <div className="space-y-2">
       {state.status !== "idle" && <ActionMessage state={state} />}

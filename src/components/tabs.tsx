@@ -3,14 +3,14 @@ import Link from "next/link";
 /** Clearly labelled tabs that are plain links, so each tab has its own address and Back works. */
 export function TabLinks({ items, label }: { items: { href: string; label: string; active: boolean; count?: number }[]; label: string }) {
   return (
-    <nav aria-label={label} className="mb-4 flex gap-1 overflow-x-auto rounded-2xl border border-stone-200/70 bg-stone-100/70 p-1 [scrollbar-width:none]">
+    <nav aria-label={label} className="mb-4 flex flex-wrap gap-1 rounded-2xl border border-stone-200/70 bg-stone-100/70 p-1">
       {items.map((t) => (
         <Link
           key={t.href}
           href={t.href}
           aria-current={t.active ? "page" : undefined}
           className={`inline-flex min-h-11 flex-1 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-4 text-sm font-semibold transition ${
-            t.active ? "bg-white text-brand-700 shadow-card" : "text-ink-600 hover:bg-white/60"
+            t.active ? "bg-white text-brand-700 shadow-card" : "text-ink-600 hover:bg-white/70 hover:text-ink-900 active:bg-white"
           }`}
         >
           {t.label}

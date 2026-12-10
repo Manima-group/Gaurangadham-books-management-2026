@@ -42,7 +42,7 @@ export default async function DhamsPage() {
                       </form>
                     </div>
                     <details className="mt-2">
-                      <summary className="cursor-pointer text-sm font-semibold text-brand-700">Edit details</summary>
+                      <summary className="tap cursor-pointer text-sm font-semibold text-brand-700 hover:text-brand-800 hover:underline">Edit details</summary>
                       <div className="mt-3 space-y-3 rounded-xl bg-stone-50 p-3">
                         <DhamForm dham={d} />
                         <DeleteButton action={deleteDham} id={d.id} label="Delete Dham" confirm={`Delete "${d.name}"?`} />

@@ -86,10 +86,10 @@ export function ReviewForm({ people, defaultDhamSales = false }: { people: { id:
 export function AccessToggle({ id, permission, on, label }: { id: string; permission: "book_distribution" | "dham_sales_view"; on: boolean; label: string }) {
   const [open, setOpen] = useState(false);
   return (
-    <div className="inline-block">
+    <div className={open ? "col-span-2 w-full sm:basis-full" : "inline-block"}>
       <button type="button" className="btn-secondary btn-sm" aria-expanded={open} onClick={() => setOpen((x) => !x)} data-testid={`toggle-${permission}`}>{on ? `Turn off ${label}` : `Turn on ${label}`}</button>
       {open && (
-        <div className="mt-2 w-72 rounded-xl bg-white p-3 shadow ring-1 ring-stone-200">
+        <div className="mt-2 w-full rounded-xl bg-white p-3 shadow ring-1 ring-stone-200 sm:w-72">
           <ActionForm action={setAccess} className="space-y-2">
             <input type="hidden" name="id" value={id} />
             <input type="hidden" name="permission" value={permission} />

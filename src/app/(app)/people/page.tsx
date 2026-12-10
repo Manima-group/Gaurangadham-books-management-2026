@@ -122,7 +122,7 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
                         📱 {p.phone ?? "—"}{p.dhamId ? ` · ${dn.get(p.dhamId)}` : ""}{p.email.endsWith(".local") ? "" : ` · ${p.email}`}
                       </p>
                     </div>
-                    <div className="flex flex-wrap gap-2">
+                    <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap [&_button]:h-full [&_button]:w-full [&_button]:text-[13px] sm:[&_button]:w-auto sm:[&_button]:text-sm [&>*:empty]:hidden">
                       {p.role === "devotee" && p.approvalStatus === "approved" && canManageAccess(u, p) && (
                         <>
                           <AccessToggle id={p.id} permission="book_distribution" on={p.canDistributeBooks} label="Book Distribution" />
@@ -151,7 +151,7 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
                   </div>
                   {p.id !== u.id && mayManage(p) && (
                     <details className="mt-2">
-                      <summary className="tap cursor-pointer text-sm font-semibold text-brand-700">Edit · reset password · delete</summary>
+                      <summary className="tap cursor-pointer rounded-lg text-sm font-semibold text-brand-700 hover:text-brand-800 hover:underline">Edit · reset password · delete</summary>
                       <div className="mt-2 space-y-4 rounded-xl bg-stone-50 p-3">
                         <EditPersonForm p={p} dhams={all.map((d) => ({ id: d.id, name: d.name }))} isAdmin={isAdmin} devotees={watchable} />
                         <div className="border-t border-stone-200 pt-3">
