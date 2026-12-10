@@ -1,3 +1,4 @@
+import { Paged } from "@/components/paged";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/session";
@@ -110,7 +111,7 @@ export default async function AvailabilityPage({ searchParams }: { searchParams:
           {q ? "Try another name or clear the search." : "Books appear here once they are received at a Dham."}
         </EmptyState>
       ) : view === "book" ? (
-        <ul className="grid gap-3 md:grid-cols-2">
+        <Paged as="ul" className="grid gap-3 md:grid-cols-2" pageSize={12} label="books">
           {list.map((b) => (
             <li key={b.id} className="relative rounded-2xl border border-stone-200/70 bg-white p-4 shadow-card hover:ring-2 hover:ring-brand-300">
               <Link href={withQuery(`/availability/${b.id}`, { dham: dhamFilter ? String(dhamFilter) : undefined })} className="block after:absolute after:inset-0 after:rounded-2xl" data-testid="avail-book">
@@ -142,7 +143,7 @@ export default async function AvailabilityPage({ searchParams }: { searchParams:
               <p className="mt-2 text-sm font-semibold text-brand-700">See who has it →</p>
             </li>
           ))}
-        </ul>
+        </Paged>
       ) : (
         <div className="space-y-4">
           {dhams.map((d) => {

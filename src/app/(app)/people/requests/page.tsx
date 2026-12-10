@@ -1,3 +1,4 @@
+import { Paged } from "@/components/paged";
 import Link from "next/link";
 import { and, desc, eq, inArray, ne, sql, type SQL } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
@@ -54,7 +55,7 @@ export default async function RequestsPage({ searchParams }: { searchParams: Pro
       <QrModeCard on={needsApproval} canSwitch={u.role === "admin"} />
       <NewDevoteeAccessCard dhamSales={defaults.dhamSales} availability={defaults.availability} canSwitch={u.role === "admin"} />
       <div className="grid gap-4 lg:grid-cols-5">
-        <Card title={`Waiting for approval (${pending.length})`} className="lg:col-span-3">
+        <Card title={`Waiting for approval (${pending.length})`} className="lg:col-span-3 lg:self-start">
           <form className="mb-3 flex gap-2" role="search">
             <input name="q" defaultValue={q} placeholder="Search name or mobile" className="field-input" aria-label="Search requests" />
             <button className="btn-secondary btn-sm">Search</button>
@@ -67,14 +68,14 @@ export default async function RequestsPage({ searchParams }: { searchParams: Pro
         </Card>
         <Card title="Recent access changes" subtitle="Who changed what, and why" className="lg:col-span-2 lg:self-start">
           {recent.length === 0 ? <p className="text-sm text-ink-500">Nothing yet.</p> : (
-            <ul className="space-y-2 text-sm" data-testid="access-audit">
+            <Paged as="ul" className="space-y-2 text-sm" testId="access-audit" pageSize={10} label="changes">
               {recent.map(({ a, who, whom }) => (
                 <li key={a.id} className="rounded-lg bg-stone-50 px-3 py-2">
                   <p><b>{whom}</b> · {PERM[a.permission]}: {a.permission === "role" ? roleName(a.oldValue) : a.oldValue ?? "—"} → <Badge tone={a.newValue === "on" || a.newValue === "approved" ? "green" : a.permission === "role" ? "purple" : "gray"}>{a.permission === "role" ? roleName(a.newValue) : a.newValue}</Badge></p>
                   <p className="text-xs text-ink-500">by {who ?? "—"} · {fmt(a.createdAt)}{a.reason ? ` · “${a.reason}”` : ""}</p>
                 </li>
               ))}
-            </ul>
+            </Paged>
           )}
         </Card>
       </div>

@@ -1,3 +1,4 @@
+import { Paged } from "@/components/paged";
 import { desc, eq } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { requireUser } from "@/lib/session";
@@ -41,7 +42,7 @@ export default async function BooksPage() {
           {books.length === 0 ? (
             <EmptyState title="No books added yet.">Add your first book using the form.</EmptyState>
           ) : (
-            <ul className="divide-y divide-stone-100">
+            <Paged as="ul" className="divide-y divide-stone-100" pageSize={10} label="books" height="lg">
               {books.map((b) => (
                 <li key={b.id} className="py-3">
                   <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
@@ -64,7 +65,7 @@ export default async function BooksPage() {
                   </details>
                 </li>
               ))}
-            </ul>
+            </Paged>
           )}
         </Card>
       </div>
@@ -77,14 +78,14 @@ export default async function BooksPage() {
           {history.length === 0 ? (
             <p className="text-sm text-ink-500">No price changes yet.</p>
           ) : (
-            <ul className="space-y-2 text-sm">
+            <Paged as="ul" className="space-y-2 text-sm" pageSize={10} label="changes">
               {history.map(({ h, title, language, by }) => (
                 <li key={h.id}>
                   <p><span className="font-medium">{title}</span> ({language}): {h.oldPricePaise != null ? <>{inr(h.oldPricePaise)} → </> : "set to "}<b>{inr(h.newPricePaise)}</b></p>
                   <p className="text-xs text-ink-500">{by ?? "—"} · {fmtDateTime(h.changedAt)}</p>
                 </li>
               ))}
-            </ul>
+            </Paged>
           )}
         </Card>
       </div>

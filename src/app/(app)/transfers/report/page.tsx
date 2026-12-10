@@ -1,3 +1,4 @@
+import { PagedTable } from "@/components/paged";
 import Link from "next/link";
 import { and, asc, eq, inArray } from "drizzle-orm";
 import { db, schema } from "@/db";
@@ -75,37 +76,28 @@ export default async function TransferReportPage({ searchParams }: { searchParam
       {view === "audit" ? (
         <Card title="Stock movement audit" subtitle="Every stock movement written by Books Transfer. Movements are never edited.">
           {audit.length === 0 ? <EmptyState icon="🧾" title="No transfer movements match." /> : (
-            <div className="overflow-x-auto">
-              <table className="data-table min-w-[720px]">
-                <thead><tr><th>Date</th><th>Reference</th><th>What</th><th>Book</th><th>From</th><th>To</th><th className="text-right">Copies</th><th>By</th></tr></thead>
-                <tbody>{audit.map((a) => (
+            <PagedTable tableClass="data-table min-w-[720px]" head={<><tr><th>Date</th><th>Reference</th><th>What</th><th>Book</th><th>From</th><th>To</th><th className="text-right">Copies</th><th>By</th></tr></>} pageSize={15} label="rows">
+              {audit.map((a) => (
                   <tr key={a.id}><td>{fmtDate(a.date)}</td><td><Link className="font-semibold text-brand-700 hover:underline" href={`/transfers/${Number(a.ref.slice(3))}`}>{a.ref}</Link></td><td>{MOVEMENT_LABEL[a.kind] ?? a.kind}</td><td>{a.book}</td><td>{a.from}</td><td>{a.to}</td><td className="text-right tabular-nums">{num(a.qty)}</td><td>{a.by}</td></tr>
-                ))}</tbody>
-              </table>
-            </div>
+                ))}
+            </PagedTable>
           )}
         </Card>
       ) : groups.length || view === "dham" || view === "devotee" ? (
         <Card title={TRANSFER_VIEWS[view].label}>
           {groups.length === 0 ? <EmptyState icon="🚚" title="No transfers match." /> : (
-            <div className="overflow-x-auto">
-              <table className="data-table min-w-[620px]" data-testid="transfer-groups">
-                <thead><tr><th>{view === "dham" ? "From → To" : "Devotee"}</th><th className="text-right">Transfers</th><th className="text-right">Asked</th><th className="text-right">Approved</th><th className="text-right">Sent</th><th className="text-right">Received</th><th className="text-right">On the way</th></tr></thead>
-                <tbody>{groups.map((g) => (
+            <PagedTable tableClass="data-table min-w-[620px]" testId="transfer-groups" head={<><tr><th>{view === "dham" ? "From → To" : "Devotee"}</th><th className="text-right">Transfers</th><th className="text-right">Asked</th><th className="text-right">Approved</th><th className="text-right">Sent</th><th className="text-right">Received</th><th className="text-right">On the way</th></tr></>} pageSize={15} label="rows">
+              {groups.map((g) => (
                   <tr key={g.key}><td className="font-semibold">{g.key}</td><td className="text-right tabular-nums">{g.transfers}</td><td className="text-right tabular-nums">{num(g.requested)}</td><td className="text-right tabular-nums">{num(g.approved)}</td><td className="text-right tabular-nums">{num(g.dispatched)}</td><td className="text-right tabular-nums">{num(g.received)}</td><td className="text-right tabular-nums">{num(g.remaining)}</td></tr>
-                ))}</tbody>
-              </table>
-            </div>
+                ))}
+            </PagedTable>
           )}
         </Card>
       ) : (
         <Card title={TRANSFER_VIEWS[view].label} subtitle="A transfer is not a sale: these copies are not counted as sold and no money moves.">
           {rows.length === 0 ? <EmptyState icon="🚚" title="No transfers match." /> : (
-            <div className="overflow-x-auto">
-              <table className="data-table min-w-[900px]" data-testid="transfer-lines">
-                <thead><tr><th>Reference</th><th>Date</th><th>From</th><th>To</th><th>Book</th><th className="text-right">Asked</th><th className="text-right">Approved</th><th className="text-right">Sent</th><th className="text-right">Received</th><th className="text-right">On the way</th><th>Status</th></tr></thead>
-                <tbody>
-                  {rows.map((r, i) => (
+            <PagedTable tableClass="data-table min-w-[900px]" testId="transfer-lines" head={<><tr><th>Reference</th><th>Date</th><th>From</th><th>To</th><th>Book</th><th className="text-right">Asked</th><th className="text-right">Approved</th><th className="text-right">Sent</th><th className="text-right">Received</th><th className="text-right">On the way</th><th>Status</th></tr></>} pageSize={15} label="lines">
+              {rows.map((r, i) => (
                     <tr key={i}>
                       <td><Link className="font-semibold text-brand-700 hover:underline" href={`/transfers/${r.id}`}>{r.ref}</Link></td>
                       <td>{fmtDate(r.date)}</td><td>{r.source}</td><td>{r.dest}</td>
@@ -117,9 +109,7 @@ export default async function TransferReportPage({ searchParams }: { searchParam
                     </tr>
                   ))}
                   <tr className="font-bold"><td colSpan={5}>Total</td><td className="text-right tabular-nums">{num(tot.requested)}</td><td className="text-right tabular-nums">{num(tot.approved)}</td><td className="text-right tabular-nums">{num(tot.dispatched)}</td><td className="text-right tabular-nums">{num(tot.received)}</td><td className="text-right tabular-nums">{num(tot.remaining)}</td><td /></tr>
-                </tbody>
-              </table>
-            </div>
+            </PagedTable>
           )}
         </Card>
       )}

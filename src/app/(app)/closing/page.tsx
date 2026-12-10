@@ -1,3 +1,4 @@
+import { Paged } from "@/components/paged";
 import { DownloadReport } from "@/components/download";
 import Link from "next/link";
 import { desc, eq } from "drizzle-orm";
@@ -79,13 +80,13 @@ export default async function ClosingPage({ searchParams }: { searchParams: Prom
         {f.differences.length === 0 ? (
           <p className="text-sm text-emerald-800">✅ Everything adds up. No differences found.</p>
         ) : (
-          <ul className="space-y-2">
+          <Paged as="ul" className="space-y-2" pageSize={10} label="differences">
             {f.differences.map((d, i) => (
               <li key={i} className={`rounded-xl px-3 py-2 text-sm ring-1 ring-inset ${d.severity === "warn" ? "bg-amber-50 text-amber-900 ring-amber-200" : "bg-sky-50 text-sky-900 ring-sky-200"}`}>
                 {d.severity === "warn" ? "⚠ " : "ℹ "}{d.text}
               </li>
             ))}
-          </ul>
+          </Paged>
         )}
         <div className="mt-4 border-t border-stone-100 pt-4">
           {f.closed ? (
@@ -105,7 +106,7 @@ export default async function ClosingPage({ searchParams }: { searchParams: Prom
         {history.length === 0 ? (
           <p className="text-sm text-ink-500">No days have been closed yet.</p>
         ) : (
-          <ul className="divide-y divide-stone-100">
+          <Paged as="ul" className="divide-y divide-stone-100" pageSize={10} label="days">
             {history.map((h) => (
               <li key={h.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-sm">
                 <Link href={q(h.closingDate)} className="tap font-semibold hover:underline">{fmtDate(h.closingDate)}</Link>
@@ -113,7 +114,7 @@ export default async function ClosingPage({ searchParams }: { searchParams: Prom
                 {h.hasDifferences ? <Badge tone="amber">Closed with notes</Badge> : <Badge tone="green">All matched</Badge>}
               </li>
             ))}
-          </ul>
+          </Paged>
         )}
       </Card>
     </>

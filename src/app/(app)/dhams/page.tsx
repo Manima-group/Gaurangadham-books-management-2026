@@ -1,3 +1,4 @@
+import { Paged } from "@/components/paged";
 import { requireUser } from "@/lib/session";
 import { allDhams } from "@/lib/lookups";
 import { dhamHealth } from "@/lib/stats";
@@ -26,7 +27,7 @@ export default async function DhamsPage() {
           {dhams.length === 0 ? (
             <EmptyState icon="🛕" title="No Dhams added yet.">Add your first Dham using the form.</EmptyState>
           ) : (
-            <ul className="divide-y divide-stone-100">
+            <Paged as="ul" className="divide-y divide-stone-100" pageSize={10} label="Dhams">
               {dhams.map((d) => {
                 const x = h.get(d.id);
                 return (
@@ -51,7 +52,7 @@ export default async function DhamsPage() {
                   </li>
                 );
               })}
-            </ul>
+            </Paged>
           )}
         </Card>
       </div>

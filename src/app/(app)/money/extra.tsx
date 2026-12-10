@@ -1,3 +1,4 @@
+import { PagedTable } from "@/components/paged";
 import Link from "next/link";
 import { inr } from "@/lib/format";
 import { Card, EmptyState, HelpTip } from "@/components/ui";
@@ -43,10 +44,8 @@ export function ExtraMoneyCard({ data, showDham }: { data: Data; showDham: boole
           )}
           <div className={showDham ? "lg:col-span-3" : "lg:col-span-5"}>
             <p className="mb-2 text-sm font-semibold text-ink-700">By devotee</p>
-            <table className="w-full text-sm" data-testid="extra-by-devotee">
-              <thead><tr className="text-left text-xs text-ink-500"><th className="py-1">Devotee</th>{showDham && <th className="py-1">Dham</th>}<th className="py-1 text-right">Extra</th><th className="py-1 text-right">Days</th><th className="py-1 text-right">Short</th></tr></thead>
-              <tbody className="divide-y divide-stone-100">
-                {rows.map((r) => (
+            <PagedTable tableClass="w-full text-sm" bodyClass="divide-y divide-stone-100" testId="extra-by-devotee" head={<><tr className="text-left text-xs text-ink-500"><th className="py-1">Devotee</th>{showDham && <th className="py-1">Dham</th>}<th className="py-1 text-right">Extra</th><th className="py-1 text-right">Days</th><th className="py-1 text-right">Short</th></tr></>} pageSize={10} label="devotees">
+              {rows.map((r) => (
                   <tr key={`${r.id}-${r.dhamId}`}>
                     <td className="py-2"><Link href={`/reports?devotee=${r.id}`} className="font-medium hover:underline">{r.name}</Link></td>
                     {showDham && <td className="py-2 text-ink-500">{r.dham}</td>}
@@ -55,8 +54,7 @@ export function ExtraMoneyCard({ data, showDham }: { data: Data; showDham: boole
                     <td className="py-2 text-right tabular-nums text-amber-800">{r.short ? inr(r.short) : "—"}</td>
                   </tr>
                 ))}
-              </tbody>
-            </table>
+            </PagedTable>
           </div>
         </div>
       )}

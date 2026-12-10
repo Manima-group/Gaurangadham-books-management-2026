@@ -1,3 +1,4 @@
+import { Paged } from "@/components/paged";
 import { requireCentral } from "@/lib/session";
 import { activeDhams } from "@/lib/lookups";
 import { centralBooks, refC, refR, requests, shipments } from "@/lib/central";
@@ -25,7 +26,7 @@ export default async function CentralPage() {
       <div className="grid gap-4 lg:grid-cols-2">
         <Card id="requests" title={`Requests from Dhams (${open.length})`} className="lg:col-span-2">
           {open.length === 0 ? <p className="text-sm text-ink-500">No open requests.</p> : (
-            <ul className="space-y-4" data-testid="central-requests">
+            <Paged as="ul" className="space-y-4" testId="central-requests" pageSize={5} label="requests">
               {open.map((x) => (
                 <li key={x.r.id} className="rounded-xl p-3 ring-1 ring-stone-200">
                   <p className="mb-2 font-semibold">{refR(x.r.id)} · 🛕 {x.dham} <span className="text-sm font-normal text-ink-500">by {x.by}{x.r.note ? ` · “${x.r.note}”` : ""}</span></p>
@@ -34,7 +35,7 @@ export default async function CentralPage() {
                   <div className="mt-2"><DeclineForm id={x.r.id} /></div>
                 </li>
               ))}
-            </ul>
+            </Paged>
           )}
         </Card>
         <Card title="Send without a request">
@@ -42,14 +43,14 @@ export default async function CentralPage() {
         </Card>
         <Card title="Central activity" subtitle="Everything sent and received">
           {ships.length === 0 ? <p className="text-sm text-ink-500">Nothing sent yet.</p> : (
-            <ul className="space-y-2 text-sm" data-testid="central-activity">
+            <Paged as="ul" className="space-y-2 text-sm" testId="central-activity" pageSize={10} label="entries" height="sm">
               {ships.map((x) => (
                 <li key={x.s.id} className="rounded-lg bg-stone-50 px-3 py-2">
                   <p><b>{refC(x.s.id)}</b> → {x.dham} <Badge tone={SHIP[x.s.status][1]}>{SHIP[x.s.status][0]}</Badge></p>
                   <p className="text-xs text-ink-500">{x.lines.map((l) => `${l.l.qtySent} × ${l.title}`).join(", ")} · by {x.by} · {fmtDateTime(x.s.sentAt)}</p>
                 </li>
               ))}
-            </ul>
+            </Paged>
           )}
         </Card>
       </div>

@@ -1,3 +1,4 @@
+import { Paged } from "@/components/paged";
 import Link from "next/link";
 import { desc, eq } from "drizzle-orm";
 import { db, schema } from "@/db";
@@ -23,7 +24,7 @@ export default async function MyReports() {
           Your daily sales reports will be listed here.
         </EmptyState>
       ) : (
-        <ul className="space-y-2">
+        <Paged as="ul" className="space-y-2" pageSize={10} label="reports">
           {rows.map((r) => (
             <li key={r.id} className="space-y-1">
               <Link href={`/my/sales?date=${r.reportDate}`} className="block rounded-2xl border border-stone-200 bg-white p-4 shadow-sm transition hover:border-brand-300 hover:shadow-card active:scale-[0.99]">
@@ -41,7 +42,7 @@ export default async function MyReports() {
               )}
             </li>
           ))}
-        </ul>
+        </Paged>
       )}
     </>
   );

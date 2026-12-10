@@ -1,3 +1,4 @@
+import { Paged } from "@/components/paged";
 import Link from "next/link";
 import { requireApproved } from "@/lib/session";
 import { canCreateStall, ref, stallsFor } from "@/lib/stalls";
@@ -25,7 +26,7 @@ export default async function StallsPage() {
         )}
         <Card title={`Stalls (${list.length})`} className={can ? "lg:col-span-3" : "lg:col-span-5"}>
           {list.length === 0 ? <EmptyState icon="🛖" title="No stalls yet.">{can ? "Create one on the left and invite devotees." : "You'll see stalls here when someone invites you."}</EmptyState> : (
-            <ul className="divide-y divide-stone-100">
+            <Paged as="ul" className="divide-y divide-stone-100" pageSize={10} label="stalls">
               {list.map((s) => (
                 <li key={s.id} className="py-3">
                   <Link href={`/stalls/${s.id}`} className="flex flex-wrap items-center gap-2" data-testid="stall-row">
@@ -37,7 +38,7 @@ export default async function StallsPage() {
                   <p className="text-sm text-ink-500">{ref(s.id)} · {fmtDate(s.event_date)} · {s.dham}{s.location ? ` · ${s.location}` : ""} · coordinator {s.coordinator} · {num(s.sold)} sold</p>
                 </li>
               ))}
-            </ul>
+            </Paged>
           )}
         </Card>
       </div>

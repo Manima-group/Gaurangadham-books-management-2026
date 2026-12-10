@@ -1,3 +1,4 @@
+import { Paged } from "@/components/paged";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { requireUser } from "@/lib/session";
@@ -69,7 +70,7 @@ export default async function AvailabilityBookPage({
               {b.devotees.length === 0 ? (
                 <p className="text-sm text-ink-500">No devotee is holding this book now.</p>
               ) : (
-                <ul className="divide-y divide-stone-100" data-testid="avail-devotees">
+                <Paged as="ul" className="divide-y divide-stone-100" testId="avail-devotees" pageSize={10} label="devotees" height="sm">
                   {b.devotees.map((d) => (
                     <li key={d.id} className="flex flex-wrap items-center justify-between gap-2 py-3">
                       <div>
@@ -89,7 +90,7 @@ export default async function AvailabilityBookPage({
                       </div>
                     </li>
                   ))}
-                </ul>
+                </Paged>
               )}
             </Card>
           </div>

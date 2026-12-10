@@ -70,7 +70,7 @@ export function AllocationForm({
         {books.length > 6 && (
           <input value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="🔍 Search books" className="field-input" aria-label="Search books" />
         )}
-        <ul className="divide-y divide-stone-100 rounded-2xl border border-stone-200 bg-white">
+        <ul className="scroll-panel divide-y divide-stone-100 rounded-2xl border border-stone-200 bg-white">
           {books.map((b) => {
             const n = parseInt(qty[b.id] || "0", 10) || 0;
             const err = state.fieldErrors?.[`qty_${b.id}`] ?? (n > b.available ? `Only ${b.available} available` : undefined);

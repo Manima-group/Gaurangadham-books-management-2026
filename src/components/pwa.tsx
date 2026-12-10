@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { saveSalesReport } from "@/app/actions/reports";
+import { toast } from "./toast";
 import { submitMoney } from "@/app/actions/money";
 import {
   QUEUE_EVENT,
@@ -46,7 +47,6 @@ export function OfflineSync({ userId, role }: { userId: string; role: string }) 
   const [online, setOnline] = useState(true);
   const [items, setItems] = useState<QueueItem[]>([]);
   const [att, setAtt] = useState<Attention[]>([]);
-  const [sent, setSent] = useState<string | null>(null);
   const busy = useRef(false);
 
   const refresh = useCallback(() => {
@@ -75,7 +75,7 @@ export function OfflineSync({ userId, role }: { userId: string; role: string }) 
       busy.current = false;
       refresh();
       if (ok) {
-        setSent(`${ok} item${ok > 1 ? "s" : ""} saved offline ${ok > 1 ? "were" : "was"} sent ✅`);
+        toast({ tone: "success", title: `${ok} item${ok > 1 ? "s" : ""} saved offline ${ok > 1 ? "were" : "was"} sent ✅` });
         router.refresh();
       }
     }
@@ -117,13 +117,7 @@ export function OfflineSync({ userId, role }: { userId: string; role: string }) 
     };
   }, [refresh, sync, role]);
 
-  useEffect(() => {
-    if (!sent) return;
-    const t = setTimeout(() => setSent(null), 6000);
-    return () => clearTimeout(t);
-  }, [sent]);
-
-  if (online && !items.length && !att.length && !sent) return null;
+  if (online && !items.length && !att.length) return null;
   return (
     <div className="space-y-2 px-4 pt-3 sm:px-6" aria-live="polite">
       {!online && (
@@ -161,7 +155,6 @@ export function OfflineSync({ userId, role }: { userId: string; role: string }) 
           </span>
         </div>
       ))}
-      {sent && <div className="rounded-2xl bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-900 ring-1 ring-emerald-200">{sent}</div>}
     </div>
   );
 }

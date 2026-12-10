@@ -1,3 +1,4 @@
+import { Paged } from "@/components/paged";
 import Link from "next/link";
 import { and, asc, eq, type SQL } from "drizzle-orm";
 import { db, schema } from "@/db";
@@ -89,7 +90,7 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
           {people.length === 0 ? (
             <EmptyState icon="🙋" title={`No ${label.toLowerCase()} yet.`}>Add one using the form.</EmptyState>
           ) : (
-            <ul className="divide-y divide-stone-100">
+            <Paged as="ul" className="divide-y divide-stone-100" label={label.toLowerCase()} height="lg" testId="people-list">
               {people.map((p) => (
                 <li key={p.id} className="py-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
@@ -166,7 +167,7 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
                   )}
                 </li>
               ))}
-            </ul>
+            </Paged>
           )}
         </Card>
       </div>

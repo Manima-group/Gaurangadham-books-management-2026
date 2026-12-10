@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useRef, useState, useTransition } from "react";
+import { toast } from "@/components/toast";
 import { importBooks, previewBookImport, type ImportPreview, type ImportResult, type PreviewRow } from "@/app/actions/book-import";
 
 const rupees = (p: number) => `₹${(p / 100).toLocaleString("en-IN", { minimumFractionDigits: p % 100 ? 2 : 0 })}`;
@@ -14,7 +15,7 @@ type Col = { header: string; required: boolean; example: string | number; help: 
  */
 export function BookImport({ columns }: { columns: readonly Col[] }) {
   const [preview, setPreview] = useState<Extract<ImportPreview, { ok: true }> | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const setError = (m: string | null) => { if (m) toast({ tone: "error", title: m }); };
   const [done, setDone] = useState<Extract<ImportResult, { ok: true }> | null>(null);
   const [pending, start] = useTransition();
   const fileRef = useRef<HTMLInputElement>(null);
@@ -92,8 +93,6 @@ export function BookImport({ columns }: { columns: readonly Col[] }) {
         </label>
         <button className="btn-primary btn-sm" disabled={pending} data-testid="check-file">{pending && !preview ? "Checking…" : "Check file"}</button>
       </form>
-
-      {error && <p role="alert" className="rounded-xl bg-red-50 px-3 py-2.5 text-sm font-medium text-red-800 ring-1 ring-red-200">⛔ {error}</p>}
 
       {done && (
         <div role="status" className="rounded-xl bg-emerald-50 p-3 text-sm text-emerald-900 ring-1 ring-emerald-200" data-testid="import-done">

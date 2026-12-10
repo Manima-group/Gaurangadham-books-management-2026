@@ -1,3 +1,4 @@
+import { Paged } from "@/components/paged";
 import { sql } from "drizzle-orm";
 import { db } from "@/db";
 import { requireUser } from "@/lib/session";
@@ -36,7 +37,7 @@ export default async function DrivesPage() {
           {drives.length === 0 ? (
             <EmptyState icon="🚩" title="No distribution drives yet.">Create one to group sales by a festival or campaign period.</EmptyState>
           ) : (
-            <ul className="divide-y divide-stone-100">
+            <Paged as="ul" className="divide-y divide-stone-100" pageSize={10} label="drives">
               {drives.map((c) => {
                 const running = c.isActive && c.startDate <= today && (!c.endDate || c.endDate >= today);
                 const s = st.get(c.id);
@@ -63,7 +64,7 @@ export default async function DrivesPage() {
                   </li>
                 );
               })}
-            </ul>
+            </Paged>
           )}
         </Card>
       </div>

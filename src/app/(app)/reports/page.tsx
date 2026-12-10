@@ -1,3 +1,4 @@
+import { Paged, PagedTable } from "@/components/paged";
 import Link from "next/link";
 import { and, desc, eq, gte, lte, type SQL } from "drizzle-orm";
 import { db, schema } from "@/db";
@@ -72,7 +73,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
         </EmptyState>
       ) : (
         <Card subtitle={`${list.length} reports · ${num(totals.qty)} books · sales ${inr(totals.sales)} · collected ${inr(totals.coll)}`}>
-          <ul className="divide-y divide-stone-100 md:hidden">
+          <Paged as="ul" className="divide-y divide-stone-100 md:hidden" pageSize={10} label="reports">
             {list.map(({ r, name, dham }) => (
               <li key={r.id}>
                 <Link href={`/reports/${r.id}`} className="-mx-2 block rounded-xl px-2 py-3 transition hover:bg-stone-50 active:bg-stone-100">
@@ -82,31 +83,28 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
                 </Link>
               </li>
             ))}
-          </ul>
-          <div className="hidden overflow-x-auto md:block">
-            <table className="data-table">
-              <thead><tr><th>Date</th><th>Devotee</th>{u.role === "admin" && <th>Dham</th>}<th className="text-right">Books sold</th><th className="text-right">Sales amount</th><th className="text-right">Money collected</th><th>Status</th><th></th></tr></thead>
-              <tbody>
-                {list.map(({ r, name, dham }) => (
-                  <tr key={r.id}>
-                    <td className="whitespace-nowrap">{fmtDate(r.reportDate)}</td>
-                    <td className="font-medium">{name}</td>
-                    {u.role === "admin" && <td>{dham}</td>}
-                    <td className="text-right tabular-nums">{num(r.totalSold)}</td>
-                    <td className="text-right tabular-nums">{inr(r.salesPaise)}</td>
-                    <td className="text-right tabular-nums">
-                      {inr(r.collectedPaise)} {r.collectedPaise !== r.salesPaise && <Badge tone="amber" title="Money collected differs from the sales amount">Differs</Badge>}
-                    </td>
-                    <td><ReportStatus status={r.status} /></td>
-                    <td className="text-right">
-                      <Link href={`/reports/${r.id}`} className={r.status === "submitted" ? "btn-primary btn-sm" : "btn-secondary btn-sm"}>
-                        {r.status === "submitted" ? "Review Report" : "View Details"}
-                      </Link>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+          </Paged>
+          <div className="hidden md:block">
+            <PagedTable tableClass="data-table" head={<><tr><th>Date</th><th>Devotee</th>{u.role === "admin" && <th>Dham</th>}<th className="text-right">Books sold</th><th className="text-right">Sales amount</th><th className="text-right">Money collected</th><th>Status</th><th></th></tr></>} pageSize={15} label="reports">
+              {list.map(({ r, name, dham }) => (
+                    <tr key={r.id}>
+                      <td className="whitespace-nowrap">{fmtDate(r.reportDate)}</td>
+                      <td className="font-medium">{name}</td>
+                      {u.role === "admin" && <td>{dham}</td>}
+                      <td className="text-right tabular-nums">{num(r.totalSold)}</td>
+                      <td className="text-right tabular-nums">{inr(r.salesPaise)}</td>
+                      <td className="text-right tabular-nums">
+                        {inr(r.collectedPaise)} {r.collectedPaise !== r.salesPaise && <Badge tone="amber" title="Money collected differs from the sales amount">Differs</Badge>}
+                      </td>
+                      <td><ReportStatus status={r.status} /></td>
+                      <td className="text-right">
+                        <Link href={`/reports/${r.id}`} className={r.status === "submitted" ? "btn-primary btn-sm" : "btn-secondary btn-sm"}>
+                          {r.status === "submitted" ? "Review Report" : "View Details"}
+                        </Link>
+                      </td>
+                    </tr>
+                  ))}
+            </PagedTable>
           </div>
         </Card>
       )}

@@ -1,3 +1,4 @@
+import { Paged, PagedTable } from "@/components/paged";
 import { DownloadReport } from "@/components/download";
 import Link from "next/link";
 import { requireUser } from "@/lib/session";
@@ -52,7 +53,7 @@ export default async function StockPage() {
           </EmptyState>
         ) : (
           <>
-          <ul className="divide-y divide-stone-100 md:hidden">
+          <Paged as="ul" className="divide-y divide-stone-100 md:hidden" pageSize={10} label="books">
             {rows.map((b) => {
               const s = store.get(b.id) ?? 0, t = scope.get(b.id) ?? 0;
               return (
@@ -70,25 +71,22 @@ export default async function StockPage() {
                 </li>
               );
             })}
-          </ul>
-          <div className="hidden overflow-x-auto md:block">
-            <table className="data-table">
-              <thead><tr><th>Book</th><th className="text-right">In store</th><th className="text-right">With devotees</th><th className="text-right">Total</th><th className="text-right">Value</th></tr></thead>
-              <tbody>
-                {rows.map((b) => {
-                  const s = store.get(b.id) ?? 0, t = scope.get(b.id) ?? 0;
-                  return (
-                    <tr key={b.id}>
-                      <td><div className="flex items-center gap-2"><BookCover title={b.title} url={b.coverUrl} size={24} /><span>{b.title} <span className="text-ink-500">({b.language})</span></span></div></td>
-                      <td className="text-right tabular-nums font-semibold">{num(s)}</td>
-                      <td className="text-right tabular-nums">{num(t - s)}</td>
-                      <td className="text-right tabular-nums font-bold">{num(t)}</td>
-                      <td className="text-right tabular-nums text-ink-500">{inr(t * b.pricePaise)}</td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+          </Paged>
+          <div className="hidden md:block">
+            <PagedTable tableClass="data-table" head={<><tr><th>Book</th><th className="text-right">In store</th><th className="text-right">With devotees</th><th className="text-right">Total</th><th className="text-right">Value</th></tr></>} pageSize={15} label="books">
+              {rows.map((b) => {
+                    const s = store.get(b.id) ?? 0, t = scope.get(b.id) ?? 0;
+                    return (
+                      <tr key={b.id}>
+                        <td><div className="flex items-center gap-2"><BookCover title={b.title} url={b.coverUrl} size={24} /><span>{b.title} <span className="text-ink-500">({b.language})</span></span></div></td>
+                        <td className="text-right tabular-nums font-semibold">{num(s)}</td>
+                        <td className="text-right tabular-nums">{num(t - s)}</td>
+                        <td className="text-right tabular-nums font-bold">{num(t)}</td>
+                        <td className="text-right tabular-nums text-ink-500">{inr(t * b.pricePaise)}</td>
+                      </tr>
+                    );
+                  })}
+            </PagedTable>
           </div>
           </>
         )}
@@ -98,7 +96,7 @@ export default async function StockPage() {
         {devotees.length === 0 ? (
           <p className="text-sm text-ink-500">No devotees yet. <Link href="/people" className="font-semibold underline">Add a devotee</Link>.</p>
         ) : (
-          <ul className="divide-y divide-stone-100">
+          <Paged as="ul" className="divide-y divide-stone-100" pageSize={10} label="devotees">
             {devotees.map((d) => {
               const m = devStocks.get(d.id) ?? new Map();
               return (
@@ -114,7 +112,7 @@ export default async function StockPage() {
                 </li>
               );
             })}
-          </ul>
+          </Paged>
         )}
       </Card>
     </>
@@ -160,7 +158,7 @@ async function AdminStock({ books }: { books: Awaited<ReturnType<typeof allBooks
           </EmptyState>
         ) : (
           <>
-          <ul className="space-y-3 md:hidden">
+          <Paged as="ul" className="space-y-3 md:hidden" pageSize={10} label="books">
             {rows.map((b) => (
               <li key={b.id} className="rounded-xl border border-stone-200/80 p-3">
                 <div className="flex items-start justify-between gap-2">
@@ -178,41 +176,35 @@ async function AdminStock({ books }: { books: Awaited<ReturnType<typeof allBooks
                 </dl>
               </li>
             ))}
-          </ul>
-          <div className="hidden overflow-x-auto md:block">
-            <table className="data-table">
-              <thead>
-                <tr>
-                  <th>Book</th>
-                  <th className="text-right">Central Store</th>
-                  {dhams.map((d) => <th key={d.id} className="text-right">{d.name}</th>)}
-                  <th className="text-right"><Link href="/availability/on-the-way" className="text-amber-700 hover:underline">On the way</Link></th>
-                  <th className="text-right">Total</th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((b) => (
-                  <tr key={b.id}>
-                    <td>{b.title} <span className="text-ink-500">({b.language})</span></td>
-                    <td className="text-right tabular-nums">{num(central.get(b.id) ?? 0)}</td>
-                    {dhams.map((d, i) => <td key={d.id} className="text-right tabular-nums">{num(perDham[i].get(b.id) ?? 0)}</td>)}
-                    <td className="text-right tabular-nums text-amber-700">
-                      {(transit.get(b.id) ?? 0) > 0 ? <Link href={`/availability/on-the-way?book=${b.id}`} className="font-semibold underline-offset-2 hover:underline">{num(transit.get(b.id) ?? 0)}</Link> : 0}
-                    </td>
-                    <td className="text-right font-bold tabular-nums">{num(org.get(b.id) ?? 0)}</td>
-                  </tr>
-                ))}
-              </tbody>
-              <tfoot>
-                <tr className="border-t-2 border-stone-200 font-bold">
+          </Paged>
+          <div className="hidden md:block">
+            <PagedTable tableClass="data-table" head={<><tr>
+                    <th>Book</th>
+                    <th className="text-right">Central Store</th>
+                    {dhams.map((d) => <th key={d.id} className="text-right">{d.name}</th>)}
+                    <th className="text-right"><Link href="/availability/on-the-way" className="text-amber-700 hover:underline">On the way</Link></th>
+                    <th className="text-right">Total</th>
+                  </tr></>}
+              foot={<tr className="border-t-2 border-stone-200 font-bold">
                   <td>Total</td>
                   <td className="text-right tabular-nums">{num(sumOf(central))}</td>
                   {dhams.map((d, i) => <td key={d.id} className="text-right tabular-nums">{num(sumOf(perDham[i]))}</td>)}
                   <td className="text-right tabular-nums text-amber-700"><Link href="/availability/on-the-way" className="hover:underline">{num(sumOf(transit))}</Link></td>
                   <td className="text-right tabular-nums">{num(sumOf(org))}</td>
-                </tr>
-              </tfoot>
-            </table>
+                </tr>}
+              pageSize={15} label="books">
+              {rows.map((b) => (
+                    <tr key={b.id}>
+                      <td>{b.title} <span className="text-ink-500">({b.language})</span></td>
+                      <td className="text-right tabular-nums">{num(central.get(b.id) ?? 0)}</td>
+                      {dhams.map((d, i) => <td key={d.id} className="text-right tabular-nums">{num(perDham[i].get(b.id) ?? 0)}</td>)}
+                      <td className="text-right tabular-nums text-amber-700">
+                        {(transit.get(b.id) ?? 0) > 0 ? <Link href={`/availability/on-the-way?book=${b.id}`} className="font-semibold underline-offset-2 hover:underline">{num(transit.get(b.id) ?? 0)}</Link> : 0}
+                      </td>
+                      <td className="text-right font-bold tabular-nums">{num(org.get(b.id) ?? 0)}</td>
+                    </tr>
+                  ))}
+            </PagedTable>
           </div>
           </>
         )}

@@ -1,3 +1,4 @@
+import { Paged } from "@/components/paged";
 import Link from "next/link";
 import { and, eq } from "drizzle-orm";
 import { db, schema } from "@/db";
@@ -31,7 +32,7 @@ export default async function SankalpPage({ searchParams }: { searchParams: Prom
       {drives.length > 1 && <div className="mb-4"><ChipLinks label="Drive" items={drives.map((d) => ({ href: `/sankalp?drive=${d.id}`, label: d.name, active: d.id === c.id }))} /></div>}
       <div className="grid gap-4 lg:grid-cols-5">
         <Card title={`🏆 ${c.name}`} subtitle={`${fmtDate(c.startDate)}${c.endDate ? ` – ${fmtDate(c.endDate)}` : ""} · ${locked ? "Sankalp locked" : "Sankalp open until the Drive starts"}`} className="lg:col-span-3">
-          <ul className="space-y-2" data-testid="leaderboard">
+          <Paged as="ul" className="space-y-2" testId="leaderboard" pageSize={10} label="devotees">
             {rows.map((r) => {
               const own = u.role === "manager" && r.dhamId === u.dhamId;
               return (
@@ -49,7 +50,7 @@ export default async function SankalpPage({ searchParams }: { searchParams: Prom
                 </li>
               );
             })}
-          </ul>
+          </Paged>
         </Card>
         <Card title={u.role === "admin" ? "Set or change a sankalp" : "Your Dham's sankalp"} className="lg:col-span-2 lg:self-start">
           {u.role === "manager" && locked ? (

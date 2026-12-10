@@ -1,3 +1,4 @@
+import { Paged } from "@/components/paged";
 import { desc, eq } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { requireApproved } from "@/lib/session";
@@ -57,7 +58,7 @@ export default async function MyMoney() {
           {rows.length === 0 ? (
             <p className="py-4 text-sm text-ink-500">You haven't submitted any money yet.</p>
           ) : (
-            <ul className="divide-y divide-stone-100">
+            <Paged as="ul" className="divide-y divide-stone-100" pageSize={10} label="entries">
               {rows.map((r) => (
                 <li key={r.id} className="py-3">
                   <div className="flex items-center justify-between gap-2">
@@ -69,7 +70,7 @@ export default async function MyMoney() {
                   {r.status !== "received" && <div className="mt-2"><DeleteButton action={deleteMoney} id={r.id} label="Delete" confirm={`Delete this ${inr(r.amountPaise)} entry?`} /></div>}
                 </li>
               ))}
-            </ul>
+            </Paged>
           )}
         </Card>
       </div>
