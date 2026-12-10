@@ -183,7 +183,7 @@ export function SalesForm({
                     className="field-input py-2.5 text-sm"
                   />
                   <input type="hidden" name={`venue_${vi}_slot`} value={v.slot} />
-                  <div className="flex gap-2 overflow-x-auto pt-1" role="group" aria-label="Time of day (optional)">
+                  <div className="flex flex-wrap gap-2 pt-1" role="group" aria-label="Time of day (optional)">
                     {SLOTS.map((s) => (
                       <button
                         key={s.v}
@@ -191,7 +191,7 @@ export function SalesForm({
                         aria-pressed={v.slot === s.v}
                         onClick={() => setVenue(vi, { slot: v.slot === s.v ? "" : s.v })}
                         className={`min-h-10 shrink-0 rounded-full px-3.5 text-sm font-semibold transition ${
-                          v.slot === s.v ? "bg-navy-800 text-white" : "border border-stone-300 bg-white text-ink-700"
+                          v.slot === s.v ? "bg-navy-800 text-white" : "border border-stone-300 bg-white text-ink-700 hover:border-stone-400 hover:bg-stone-50 active:bg-stone-100"
                         }`}
                       >
                         {s.l}
