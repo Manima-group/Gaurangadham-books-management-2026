@@ -7,6 +7,7 @@ import { toPaise } from "./format";
  * Required: Book Name, Language, Price (₹). Optional: Book Code, Size (Big/Small),
  * Copies Received (added to the Central Store), Cover Image URL.
  * A row whose Book Code (or, without a code, whose name + language) already exists updates that book.
+ * Optional Old Book Name: renames the book that has that old name in the row's language (when no Book Code is given).
  */
 export const COLUMNS = [
   { key: "title", header: "Book Name", required: true, example: "Bhagavad Gita As It Is", help: "Full name of the book." },
@@ -17,6 +18,7 @@ export const COLUMNS = [
   { key: "qty", header: "Copies Received", required: false, example: 50, help: "Copies that arrived now. They are added to the Central Store. Empty = 0." },
   { key: "source", header: "Stock Source", required: false, example: "Temple Store", help: "Needed when Copies Received is more than 0: Temple Store or External Central." },
   { key: "coverUrl", header: "Cover Image URL", required: false, example: "", help: "Optional link to a picture of the cover (https://…)." },
+  { key: "oldTitle", header: "Old Book Name", required: false, example: "", help: "Only to rename a book without its code: its name as the app shows it now (without the language). That book gets the new name." },
 ] as const;
 type Key = (typeof COLUMNS)[number]["key"];
 
@@ -30,6 +32,7 @@ const ALIASES: Record<Key, string[]> = {
   qty: ["copies received", "copies", "quantity", "qty", "stock", "opening stock", "received"],
   source: ["stock source", "source", "origin", "stock origin"],
   coverUrl: ["cover image url", "cover", "cover url", "image", "image url"],
+  oldTitle: ["old book name", "old name", "current name", "current book name", "rename from"],
 };
 
 /** "Temple Store" / "External Central" (and short forms) → lot source. */
@@ -129,7 +132,7 @@ export type PreviewRow = {
   action: "new" | "update" | "error";
   title: string; language: string; sku: string; size: "big" | "small"; pricePaise: number; qty: number; coverUrl: string | null;
   source: "temple_store" | "external_central" | null;
-  bookId?: number; oldPricePaise?: number; codeMade?: boolean;
+  bookId?: number; oldPricePaise?: number; oldTitle?: string; codeMade?: boolean;
   errors: string[];
 };
 
@@ -176,7 +179,10 @@ export function checkRows(raw: RawRow[], existing: Existing[]): PreviewRow[] {
     let sku = (r.sku ?? "").trim().toUpperCase().replace(/\s+/g, "-");
     if (sku && (sku.length < 2 || sku.length > 30)) errors.push("Book Code must be 2–30 characters");
     const nameKey = `${title.toLowerCase()}|${language.toLowerCase()}`;
-    const match = (sku && bySku.get(sku)) || (!sku ? byName.get(nameKey) : undefined);
+    const oldTitle = (r.oldTitle ?? "").replace(/\s+/g, " ").trim();
+    const oldMatch = oldTitle && !sku ? byName.get(`${oldTitle.toLowerCase()}|${language.toLowerCase()}`) : undefined;
+    if (oldTitle && !sku && !oldMatch && !byName.has(nameKey)) errors.push(`No book named “${oldTitle}” in ${language} to rename — check Old Book Name, or use its Book Code`);
+    const match = (sku && bySku.get(sku)) || (!sku ? byName.get(nameKey) ?? oldMatch : undefined);
     let codeMade = false;
     if (!sku && match) sku = match.sku;
     if (!sku && title && language) {
@@ -199,7 +205,7 @@ export function checkRows(raw: RawRow[], existing: Existing[]): PreviewRow[] {
       action: errors.length ? "error" : match ? "update" : "new",
       title, language, sku, size: size as "big" | "small", pricePaise: Number.isFinite(pricePaise) ? pricePaise : 0, qty: Number.isInteger(qty) ? qty : 0, coverUrl,
       source: source === "bad" ? null : source,
-      bookId: match?.id, oldPricePaise: match?.pricePaise, codeMade, errors,
+      bookId: match?.id, oldPricePaise: match?.pricePaise, oldTitle: match && match.title !== title ? match.title : undefined, codeMade, errors,
     });
   }
   return out;
@@ -240,6 +246,7 @@ export async function sampleWorkbook() {
     "One row per book. Keep the headings in row 1 exactly as they are.",
     "Same book in two languages = two rows (e.g. Bhagavad Gita English and Bhagavad Gita Telugu).",
     "A row with a Book Code that already exists UPDATES that book (name, language, size, price) and adds its copies.",
+    "To rename a book when you don't know its code, put its current name in Old Book Name. The book is renamed, not added again.",
     "Delete the example rows before importing, or change them to your books.",
     "After uploading you will see a preview; nothing is saved until you press Confirm import.",
   ]) help.addRow({ c: "•", h: line });

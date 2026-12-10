@@ -124,6 +124,7 @@ export function BookImport({ columns }: { columns: readonly Col[] }) {
                     <td>{r.action === "new" ? <span className="font-semibold text-emerald-700">New</span> : r.action === "update" ? <span className="font-semibold text-blue-700">Update</span> : <span className="font-semibold text-red-700">Problem</span>}</td>
                     <td>
                       <span className="font-semibold text-ink-900">{r.title || "—"}</span> <span className="text-ink-500">· {r.language || "—"}</span>
+                      {r.oldTitle && <span className="block text-xs text-ink-500">Renamed from “{r.oldTitle}”</span>}
                       {r.errors.map((e) => <span key={e} className="block text-xs font-semibold text-red-700">⚠ {e}</span>)}
                     </td>
                     <td className="whitespace-nowrap">{r.sku || "—"}{r.codeMade && <span className="block text-[11px] text-ink-500">made for you</span>}</td>
