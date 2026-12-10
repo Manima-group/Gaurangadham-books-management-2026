@@ -150,7 +150,7 @@ export function EditPersonForm({
   dhams,
   isAdmin,
 }: {
-  p: { id: string; name: string; phone: string | null; email: string; role: string; dhamId: number | null; accessUntil?: string | null; viewAs?: string | null; viewUserId?: string | null };
+  p: { id: string; name: string; phone: string | null; email: string; role: string; dhamId: number | null; accessUntil?: string | null; viewAs?: string | null; viewUserId?: string | null; isCoSevak?: boolean };
   dhams: { id: number; name: string }[];
   isAdmin: boolean;
   devotees?: DevoteeOpt[];
@@ -170,6 +170,14 @@ export function EditPersonForm({
           <Field label="Email" htmlFor={`e-${p.id}`} optional error={s.fieldErrors?.email}>
             <EmailInput id={`e-${p.id}`} name="email" defaultValue={p.email.endsWith(".local") ? "" : p.email} />
           </Field>
+          {!isAdmin && (p.role === "devotee" || (p.role === "manager" && p.isCoSevak)) && (
+            <Field label="Works as" htmlFor={`t-${p.id}`} help="A Co-Sevak helps you run this Dham and gets the same screens as you. Only make someone you trust a Co-Sevak. The change is recorded.">
+              <select id={`t-${p.id}`} name="team" defaultValue={p.role === "manager" ? "cosevak" : "devotee"} className="field-input" data-testid="team-select">
+                <option value="devotee">Devotee</option>
+                <option value="cosevak">Co-Sevak (helps run this Dham)</option>
+              </select>
+            </Field>
+          )}
           {isAdmin && (
             <div className="grid gap-3 sm:grid-cols-2">
               <Field label="Role" htmlFor={`r-${p.id}`} error={s.fieldErrors?.role} help={(p.role === "devotee" || p.role === "manager") && r !== "devotee" && r !== "manager" ? "Their books, money and open transfers must be cleared first — this role can't hold books." : undefined}>
@@ -181,6 +189,12 @@ export function EditPersonForm({
                   <option value="viewer">Darshan Sevak (view only)</option>
                 </select>
               </Field>
+              {r === "manager" && (
+                <label className="flex items-center gap-2 self-end text-sm">
+                  <input type="checkbox" name="coSevak" defaultChecked={!!p.isCoSevak} className="h-6 w-6 accent-brand-600" data-testid="edit-cosevak" />
+                  <span><b>Co-Sevak</b> — extra Sector Sevak who helps run this Dham</span>
+                </label>
+              )}
               {r === "viewer" && (
                 <div className="sm:col-span-2 grid gap-3 sm:grid-cols-2">
                   <ViewerFields prefix={`e${p.id}-`} dhams={dhams} devotees={devotees} viewAs={p.viewAs} dhamId={p.dhamId} viewUserId={p.viewUserId} errors={s.fieldErrors} />
