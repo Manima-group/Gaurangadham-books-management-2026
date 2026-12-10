@@ -64,7 +64,7 @@ export function PersonForm({ role, dhams, isAdmin, devotees = [] }: { role: stri
       {(s) => (
         <>
           {isAdmin ? (
-            <Field label="Role" htmlFor="role" help={r === "manager" ? "Runs one Dham: receives books, gives them to devotees, reviews reports." : r === "admin" ? "Sees and manages everything." : r === "viewer" ? "Sees every screen a Chakra Sevak sees — all Dhams, reports, money, people — but can't change anything. Access ends on the date you choose." : r === "contact" ? "Only collects contacts of interested people at book tables and programmes. Sees nothing about books or money." : "Distributes books and reports daily sales from their phone."}>
+            <Field label="Role" htmlFor="role" help={r === "manager" ? "Runs one Dham: receives books, gives them to devotees, reviews reports." : r === "admin" ? "Sees and manages everything." : r === "viewer" ? "View only: sees the screens you choose below (all Dhams, one Dham, or one devotee) but can't change anything. Access ends on the date you choose." : r === "contact" ? "Only collects contacts of interested people at book tables and programmes. Sees nothing about books or money." : "Distributes books and reports daily sales from their phone."}>
               <select id="role" name="role" value={r} onChange={(e) => setR(e.target.value)} className="field-input">
                 <option value="devotee">Devotee</option>
                 <option value="manager">Sector Sevak</option>
