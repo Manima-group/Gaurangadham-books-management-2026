@@ -58,7 +58,7 @@ export default async function MonitorPage({ searchParams }: { searchParams: Prom
         <StatCard label="Books sold" value={num(money.soldApproved)} tone="green" href="/distribution" hint={money.soldPending ? `+ ${num(money.soldPending)} being reviewed` : undefined} />
         <StatCard label="Books available" value={num(total(stock))} tone="blue" href={f.dhamId ? `/availability?dham=${f.dhamId}&view=book#books` : "/stock#central"} hint={f.dhamId ? "Dham store + with devotees" : "Central + Dhams + on the way"} />
         <StatCard label="Money collected" value={inr(money.collected)} tone="green" href="/money#balances" />
-        <StatCard label="Money submitted" value={inr(money.submitted)} tone="blue" href="/money" />
+        <StatCard label="Money submitted" value={inr(money.submitted)} tone="blue" href="/money#submissions" />
         <StatCard label="Money yet to submit" value={inr(money.pendingMoney)} tone={money.pendingMoney ? "amber" : "green"} href="/pending#money" />
         <StatCard label="Reports waiting for review" value={num(money.reportsAwaiting)} tone={money.reportsAwaiting ? "red" : "gray"} href="/reports?status=submitted" />
       </div>
