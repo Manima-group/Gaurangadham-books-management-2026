@@ -35,3 +35,30 @@ export function PopoverDetails({ className, children }: { className?: string; ch
     </details>
   );
 }
+
+/** An × (or labelled) button that closes the <details> it sits in, then returns focus to its opener. */
+export function CloseDetails({ label, className }: { label?: string; className?: string }) {
+  return (
+    <button
+      type="button"
+      aria-label={label ? undefined : "Close"}
+      title={label ? undefined : "Close (Esc)"}
+      onClick={(e) => {
+        const d = e.currentTarget.closest("details");
+        if (!d) return;
+        d.open = false;
+        d.querySelector("summary")?.focus();
+        if (label) d.scrollIntoView({ block: "nearest", behavior: "smooth" });
+      }}
+      className={
+        className ??
+        (label
+          ? "inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-full px-3 text-xs font-semibold text-ink-500 transition hover:bg-stone-100 hover:text-ink-900 active:scale-95"
+          : "flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full text-lg leading-none text-ink-500 transition hover:bg-stone-100 hover:text-ink-900 active:scale-90")
+      }
+      data-testid="details-close"
+    >
+      {label ?? "×"}
+    </button>
+  );
+}

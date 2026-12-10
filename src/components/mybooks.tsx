@@ -77,7 +77,7 @@ export function BookList({ books, limit }: { books: DevoteeBook[]; limit?: numbe
             <div className="flex items-center gap-3">
               <BookCover title={b.title} url={b.coverUrl} size={34} />
               <div className="min-w-0 flex-1">
-                <p className="truncate font-semibold leading-snug">{b.title}</p>
+                <p className="[overflow-wrap:anywhere] font-semibold leading-snug">{b.title}</p>
                 <p className="text-xs text-ink-500">
                   {b.language} · {inr(b.pricePaise)} · {b.size === "big" ? "📕 Big" : "📗 Small"}
                 </p>

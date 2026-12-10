@@ -168,7 +168,7 @@ async function AdminStock({ books }: { books: Awaited<ReturnType<typeof allBooks
                 <dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 text-sm">
                   <div className="flex justify-between"><dt className="text-ink-500">Central Store</dt><dd className="font-semibold tabular-nums">{num(central.get(b.id) ?? 0)}</dd></div>
                   {dhams.map((d, i) => (
-                    <div key={d.id} className="flex justify-between gap-2"><dt className="truncate text-ink-500">{d.name}</dt><dd className="font-semibold tabular-nums">{num(perDham[i].get(b.id) ?? 0)}</dd></div>
+                    <div key={d.id} className="flex justify-between gap-2"><dt className="[overflow-wrap:anywhere] text-ink-500">{d.name}</dt><dd className="font-semibold tabular-nums">{num(perDham[i].get(b.id) ?? 0)}</dd></div>
                   ))}
                   {(transit.get(b.id) ?? 0) > 0 && (
                     <Link href={`/availability/on-the-way?book=${b.id}`} className="col-span-2 flex justify-between gap-2 rounded bg-amber-50 px-1"><dt className="text-amber-700">🚚 On the way — details</dt><dd className="font-semibold tabular-nums text-amber-700">{num(transit.get(b.id) ?? 0)}</dd></Link>

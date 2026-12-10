@@ -137,7 +137,7 @@ export function ResetPasswordForm({ id }: { id: string }) {
             <input name="password" aria-label="New password" placeholder="New password (6+ characters)" className="field-input py-2 text-sm" autoComplete="off" />
             {s.fieldErrors?.password && <p className="text-xs text-red-700">{s.fieldErrors.password}</p>}
           </div>
-          <SubmitButton variant="secondary" size="sm">Reset Password</SubmitButton>
+          <SubmitButton variant="secondary" size="sm" noCancel>Reset Password</SubmitButton>
         </>
       )}
     </ActionForm>

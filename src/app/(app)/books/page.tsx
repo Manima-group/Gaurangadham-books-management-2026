@@ -1,3 +1,4 @@
+import { EditPanel } from "@/components/edit-panel";
 import { Paged } from "@/components/paged";
 import { desc, eq } from "drizzle-orm";
 import { db, schema } from "@/db";
@@ -56,13 +57,12 @@ export default async function BooksPage() {
                       <button className="btn-secondary btn-sm">{b.isActive ? "Mark as Inactive" : "Mark as Active"}</button>
                     </form>
                   </div>
-                  <details className="mt-2">
-                    <summary className="tap cursor-pointer text-sm font-semibold text-brand-700 hover:text-brand-800 hover:underline">Edit details</summary>
-                    <div className="mt-3 space-y-3 rounded-xl bg-stone-50 p-3">
-                      <BookForm book={b} />
+                  <EditPanel label="Edit details" title={`Edit “${b.title}”`}>
+                    <BookForm book={b} />
+                    <div className="border-t border-stone-200 pt-3">
                       <DeleteButton action={deleteBook} id={b.id} label="Delete book" confirm={`Delete "${b.title}"?`} />
                     </div>
-                  </details>
+                  </EditPanel>
                 </li>
               ))}
             </Paged>

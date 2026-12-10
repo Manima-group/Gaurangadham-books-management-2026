@@ -140,7 +140,7 @@ export function SalesForm({
                 <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-brand-50 text-lg font-bold text-brand-700 ring-1 ring-brand-100">📍</span>
                 <button type="button" onClick={() => setOpen(isOpen ? -1 : vi)} className="min-w-0 flex-1 text-left" aria-expanded={isOpen}>
                   <p className="text-xs font-semibold uppercase tracking-wide text-ink-500">Place {vi + 1}</p>
-                  <p className="truncate font-display text-base font-bold text-ink-900">{v.name || "Where did you distribute?"}</p>
+                  <p className="[overflow-wrap:anywhere] font-display text-base font-bold text-ink-900">{v.name || "Where did you distribute?"}</p>
                   <p className="text-xs text-ink-500">{placeQty} book{placeQty === 1 ? "" : "s"} · {rupees(placeAmt)}</p>
                 </button>
                 {venues.length > 1 && (
@@ -209,7 +209,7 @@ export function SalesForm({
                       <li key={b.id} className="flex items-center gap-3 py-2.5">
                         <BookCover title={b.title} url={b.coverUrl} size={30} />
                         <div className="min-w-0 flex-1">
-                          <p className="line-clamp-2 text-sm font-semibold leading-snug">{b.title}</p>
+                          <p className="text-sm font-semibold leading-snug [overflow-wrap:anywhere]">{b.title}</p>
                           <p className={`text-xs ${err ? "font-semibold text-red-700" : "text-ink-500"}`}>
                             {b.language} · {rupees(b.pricePaise)} · <b className={left(b) < 0 ? "text-red-700" : "text-ink-700"}>{left(b)} left</b>
                           </p>

@@ -55,7 +55,7 @@ export function DeleteButton({
             <input type="hidden" name="id" value={id} />
             {extra && Object.entries(extra).map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}
             <span className="text-sm font-semibold text-red-900">{confirm}</span>
-            <SubmitButton variant="danger" size="sm" pending="Deleting…">Yes, delete</SubmitButton>
+            <SubmitButton variant="danger" size="sm" pending="Deleting…" noCancel>Yes, delete</SubmitButton>
             <button type="button" onClick={() => setAsking(false)} className="btn-secondary btn-sm">Cancel</button>
           </form>
         </PendingProvider>

@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import type { Tone } from "@/lib/terms";
 import { REPORT_STATUS, MONEY_STATUS } from "@/lib/terms";
 import { HelpTip } from "./helptip";
-import { PopoverDetails } from "./popover";
+import { CloseDetails, PopoverDetails } from "./popover";
 export { HelpTip };
 
 const TONES: Record<Tone, string> = {
@@ -72,7 +72,8 @@ function PageHelp({ doHere, next }: { doHere?: ReactNode; next?: ReactNode }) {
       >
         <span aria-hidden className="text-sm leading-none">ⓘ</span> Help
       </summary>
-      <div className="absolute inset-x-0 top-full z-40 mt-2 max-w-xl rounded-2xl border border-stone-200 bg-white p-4 text-sm leading-relaxed text-ink-700 shadow-lift">
+      <div className="absolute inset-x-0 top-full z-40 mt-2 max-w-xl rounded-2xl border border-stone-200 bg-white p-4 pr-11 text-sm leading-relaxed text-ink-700 shadow-lift">
+        <CloseDetails className="absolute right-2 top-2 flex h-8 w-8 cursor-pointer items-center justify-center rounded-full text-lg leading-none text-ink-500 transition hover:bg-stone-100 hover:text-ink-900 active:scale-90" />
         {doHere && (
           <p>
             <span className="font-semibold text-ink-900">What to do here: </span>
@@ -115,11 +116,16 @@ export function Section({
         {icon && <span aria-hidden className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-stone-100 text-lg">{icon}</span>}
         <span className="min-w-0 flex-1">
           <span className="block font-display text-[15px] font-bold text-ink-900">{title}</span>
-          {hint && <span className="block truncate text-xs text-ink-500">{hint}</span>}
+          {hint && <span className="block [overflow-wrap:anywhere] text-xs text-ink-500">{hint}</span>}
         </span>
         <span aria-hidden className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-stone-100 text-ink-500 transition group-hover:bg-brand-50 group-hover:text-brand-700 group-open:rotate-180">▾</span>
       </summary>
-      <div className="border-t border-stone-100 px-4 py-4 sm:px-5">{children}</div>
+      <div className="border-t border-stone-100 px-4 py-4 sm:px-5">
+        {children}
+        <div className="-mb-1 mt-3 flex justify-end">
+          <CloseDetails label="Close ▴" />
+        </div>
+      </div>
     </details>
   );
 }

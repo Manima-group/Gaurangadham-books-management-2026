@@ -1,4 +1,5 @@
 import { Paged } from "@/components/paged";
+import { EditPanel } from "@/components/edit-panel";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
@@ -118,7 +119,7 @@ export default async function StallPage({ params }: { params: Promise<{ id: stri
               <tbody>{stock.map((b) => <tr key={b.book_id}><td>{b.title}</td><td className="text-right">{b.contributed}</td><td className="text-right">{b.sold}</td><td className="text-right">{b.left}</td></tr>)}</tbody></table>
           )}
           {contribs.length > 0 && (
-            <details className="mt-3"><summary className="tap cursor-pointer text-sm font-semibold text-brand-700 hover:text-brand-800 hover:underline">Who gave what ({contribs.length})</summary>
+            <EditPanel className="mt-3" label={<>Who gave what ({contribs.length})</>}>
               <ul className="mt-2 space-y-1 text-sm">
                 {contribs.map((c) => (
                   <li key={c.id} className="flex flex-wrap items-center gap-2">
@@ -132,7 +133,7 @@ export default async function StallPage({ params }: { params: Promise<{ id: stri
                   </li>
                 ))}
               </ul>
-            </details>
+            </EditPanel>
           )}
         </Card>
 
@@ -184,10 +185,10 @@ export default async function StallPage({ params }: { params: Promise<{ id: stri
             {xfers.length > 0 && <p className="mt-2 text-sm text-purple-800">Books changing owner: {xfers.map((t) => `${t.qty} × ${titleOf.get(t.bookId)} from ${nameOf.get(t.fromUserId)} to ${nameOf.get(t.toUserId)}`).join("; ")}.</p>}
             {s.closingNote && <p className="mt-2 text-sm text-ink-600">Note: {s.closingNote}</p>}
             {closingPhase && acc.coordinator && (
-              <details className="mt-3"><summary className="tap cursor-pointer text-sm font-semibold text-brand-700 hover:text-brand-800 hover:underline">Change take-home copies</summary>
+              <EditPanel className="mt-3" label="Change take-home copies">
                 <div className="mt-2"><AllocationEditForm stallId={id} rows={alloc.map((a) => ({ userId: a.userId, bookId: a.bookId, takeHome: a.takeHome }))}
                   books={counts.map((c) => ({ id: c.bookId, title: titleOf.get(c.bookId) ?? "", remaining: c.remaining }))} owners={owners} /></div>
-              </details>
+              </EditPanel>
             )}
             <div className="mt-3 border-t border-stone-100 pt-3">
               <p className="mb-2 text-sm font-semibold">Confirmations</p>

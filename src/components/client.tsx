@@ -4,6 +4,7 @@ import { createContext, startTransition, useContext, useEffect, useRef, useState
 import { useFormStatus } from "react-dom";
 import type { ActionState } from "@/lib/action";
 import { toast } from "./toast";
+import { PanelCancel, usePanel } from "./edit-panel";
 
 const PendingCtx = createContext(false);
 
@@ -59,9 +60,12 @@ export function SubmitButton({
   name,
   value,
   size,
+  noCancel,
 }: {
   children: ReactNode;
   pending?: string;
+  /** Don't add the panel's Cancel next to this button (e.g. a second form in the same panel). */
+  noCancel?: boolean;
   variant?: "primary" | "secondary" | "danger" | "success" | "warn";
   className?: string;
   name?: string;
@@ -71,23 +75,32 @@ export function SubmitButton({
   const ctx = useContext(PendingCtx);
   const { pending: fsPending } = useFormStatus();
   const isPending = ctx || fsPending;
-  return (
+  const panel = usePanel();
+  const button = (
     <button
-      type="submit"
-      name={name}
-      value={value}
-      disabled={isPending}
-      className={`btn-${variant} ${size === "sm" ? "btn-sm" : ""} ${className}`}
-    >
-      {isPending ? (
-        <>
-          <span className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" aria-hidden />
-          {pending ?? "Please wait…"}
-        </>
-      ) : (
-        children
-      )}
-    </button>
+        type="submit"
+        name={name}
+        value={value}
+        disabled={isPending}
+        className={`btn-${variant} ${size === "sm" ? "btn-sm" : ""} ${className}`}
+      >
+        {isPending ? (
+          <>
+            <span className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" aria-hidden />
+            {pending ?? "Please wait…"}
+          </>
+        ) : (
+          children
+        )}
+      </button>
+  );
+  // Inside an edit panel, Cancel sits right next to Save.
+  if (!panel || noCancel) return button;
+  return (
+    <span className="inline-flex flex-wrap items-center gap-2">
+      {button}
+      <PanelCancel size={size} />
+    </span>
   );
 }
 
@@ -122,8 +135,12 @@ export function ActionForm({
 }) {
   const { state, onSubmit, pending } = useFormAction(action);
   const formRef = useRef<HTMLFormElement>(null);
+  const panel = usePanel();
   useEffect(() => {
-    if (state.status === "success" && resetOnSuccess) formRef.current?.reset();
+    if (state.status !== "success") return;
+    if (resetOnSuccess) formRef.current?.reset();
+    panel?.saved(); // a saved edit panel closes by itself
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state.at, state.status, resetOnSuccess]);
   return (
     <>

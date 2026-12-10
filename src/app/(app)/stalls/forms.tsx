@@ -1,5 +1,6 @@
 "use client";
 
+import { EditPanel } from "@/components/edit-panel";
 import { useMemo, useState } from "react";
 import {
   approveClosing, cancelStall, checkSettlement, confirmAllocation, confirmContribution, contribute, createStall, editAllocation,
@@ -96,7 +97,7 @@ export function ContributeForm({ stallId, books, owners, isCoordinator, me }: {
             <ul className="scroll-panel scroll-panel-sm divide-y divide-stone-100 rounded-xl ring-1 ring-stone-200">
               {books.map((b) => (
                 <li key={b.id} className="flex items-center gap-3 px-3 py-2">
-                  <div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold">{b.title}</p><p className="text-xs text-ink-500">{b.language}{owner === me ? ` · ${b.free} free` : ""}</p></div>
+                  <div className="min-w-0 flex-1"><p className="[overflow-wrap:anywhere] text-sm font-semibold">{b.title}</p><p className="text-xs text-ink-500">{b.language}{owner === me ? ` · ${b.free} free` : ""}</p></div>
                   <input name={`qty_${b.id}`} inputMode="numeric" aria-label={`Copies of ${b.title}`} className={`field-input w-20 text-center ${s.fieldErrors?.[`qty_${b.id}`] ? "border-red-500" : ""}`} placeholder="0" data-testid={`contrib-${b.id}`} />
                 </li>
               ))}
@@ -125,14 +126,13 @@ export function SmallAction({ action, fields, label, variant = "secondary", pend
 
 export function CancelForm({ stallId }: { stallId: number }) {
   return (
-    <details>
-      <summary className="tap cursor-pointer text-sm font-semibold text-red-700 hover:text-red-800 hover:underline">Cancel this stall</summary>
-      <ActionForm action={cancelStall} className="mt-2 space-y-2">
+    <EditPanel label="Cancel this stall" tone="danger" className="">
+      <ActionForm action={cancelStall} className="space-y-2">
         <input type="hidden" name="stallId" value={stallId} />
         <Field label="Reason" htmlFor="cancel-reason" optional><input id="cancel-reason" name="reason" className="field-input" /></Field>
         <SubmitButton size="sm" variant="danger" pending="Cancelling…">Cancel Stall</SubmitButton>
       </ActionForm>
-    </details>
+    </EditPanel>
   );
 }
 
@@ -153,7 +153,7 @@ export function QuickSellForm({ stallId, books, recipients, me }: {
           <ul className="scroll-panel scroll-panel-sm divide-y divide-stone-100 rounded-xl ring-1 ring-stone-200">
             {books.map((b) => (
               <li key={b.id} className="flex items-center gap-2 px-3 py-2">
-                <div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold">{b.title}</p><p className="text-xs text-ink-500">{rupees(b.price)} · {b.left} left</p></div>
+                <div className="min-w-0 flex-1"><p className="[overflow-wrap:anywhere] text-sm font-semibold">{b.title}</p><p className="text-xs text-ink-500">{rupees(b.price)} · {b.left} left</p></div>
                 <button type="button" aria-label={`One less ${b.title}`} className="h-11 w-11 rounded-xl border border-stone-300 bg-white text-xl font-bold disabled:opacity-30" disabled={!(q[b.id] > 0)} onClick={() => setQ((x) => ({ ...x, [b.id]: Math.max((x[b.id] ?? 0) - 1, 0) }))}>−</button>
                 <input name={`sell_${b.id}`} value={q[b.id] ?? ""} readOnly aria-label={`Copies of ${b.title}`} className={`field-input w-14 text-center ${s.fieldErrors?.[`sell_${b.id}`] ? "border-red-500" : ""}`} placeholder="0" data-testid={`sell-${b.id}`} />
                 <button type="button" aria-label={`One more ${b.title}`} className="h-11 w-11 rounded-xl border border-stone-300 bg-white text-xl font-bold disabled:opacity-30" disabled={(q[b.id] ?? 0) >= b.left} onClick={() => setQ((x) => ({ ...x, [b.id]: Math.min((x[b.id] ?? 0) + 1, b.left) }))} data-testid={`plus-${b.id}`}>+</button>
@@ -193,15 +193,14 @@ export function QuickSellForm({ stallId, books, recipients, me }: {
 
 export function UndoSaleForm({ stallId, saleId }: { stallId: number; saleId: number }) {
   return (
-    <details className="inline-block">
-      <summary className="tap cursor-pointer text-xs font-semibold text-red-700 hover:text-red-800 hover:underline" data-testid={`undo-${saleId}`}>Undo</summary>
-      <ActionForm action={reverseSale} className="mt-1 flex gap-1">
+    <EditPanel label="Undo" tone="danger" inline className="" testId={`undo-${saleId}`}>
+      <ActionForm action={reverseSale} className="flex flex-wrap gap-1">
         <input type="hidden" name="stallId" value={stallId} />
         <input type="hidden" name="saleId" value={saleId} />
         <input name="reason" className="field-input py-1 text-xs" placeholder="Reason" aria-label="Reason for undo" />
         <SubmitButton size="sm" variant="danger" pending="…">Undo sale</SubmitButton>
       </ActionForm>
-    </details>
+    </EditPanel>
   );
 }
 

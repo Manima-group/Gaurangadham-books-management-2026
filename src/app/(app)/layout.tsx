@@ -66,8 +66,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           <Link href="/dashboard" className="flex min-w-0 items-center gap-2.5 px-1">
             <BrandMark size={40} />
             <span className="min-w-0 leading-tight">
-              <span className="block truncate font-display text-[15px] font-bold text-ink-900">{APP_NAME}</span>
-              <span className="block truncate text-[11px] text-ink-500">{APP_TAGLINE}</span>
+              <span className="block font-display text-[15px] font-bold leading-tight text-ink-900">{APP_NAME}</span>
+              <span className="mt-0.5 block text-[11px] leading-tight text-ink-500">{APP_TAGLINE}</span>
             </span>
           </Link>
         }
@@ -86,8 +86,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             <MobileMenu items={items} badges={badges}>{account}{credit}</MobileMenu>
             <BrandMark size={34} className="hidden min-[360px]:block lg:hidden" />
             <div className="min-w-0">
-              <p className="truncate font-display text-[15px] font-bold text-ink-900">Hare Krishna, {u.selfName.split(" ")[0]} 🙏</p>
-              <p className="truncate text-xs font-medium text-ink-500">
+              <p className="[overflow-wrap:anywhere] font-display text-[15px] font-bold text-ink-900">Hare Krishna, {u.selfName.split(" ")[0]} 🙏</p>
+              <p className="[overflow-wrap:anywhere] text-xs font-medium text-ink-500">
                 {u.readOnly ? "Darshan Sevak 👁" : roleLabel(u)}{u.isCoSevak ? " (Co-Sevak 🛠)" : ""} · {place}
               </p>
             </div>
