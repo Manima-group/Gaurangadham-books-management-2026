@@ -5,9 +5,10 @@ import { availabilityScope, onTheWayFor } from "@/lib/availability";
 import { allBooks, allDhams } from "@/lib/lookups";
 import { num } from "@/lib/format";
 import { PageHeader, StatCard } from "@/components/ui";
+import { withQuery } from "@/components/tabs";
 import { OnTheWayList } from "../on-the-way-list";
 
-type SP = { book?: string; dham?: string };
+type SP = { book?: string; dham?: string; kind?: string };
 
 /** Books on the way: every batch sent but not yet confirmed, book by book. */
 export default async function OnTheWayPage({ searchParams }: { searchParams: Promise<SP> }) {
@@ -23,10 +24,13 @@ export default async function OnTheWayPage({ searchParams }: { searchParams: Pro
     allBooks(),
     allDhams(),
   ]);
-  const ways = bookId ? all.filter((w) => w.lines.some((l) => l.bookId === bookId)) : all;
+  const kind = sp.kind === "central" || sp.kind === "dham" || sp.kind === "returns" ? sp.kind : null;
+  const byBook = bookId ? all.filter((w) => w.lines.some((l) => l.bookId === bookId)) : all;
+  const ways = kind ? byBook.filter((w) => w.kind === kind) : byBook;
+  const href = (k?: string) => withQuery("/availability/on-the-way", { book: sp.book, dham: sp.dham, kind: k });
   const book = books.find((b) => b.id === bookId);
   const dhamName = new Map(dhams.map((d) => [d.id, d.name]));
-  const sum = (k: string) => ways.filter((w) => w.kind === k).reduce((a, w) => a + (bookId ? w.lines.filter((l) => l.bookId === bookId).reduce((b, l) => b + l.qty, 0) : w.qty), 0);
+  const sum = (k: string) => byBook.filter((w) => w.kind === k).reduce((a, w) => a + (bookId ? w.lines.filter((l) => l.bookId === bookId).reduce((b, l) => b + l.qty, 0) : w.qty), 0);
   return (
     <>
       <PageHeader
@@ -36,15 +40,15 @@ export default async function OnTheWayPage({ searchParams }: { searchParams: Pro
         next="The receiver counts the books and confirms. Only then are they added to their shelf."
       />
       <div className="mb-4 grid grid-cols-3 gap-3">
-        <StatCard label="From Central to Dhams" value={num(sum("central"))} tone="amber" icon="🏬" />
-        <StatCard label="Between Dhams" value={num(sum("dham"))} tone="blue" icon="🛕" />
-        <StatCard label="Back to Central" value={num(sum("returns"))} tone="purple" icon="↩️" />
+        <StatCard label="From Central to Dhams" value={num(sum("central"))} tone="amber" icon="🏬" href={href("central")} hint={kind === "central" ? "Showing only these" : "Tap to see only these"} />
+        <StatCard label="Between Dhams" value={num(sum("dham"))} tone="blue" icon="🛕" href={href("dham")} hint={kind === "dham" ? "Showing only these" : "Tap to see only these"} />
+        <StatCard label="Back to Central" value={num(sum("returns"))} tone="purple" icon="↩️" href={href("returns")} hint={kind === "returns" ? "Showing only these" : "Tap to see only these"} />
       </div>
       <OnTheWayList
         ways={ways}
         dhamName={dhamName}
         bookId={bookId}
-        more={(bookId || dhamId) ? <Link href="/availability/on-the-way" className="btn-secondary btn-sm">Show all books</Link> : undefined}
+        more={(bookId || dhamId || kind) ? <Link href="/availability/on-the-way" className="btn-secondary btn-sm">Show all books</Link> : undefined}
       />
     </>
   );

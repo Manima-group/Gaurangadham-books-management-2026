@@ -1,12 +1,13 @@
 import Link from "next/link";
 import type { AppUser } from "@/lib/session";
 import { contactStats, INTERESTS } from "@/lib/outreach";
-import { num } from "@/lib/format";
+import { num, todayIST } from "@/lib/format";
 import { StatCard } from "@/components/ui";
 
 /** Contact Collection Sevak home: four counts, interest totals, one big button. */
 export async function ContactDashboard({ user }: { user: AppUser }) {
   const s = await contactStats(user, {}, true);
+  const today = todayIST();
   return (
     <div className="space-y-5">
       <div>
@@ -18,8 +19,8 @@ export async function ContactDashboard({ user }: { user: AppUser }) {
       </Link>
       <div className="grid grid-cols-3 gap-3">
         <StatCard label="Total collected" value={num(s.total)} href="/contacts/mine" />
-        <StatCard label="Today" value={num(s.today)} tone="blue" href="/contacts/mine" />
-        <StatCard label="This month" value={num(s.month)} tone="purple" href="/contacts/mine" />
+        <StatCard label="Today" value={num(s.today)} tone="blue" href={`/contacts/mine?from=${today}&to=${today}`} />
+        <StatCard label="This month" value={num(s.month)} tone="purple" href={`/contacts/mine?from=${today.slice(0, 8)}01&to=${today}`} />
       </div>
       <section className="rounded-2xl border border-stone-200/80 bg-white p-4 shadow-card">
         <h2 className="mb-3 font-display text-base font-bold text-ink-900">Interested in</h2>

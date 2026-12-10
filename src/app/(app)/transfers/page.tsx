@@ -2,6 +2,7 @@ import { Paged } from "@/components/paged";
 import Link from "next/link";
 import { db, schema } from "@/db";
 import { requireUser, type AppUser } from "@/lib/session";
+import { availabilityScope, onTheWayFor } from "@/lib/availability";
 import { fromHolderOf, holderNames, IN_TRANSIT, listTransfers, needsMe, OPEN, ref, remainingOf, approvedOf, toHolderOf, type Transfer } from "@/lib/transfers";
 import { fmtDateTime, num } from "@/lib/format";
 import { TRANSFER_STATUS } from "@/lib/terms";
@@ -38,12 +39,18 @@ export default async function TransfersPage({ searchParams }: { searchParams: Pr
   if (tab === "outgoing") rows = all.filter((t) => side(u, t).ask);
   if (tab === "transit") rows = all.filter(inTransit);
   if (tab !== "overview") {
-    if (sp.status && TRANSFER_STATUS[sp.status]) rows = rows.filter((t) => t.status === sp.status || (sp.status === "completed" && t.status === "received"));
+    if (sp.status === "open") rows = rows.filter((t) => ["requested", "approved", "accepted"].includes(t.status));
+    else if (sp.status === "problem") rows = rows.filter((t) => t.status === "disputed" || t.status === "partially_received");
+    else if (sp.status && TRANSFER_STATUS[sp.status]) rows = rows.filter((t) => t.status === sp.status || (sp.status === "completed" && t.status === "received"));
     if (sp.book) rows = rows.filter((t) => linesOf(t.id).some((l) => l.bookId === Number(sp.book)));
     if (q) rows = rows.filter((t) => `${ref(t.id)} ${name(fromHolderOf(t))} ${name(toHolderOf(t))}`.toLowerCase().includes(q));
   }
   const inTransitQty = all.filter(inTransit).reduce((a, t) => a + linesOf(t.id).reduce((b, l) => b + remainingOf(t, l), 0), 0);
   const base = "/transfers";
+  // Central dispatches and end-of-drive returns are also "on the way" but are not Books Transfers.
+  const avail = availabilityScope(u);
+  const others = u.role === "devotee" ? [] : (await onTheWayFor(u.isCentral ? null : avail.dhamIds, u)).filter((w) => w.kind !== "dham");
+  const otherQty = others.reduce((a, w) => a + w.qty, 0);
   const canRequest = u.role !== "devotee" || u.canSeeAvailability;
 
   return (
@@ -63,10 +70,17 @@ export default async function TransfersPage({ searchParams }: { searchParams: Pr
 
       <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatCard icon="⏳" label="Waiting for you" value={num(mine.length)} tone={mine.length ? "amber" : "gray"} href={withQuery(base, { tab: "overview" })} hint="Approve, send or receive" />
-        <StatCard icon="📨" label="Open requests" value={num(all.filter((t) => ["requested", "approved", "accepted"].includes(t.status)).length)} tone="blue" href={withQuery(base, { tab: "history", status: "requested" })} />
+        <StatCard icon="📨" label="Open requests" value={num(all.filter((t) => ["requested", "approved", "accepted"].includes(t.status)).length)} tone="blue" href={withQuery(base, { tab: "history", status: "open" })} hint="Asked, approved or being prepared" />
         <StatCard icon="🚚" label="Copies on the way" value={num(inTransitQty)} tone="amber" href={withQuery(base, { tab: "transit" })} hint={`${all.filter(inTransit).length} transfers`} />
-        <StatCard icon="⚠️" label="Disputed / partly received" value={num(all.filter((t) => t.status === "disputed" || t.status === "partially_received").length)} tone="red" href={withQuery(base, { tab: "history", status: "disputed" })} />
+        <StatCard icon="⚠️" label="Disputed / partly received" value={num(all.filter((t) => t.status === "disputed" || t.status === "partially_received").length)} tone="red" href={withQuery(base, { tab: "history", status: "problem" })} hint="Tap: check and reconcile" />
       </div>
+
+      {otherQty > 0 && (
+        <p className="mb-3 rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-900 ring-1 ring-amber-200" data-testid="other-transit">
+          🚚 {num(otherQty)} more copies are on the way from the Central Store or back to Central. They are not Books Transfers, so they are not counted here.{" "}
+          <Link href="/availability/on-the-way" className="font-semibold underline">See every batch on the way</Link>
+        </p>
+      )}
 
       <TabLinks
         label="Books Transfer sections"
@@ -97,6 +111,8 @@ export default async function TransfersPage({ searchParams }: { searchParams: Pr
             Status
             <select name="status" defaultValue={sp.status ?? ""} className="field-input mt-1">
               <option value="">Any status</option>
+              <option value="open">Open (not yet sent)</option>
+              <option value="problem">Disputed or partly received</option>
               {Object.entries(TRANSFER_STATUS).filter(([k]) => k !== "received").map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
             </select>
           </label>
