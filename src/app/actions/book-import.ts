@@ -49,6 +49,7 @@ export async function importBooks(fd: FormData): Promise<ImportResult> {
       await tx.execute(sql`select pg_advisory_xact_lock(hashtext('book-import'))`); // one import at a time
       const rows = checkRows(raw, await tx.select({ id: schema.book.id, sku: schema.book.sku, title: schema.book.title, language: schema.book.language, pricePaise: schema.book.pricePaise, size: schema.book.size }).from(schema.book));
       if (rows.some((r) => r.action === "error")) return { ok: false as const, error: "Some rows have problems. Please fix them in the file and upload it again.", rows };
+      if (rows.some((r) => r.action === "choose")) return { ok: false as const, error: "Some books look like books already in the app. Choose “Update” or “Add as new” for each of them.", rows };
       const receipts: { bookId: number; qty: number; title: string; source: "temple_store" | "external_central" }[] = [];
       let added = 0, updated = 0, priceChanged = 0;
       for (const r of rows) {
