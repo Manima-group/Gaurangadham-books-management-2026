@@ -11,8 +11,8 @@ import { auth, hashPassword } from "@/lib/auth";
 import { fail, fromZod, ok, type ActionState } from "@/lib/action";
 import { requireApproved, requireUser } from "@/lib/session";
 import { dhamManagers, logActivity, notify } from "@/lib/activity";
-import { canManageAccess, clientIp, INVITE_DAYS, inviteContext, ipHash, newToken, qrNeedsApproval, RATE } from "@/lib/registration";
-import { qrJoinAccess } from "@/lib/qr-access";
+import { canManageAccess, clientIp, INVITE_DAYS, inviteContext, ipHash, newDevoteeDefaults, newToken, qrNeedsApproval, RATE } from "@/lib/registration";
+import { newDevoteeAccess, qrJoinAccess } from "@/lib/qr-access";
 
 /* ---------------- Invites (Sector Sevak / Chakra Sevak) ---------------- */
 
@@ -88,6 +88,7 @@ export async function registerDevotee(_: ActionState, fd: FormData): Promise<Act
   // Chakra Sevak switch, read on the server at sign-up time. OFF (default): access at once.
   const needsApproval = await qrNeedsApproval();
   const access = qrJoinAccess(needsApproval);
+  const extra = newDevoteeAccess(!needsApproval, await newDevoteeDefaults());
   const id = randomUUID();
   const email = `m${d.phone}@users.gaurangadham.local`;
   const password = await hashPassword(d.password);
@@ -102,7 +103,7 @@ export async function registerDevotee(_: ActionState, fd: FormData): Promise<Act
         dhamId: ctx.dham.id, // from the invite on the server — never from the form
         phone: d.phone,
         ...access,
-        canViewDhamSales: false,
+        ...extra,
         registeredVia: ctx.invite.id,
         addedBy: ctx.invite.createdBy,
       });
@@ -121,6 +122,7 @@ export async function registerDevotee(_: ActionState, fd: FormData): Promise<Act
   } else {
     await audit(id, id, "approval", "pending", "approved", "Joined by QR — approval switch OFF");
     await audit(id, id, "book_distribution", "off", "on", "Joined by QR — approval switch OFF");
+    if (extra.canViewDhamSales) await audit(id, id, "dham_sales_view", "off", "on", "Joined by QR — new devotee default");
     await logActivity(id, `${d.name} joined ${ctx.dham.name} with the QR — Book Distribution and Contacts on`, { dhamId: ctx.dham.id });
     await notify(await dhamManagers(ctx.dham.id, true), "New devotee joined", `${d.name} joined ${ctx.dham.name} with the QR. Send books to start distribution.`, "/people");
   }
@@ -145,6 +147,7 @@ export async function reviewRegistrations(_: ActionState, fd: FormData): Promise
   const reason = String(fd.get("reason") || "").trim() || null;
   const grantDistribute = fd.get("grantDistribute") === "on";
   const grantDhamSales = fd.get("grantDhamSales") === "on";
+  const defaults = await newDevoteeDefaults(); // Book Availability is the Chakra Sevak's default, never the reviewer's choice
   if (!ids.length) return fail("Please choose at least one person.");
   if (decision === "rejected" && (!reason || reason.length < 3)) return fail("Please write the reason for not approving.", undefined, { reason: "Reason needed" });
   const people = await db.select().from(schema.user).where(inArray(schema.user.id, ids));
@@ -159,7 +162,7 @@ export async function reviewRegistrations(_: ActionState, fd: FormData): Promise
         reviewedBy: u.id,
         reviewedAt: new Date(),
         reviewNote: reason,
-        ...(decision === "approved" ? { canDistributeBooks: grantDistribute, canViewDhamSales: grantDhamSales } : {}),
+        ...(decision === "approved" ? { canDistributeBooks: grantDistribute, canViewDhamSales: grantDhamSales, canSeeAvailability: defaults.availability } : {}),
       })
       .where(and(eq(schema.user.id, p.id), eq(schema.user.approvalStatus, "pending")))
       .returning({ id: schema.user.id });
@@ -258,4 +261,23 @@ export async function setQrApproval(_: ActionState, fd: FormData): Promise<Actio
   return ok(on
     ? "Approval ON — new QR sign-ups wait for the Sector Sevak."
     : "Approval OFF — new QR sign-ups get Contacts and Book Distribution at once.");
+}
+
+/* ---------------- Chakra Sevak setting: access new devotees get once approved ---------------- */
+
+export async function setNewDevoteeDefault(_: ActionState, fd: FormData): Promise<ActionState> {
+  const u = await requireUser("admin");
+  const which = fd.get("which");
+  if (which !== "dham_sales" && which !== "availability") return fail("Unknown setting.");
+  const on = fd.get("value") === "on";
+  const [org] = await db.select({ id: schema.organization.id }).from(schema.organization).limit(1);
+  if (!org) return fail("Organisation not set up yet.", "Finish step 1 of Setup first.");
+  await db.update(schema.organization)
+    .set(which === "dham_sales" ? { newDevoteeDhamSales: on } : { newDevoteeAvailability: on })
+    .where(eq(schema.organization.id, org.id));
+  const label = which === "dham_sales" ? "Dham Sales View" : "Book Availability";
+  await logActivity(u.id, `${u.name} set new devotees to get ${label}: ${on ? "ON" : "OFF"}`, {});
+  revalidatePath("/people/requests");
+  revalidatePath("/people");
+  return ok(`New devotees will ${on ? "get" : "not get"} ${label} when they are approved.`, "People who already joined are not changed.");
 }

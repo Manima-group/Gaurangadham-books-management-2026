@@ -47,3 +47,17 @@ At most 5 icons, chosen from what the person may open (rest stays in ☰ menu):
 - Approved, no Book Distribution: Home · Outreach · Contacts · (Dham Sales) · Profile
 - With Book Distribution: Home · Sales · Books · Money · Outreach
 - Sevaks / Contact Collection Sevaks: unchanged.
+
+## New-devotee default access (Chakra Sevak setting)
+On **Registration Requests** the Chakra Sevak sets what every **new** devotee gets once approved:
+
+| Permission | Default | Why |
+|---|---|---|
+| Dham Sales View | **ON** | Own-Dham totals only, no devotee names |
+| Book Availability | **OFF** | Shows other devotees' mobile numbers and lets them request books |
+
+- Applies when a devotee joins by QR with approval OFF (access at once), when a Sector Sevak approves a request (the Dham Sales box is pre-ticked to match the setting; Book Availability follows the Chakra Sevak's setting), and when a Sevak adds a devotee by hand (the Chakra Sevak's Book Availability box is pre-ticked to match).
+- Pending registrations get nothing until approved.
+- People who already joined are not changed. The Sector Sevak can still turn Dham Sales View off for one person; Book Availability still needs Book Distribution.
+- Only a Chakra Sevak can change the setting (server-checked); every change is written to Activity History.
+- Test: `python3 e2e/new_devotee_defaults.py` (local demo2 DB, port 3100).

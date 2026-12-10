@@ -44,6 +44,7 @@ def toggle(m, name, perm, reason=""):
     if reason: f.locator("input[name=reason]").fill(reason)
     f.locator("button[type=submit]").click()
 
+q("update organization set new_devotee_dham_sales = false, new_devotee_availability = false")  # this suite checks the "nothing by default" flow
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path="/opt/pw-browsers/chromium-1243/chrome-linux64/chrome")
     m = login(b, "9000000002", "manager123")

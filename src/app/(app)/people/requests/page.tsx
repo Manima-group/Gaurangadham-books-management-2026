@@ -6,8 +6,8 @@ import { requireUser } from "@/lib/session";
 import { allDhams } from "@/lib/lookups";
 import { Badge, Card, EmptyState, PageHeader } from "@/components/ui";
 import { ReviewForm } from "../access-forms";
-import { QrModeCard } from "../qr-mode";
-import { qrNeedsApproval } from "@/lib/registration";
+import { NewDevoteeAccessCard, QrModeCard } from "../qr-mode";
+import { newDevoteeDefaults, qrNeedsApproval } from "@/lib/registration";
 
 const fmt = (d: Date) => new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" }).format(d);
 const PERM = { approval: "Registration", book_distribution: "Book Distribution", dham_sales_view: "Dham Sales View", central_store: "Central Store Sevak" } as const;
@@ -19,6 +19,7 @@ export default async function RequestsPage({ searchParams }: { searchParams: Pro
   if (u.role !== "admin") c.push(eq(schema.user.dhamId, u.dhamId ?? -1));
   if (q) c.push(sql`(${schema.user.name} ilike ${"%" + q + "%"} or ${schema.user.phone} like ${"%" + q.replace(/\D/g, "") + "%"})`);
   const [pending, dhams, needsApproval] = await Promise.all([db.select().from(schema.user).where(and(...c)).orderBy(desc(schema.user.createdAt)).limit(200), allDhams(), qrNeedsApproval()]);
+  const defaults = await newDevoteeDefaults();
   const dn = new Map(dhams.map((d) => [d.id, d.name]));
   // Possible duplicates: an existing (non-pending) devotee with the same name in the same Dham. Accounts are never merged.
   const names = [...new Set(pending.map((p) => p.name.toLowerCase()))];
@@ -50,6 +51,7 @@ export default async function RequestsPage({ searchParams }: { searchParams: Pro
         actions={<Link href="/people/registration" className="btn-secondary btn-sm">Registration QR</Link>}
       />
       <QrModeCard on={needsApproval} canSwitch={u.role === "admin"} />
+      <NewDevoteeAccessCard dhamSales={defaults.dhamSales} availability={defaults.availability} canSwitch={u.role === "admin"} />
       <div className="grid gap-4 lg:grid-cols-5">
         <Card title={`Waiting for approval (${pending.length})`} className="lg:col-span-3">
           <form className="mb-3 flex gap-2" role="search">
@@ -59,7 +61,7 @@ export default async function RequestsPage({ searchParams }: { searchParams: Pro
           {pending.length === 0 ? (
             <EmptyState icon="✅" title={q ? "No request matches." : "No one is waiting."}>New registrations from your QR show here.</EmptyState>
           ) : (
-            <ReviewForm people={pending.map((p) => ({ id: p.id, name: p.name, phone: p.phone, dham: dn.get(p.dhamId ?? -1) ?? "—", when: fmt(p.createdAt), dup: dupKey.has(`${p.name.toLowerCase()}|${p.dhamId}`) }))} />
+            <ReviewForm people={pending.map((p) => ({ id: p.id, name: p.name, phone: p.phone, dham: dn.get(p.dhamId ?? -1) ?? "—", when: fmt(p.createdAt), dup: dupKey.has(`${p.name.toLowerCase()}|${p.dhamId}`) }))} defaultDhamSales={defaults.dhamSales} />
           )}
         </Card>
         <Card title="Recent access changes" subtitle="Who changed what, and why" className="lg:col-span-2 lg:self-start">

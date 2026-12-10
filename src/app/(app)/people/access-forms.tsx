@@ -34,7 +34,7 @@ export function InviteForm({ dhams, isAdmin, ownDham }: { dhams: { id: number; n
   );
 }
 
-export function ReviewForm({ people }: { people: { id: string; name: string; phone: string | null; dham: string; when: string; dup: boolean }[] }) {
+export function ReviewForm({ people, defaultDhamSales = false }: { people: { id: string; name: string; phone: string | null; dham: string; when: string; dup: boolean }[]; defaultDhamSales?: boolean }) {
   const [sel, setSel] = useState<string[]>([]);
   const [decision, setDecision] = useState<"approve" | "reject">("approve");
   const all = sel.length === people.length && people.length > 0;
@@ -65,9 +65,9 @@ export function ReviewForm({ people }: { people: { id: string; name: string; pho
           </fieldset>
           {decision === "approve" ? (
             <div className="space-y-1.5 rounded-xl bg-stone-50 p-3 text-sm">
-              <p className="font-semibold">Also give (optional — off unless you tick):</p>
+              <p className="font-semibold">Also give:</p>
               <label className="flex items-center gap-2"><input type="checkbox" name="grantDistribute" data-testid="grant-distribute" /> Book Distribution</label>
-              <label className="flex items-center gap-2"><input type="checkbox" name="grantDhamSales" data-testid="grant-dhamsales" /> Dham Sales View (read-only totals of own Dham)</label>
+              <label className="flex items-center gap-2"><input type="checkbox" name="grantDhamSales" data-testid="grant-dhamsales" defaultChecked={defaultDhamSales} /> Dham Sales View (read-only totals of own Dham)</label>
             </div>
           ) : (
             <Field label="Reason" htmlFor="reason" error={s.fieldErrors?.reason} help="The person sees this reason.">
