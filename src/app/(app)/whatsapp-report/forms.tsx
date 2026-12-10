@@ -1,8 +1,93 @@
 "use client";
 
-import { saveWhatsappSettings, sendWhatsappTest, setWhatsappRecipient } from "@/app/actions/whatsapp-report";
+import { useMemo, useState } from "react";
+import {
+  addWhatsappRecipient, removeWhatsappRecipient, saveWhatsappSettings, sendWhatsappTest, setWhatsappRecipient, updateWhatsappRecipient,
+} from "@/app/actions/whatsapp-report";
 import { ActionForm, SubmitButton } from "@/components/client";
+import { DeleteButton } from "@/components/delete";
 import { Field } from "@/components/ui";
+
+type Dham = { id: number; name: string };
+export type Pickable = { id: string; name: string; role: string; dham: string | null; dhamId: number | null; phone: string };
+
+const REPORTS = [
+  { v: "dham", label: "One Dham (dham_daily_sales)" },
+  { v: "all", label: "All Dhams (all_dhams_daily_sales)" },
+];
+
+/** Add any person from the people list, choosing their report (template) and, for one Dham, which Dham. */
+export function AddRecipientForm({ people, dhams }: { people: Pickable[]; dhams: Dham[] }) {
+  const [q, setQ] = useState("");
+  const [userId, setUserId] = useState("");
+  const [report, setReport] = useState("dham");
+  const [dhamId, setDhamId] = useState("");
+  const shown = useMemo(() => {
+    const t = q.trim().toLowerCase();
+    return t ? people.filter((p) => `${p.name} ${p.phone} ${p.dham ?? ""} ${p.role}`.toLowerCase().includes(t)) : people;
+  }, [q, people]);
+  const pick = (id: string) => {
+    setUserId(id);
+    const p = people.find((x) => x.id === id);
+    if (p?.dhamId) setDhamId(String(p.dhamId));
+  };
+  return (
+    <ActionForm action={addWhatsappRecipient}>
+      {(st) => (
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label="Find a person" htmlFor="waFind" help={`${shown.length} of ${people.length} people with a phone number`}>
+            <input id="waFind" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Name, phone or Dham" className="field-input" data-testid="wa-find" />
+          </Field>
+          <Field label="Person" htmlFor="waUser" error={st.fieldErrors?.userId}>
+            <select id="waUser" name="userId" value={userId} onChange={(e) => pick(e.target.value)} className="field-input" data-testid="wa-user">
+              <option value="">Choose…</option>
+              {shown.map((p) => <option key={p.id} value={p.id}>{p.name} · {p.role}{p.dham ? ` · ${p.dham}` : ""} · {p.phone}</option>)}
+            </select>
+          </Field>
+          <Field label="Report (template)" htmlFor="waReport">
+            <select id="waReport" name="report" value={report} onChange={(e) => setReport(e.target.value)} className="field-input" data-testid="wa-report">
+              {REPORTS.map((r) => <option key={r.v} value={r.v}>{r.label}</option>)}
+            </select>
+          </Field>
+          {report === "dham" && (
+            <Field label="Which Dham" htmlFor="waDham">
+              <select id="waDham" name="dhamId" value={dhamId} onChange={(e) => setDhamId(e.target.value)} className="field-input" data-testid="wa-dham">
+                <option value="">Choose…</option>
+                {dhams.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
+              </select>
+            </Field>
+          )}
+          <div className="sm:col-span-2"><SubmitButton pending="Adding…">Add to WhatsApp report</SubmitButton></div>
+        </div>
+      )}
+    </ActionForm>
+  );
+}
+
+/** Change a person's report and Dham in the list. */
+export function ChoiceForm({ userId, report, dhamId, dhams }: { userId: string; report: "dham" | "all"; dhamId: number | null; dhams: Dham[] }) {
+  const [r, setR] = useState<string>(report);
+  return (
+    <ActionForm action={updateWhatsappRecipient} className="flex flex-wrap items-center gap-2" resetOnSuccess={false}>
+      <input type="hidden" name="userId" value={userId} />
+      <select name="report" value={r} onChange={(e) => setR(e.target.value)} className="field-input w-auto py-1.5 text-sm" aria-label="Report">
+        <option value="dham">One Dham</option>
+        <option value="all">All Dhams</option>
+      </select>
+      {r === "dham" && (
+        <select name="dhamId" defaultValue={dhamId ?? ""} className="field-input w-auto py-1.5 text-sm" aria-label="Dham">
+          <option value="">Choose Dham…</option>
+          {dhams.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
+        </select>
+      )}
+      <SubmitButton size="sm" variant="secondary" pending="…">Save</SubmitButton>
+    </ActionForm>
+  );
+}
+
+export function RemoveRecipient({ userId, name }: { userId: string; name: string }) {
+  return <DeleteButton action={removeWhatsappRecipient} id={userId} label="Remove" confirm={`Remove ${name} from the WhatsApp report?`} />;
+}
 
 type S = { isEnabled: boolean; appName: string; sendTime: string; reportDay: string; dhamTemplate: string; allTemplate: string; templateLang: string };
 
@@ -32,10 +117,10 @@ export function SettingsForm({ s }: { s: S }) {
           <Field label="Template language code" htmlFor="templateLang" error={st.fieldErrors?.templateLang} help="As chosen in WhatsApp Manager: en = English, en_US = English (US).">
             <input id="templateLang" name="templateLang" defaultValue={s.templateLang} className="field-input" />
           </Field>
-          <Field label="Sector Sevak template name" htmlFor="dhamTemplate" error={st.fieldErrors?.dhamTemplate}>
+          <Field label="One Dham template name" htmlFor="dhamTemplate" error={st.fieldErrors?.dhamTemplate}>
             <input id="dhamTemplate" name="dhamTemplate" defaultValue={s.dhamTemplate} className="field-input" />
           </Field>
-          <Field label="Chakra Sevak template name" htmlFor="allTemplate" error={st.fieldErrors?.allTemplate}>
+          <Field label="All Dhams template name" htmlFor="allTemplate" error={st.fieldErrors?.allTemplate}>
             <input id="allTemplate" name="allTemplate" defaultValue={s.allTemplate} className="field-input" />
           </Field>
           <div className="sm:col-span-2"><SubmitButton pending="Saving…">Save settings</SubmitButton></div>

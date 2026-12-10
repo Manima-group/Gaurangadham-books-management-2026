@@ -292,9 +292,19 @@ export function nowISTTime(d = new Date()) {
   return new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(d);
 }
 
-export type Recipient = { id: number; userId: string; name: string; phone: string | null; role: string; dhamId: number | null };
+export type Recipient = {
+  id: number; userId: string; name: string; phone: string | null; role: string;
+  /** Person's own Dham. */ userDhamId: number | null;
+  report: "dham" | "all" | null; dhamId: number | null;
+};
 
-/** Active recipients who are still active Sector Sevaks (own Dham) or Chakra Sevaks (all Dhams). */
+/** Which report a recipient gets: their chosen template and Dham, or (older rows) by role. */
+export function reportOf(r: Pick<Recipient, "role" | "userDhamId" | "report" | "dhamId">): { report: "dham" | "all"; dhamId: number | null } {
+  const report = r.report ?? (r.role === "admin" ? "all" : "dham");
+  return { report, dhamId: report === "all" ? null : r.dhamId ?? r.userDhamId };
+}
+
+/** Recipients that are ON and whose person is still active. Anyone in the app can be one. */
 export async function activeRecipients(): Promise<Recipient[]> {
   return db
     .select({
@@ -303,21 +313,28 @@ export async function activeRecipients(): Promise<Recipient[]> {
       name: schema.user.name,
       phone: schema.user.phone,
       role: schema.user.role,
-      dhamId: schema.user.dhamId,
+      userDhamId: schema.user.dhamId,
+      report: schema.whatsappRecipient.report,
+      dhamId: schema.whatsappRecipient.dhamId,
     })
     .from(schema.whatsappRecipient)
     .innerJoin(schema.user, eq(schema.user.id, schema.whatsappRecipient.userId))
-    .where(and(eq(schema.whatsappRecipient.isActive, true), eq(schema.user.isActive, true), inArray(schema.user.role, ["admin", "manager"])));
+    .where(and(eq(schema.whatsappRecipient.isActive, true), eq(schema.user.isActive, true)));
 }
 
-/** Template name and values a recipient gets for a day: Chakra Sevak = all Dhams, Sector Sevak = own Dham. */
-export async function messageFor(r: Pick<Recipient, "role" | "dhamId">, date: string, s: Pick<WaSettings, "dhamTemplate" | "allTemplate" | "appName">, cache: { all?: DhamDay[] } = {}) {
+/** Template name and values for one report choice: "all" = all Dhams, "dham" = that one Dham. */
+export async function messageFor(
+  choice: { report: "dham" | "all"; dhamId: number | null },
+  date: string,
+  s: Pick<WaSettings, "dhamTemplate" | "allTemplate" | "appName">,
+  cache: { all?: DhamDay[] } = {},
+) {
   cache.all ??= await dhamDayFigures(date);
-  if (r.role === "admin") {
+  if (choice.report === "all") {
     const params = allParams(cache.all, date, s.appName);
     return { template: s.allTemplate, params, preview: fillTemplate(ALL_TEMPLATE_TEXT, params) };
   }
-  const own = cache.all.find((f) => f.dhamId === r.dhamId);
+  const own = cache.all.find((f) => f.dhamId === choice.dhamId);
   if (!own) return null;
   const params = dhamParams(own, date, s.appName);
   return { template: s.dhamTemplate, params, preview: fillTemplate(DHAM_TEMPLATE_TEXT, params) };
@@ -330,9 +347,9 @@ export async function sendDailyReports(date: string, opts: { dryRun?: boolean; o
   const cache: { all?: DhamDay[] } = {};
   const results: { name: string; ok: boolean; info: string; preview?: string }[] = [];
   for (const r of recipients) {
-    const m = await messageFor(r, date, s, cache);
-    if (!m) { results.push({ name: r.name, ok: false, info: "No active Dham for this Sector Sevak." }); continue; }
-    if (!r.phone) { results.push({ name: r.name, ok: false, info: "No phone number saved for this Sevak." }); continue; }
+    const m = await messageFor(reportOf(r), date, s, cache);
+    if (!m) { results.push({ name: r.name, ok: false, info: "No active Dham chosen for this person." }); continue; }
+    if (!r.phone) { results.push({ name: r.name, ok: false, info: "No phone number saved for this person." }); continue; }
     if (opts.dryRun) { results.push({ name: r.name, ok: true, info: "dry run", preview: m.preview }); continue; }
     const res = await sendTemplate(r.phone, m.template, s.templateLang, m.params);
     await db.update(schema.whatsappRecipient)
