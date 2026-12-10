@@ -1,4 +1,4 @@
-import { PagedTable } from "@/components/paged";
+import { Paged } from "@/components/paged";
 import { and, asc, eq, isNotNull } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { requireUser } from "@/lib/session";
@@ -6,7 +6,7 @@ import { fmtDate, fmtDateTime, todayIST } from "@/lib/format";
 import { ROLE_LABEL } from "@/lib/terms";
 import { getSettings, messageFor, reportDateFor, reportOf, waPhone, whatsappConfigured } from "@/lib/whatsapp-report";
 import { Alert, Badge, Card, PageHeader } from "@/components/ui";
-import { AddRecipientForm, ChoiceForm, RecipientForm, RemoveRecipient, SettingsForm, TestForm, type Pickable } from "./forms";
+import { AddPeople, RecipientRow, SettingsForm, type Pickable, type Row } from "./forms";
 
 /** Chakra Sevak / Admin: when the daily WhatsApp report goes out, who gets it and which report, and a preview. */
 export default async function WhatsappReportPage() {
@@ -38,6 +38,16 @@ export default async function WhatsappReportPage() {
   const pickable: Pickable[] = everyone
     .filter((p) => !inList.has(p.id))
     .map((p) => ({ id: p.id, name: p.name, role: ROLE_LABEL[p.role], dham: p.dham, dhamId: p.dhamId, phone: `+${waPhone(p.phone!)}` }));
+
+  const rows: Row[] = list.map((r) => {
+    const c = reportOf(r);
+    return {
+      id: r.userId, name: r.name, role: ROLE_LABEL[r.role], phone: r.phone ? `+${waPhone(r.phone)}` : "No phone",
+      dhamId: r.userDhamId, dham: r.userDhamId ? dhamName.get(r.userDhamId) ?? null : null,
+      on: r.on, report: c.report, reportDhamId: c.dhamId, personActive: r.personActive,
+      lastSentAt: r.lastSentAt ? fmtDateTime(r.lastSentAt) : null, lastResult: r.lastResult,
+    };
+  });
 
   const cache = {};
   const firstDham = dhams[0];
@@ -75,43 +85,18 @@ export default async function WhatsappReportPage() {
         </Card>
       </div>
 
-      <Card title="Add a person" subtitle="Anyone in the people list who has a phone number: Chakra Sevak, Sector Sevak or devotee." className="mt-4">
-        <AddRecipientForm people={pickable} dhams={dhams} />
-      </Card>
-
-      <Card title={`Who gets the report (${list.length})`} className="mt-4">
-        {list.length === 0 ? <p className="text-sm text-ink-500">No one yet. Add a person above.</p> : (
-          <PagedTable tableClass="data-table" testId="wa-recipients" pageSize={10} label="people"
-            head={<tr><th>Person</th><th>WhatsApp</th><th>Report (template)</th><th>Status</th><th></th></tr>}>
-            {list.map((r) => {
-              const c = reportOf(r);
-              return (
-                <tr key={r.userId}>
-                  <td>
-                    <p className="font-semibold">{r.name}</p>
-                    <p className="text-xs text-ink-500">{ROLE_LABEL[r.role]}{r.userDhamId && dhamName.get(r.userDhamId) ? ` · ${dhamName.get(r.userDhamId)}` : ""}{!r.personActive && " · inactive"}</p>
-                  </td>
-                  <td>{r.phone ? `+${waPhone(r.phone)}` : <span className="text-red-700">No phone</span>}</td>
-                  <td>
-                    <p className="mb-1 text-xs text-ink-500">{c.report === "all" ? "All Dhams" : c.dhamId && dhamName.get(c.dhamId) ? dhamName.get(c.dhamId) : <span className="text-red-700">No Dham chosen</span>}</p>
-                    <ChoiceForm userId={r.userId} report={c.report} dhamId={c.dhamId} dhams={dhams} />
-                  </td>
-                  <td>
-                    <Badge tone={r.on ? "green" : "gray"}>{r.on ? "ON" : "OFF"}</Badge>
-                    {r.lastSentAt && <p className="text-xs text-ink-500">Last sent {fmtDateTime(r.lastSentAt)}</p>}
-                    {r.on && r.lastResult && r.lastResult !== "ok" && <p className="text-xs text-red-700">{r.lastResult}</p>}
-                  </td>
-                  <td className="space-x-2 whitespace-nowrap">
-                    <RecipientForm userId={r.userId} on={r.on} />
-                    {r.on && connected && <TestForm userId={r.userId} />}
-                    <RemoveRecipient userId={r.userId} name={r.name} />
-                  </td>
-                </tr>
-              );
-            })}
-          </PagedTable>
-        )}
-      </Card>
+      <div className="mt-4 space-y-4" data-testid="wa-people-section">
+        <Card title="Add a person" subtitle="Chakra Sevak, Sector Sevak or devotee: anyone with a phone number.">
+          <AddPeople people={pickable} dhams={dhams} />
+        </Card>
+        <Card title={`Who gets the report (${rows.length})`} subtitle={`${rows.filter((r) => r.on).length} ON · changes save at once`}>
+          {rows.length === 0 ? <p className="py-6 text-center text-sm text-ink-500">No one yet. Search on the left and tap “+ Add”.</p> : (
+            <Paged as="ul" className="divide-y divide-stone-100" pageSize={10} label="people" height="lg" testId="wa-recipients">
+              {rows.map((r) => <RecipientRow key={r.id} r={r} dhams={dhams} connected={connected} />)}
+            </Paged>
+          )}
+        </Card>
+      </div>
 
       <h2 className="mb-2 mt-6 text-sm font-semibold text-ink-700">Preview with {fmtDate(day)} figures</h2>
       <div className="grid gap-4 lg:grid-cols-2">
