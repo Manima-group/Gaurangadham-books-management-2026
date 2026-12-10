@@ -1,3 +1,4 @@
+import { Paged } from "@/components/paged";
 import Link from "next/link";
 import { and, eq } from "drizzle-orm";
 import { db, schema } from "@/db";
@@ -50,7 +51,7 @@ export default async function PendingPage({ searchParams }: { searchParams: Prom
           ) : notSent.length === 0 ? (
             <p className="py-3 text-sm text-ink-500">✅ Everyone has submitted their report for this day.</p>
           ) : (
-            <ul className="divide-y divide-stone-100">
+            <Paged as="ul" className="divide-y divide-stone-100" pageSize={10} label="devotees">
               {notSent.map((d) => (
                 <li key={d.id} className="flex items-center justify-between gap-2 py-2.5">
                   <div>
@@ -60,7 +61,7 @@ export default async function PendingPage({ searchParams }: { searchParams: Prom
                   {d.phone && <a href={`tel:${d.phone}`} className="btn-secondary btn-sm">📞 Call</a>}
                 </li>
               ))}
-            </ul>
+            </Paged>
           )}
           {needFix.length > 0 && (
             <div className="mt-4 border-t border-stone-100 pt-3">
@@ -75,7 +76,7 @@ export default async function PendingPage({ searchParams }: { searchParams: Prom
           {owing.length === 0 ? (
             <p className="py-3 text-sm text-ink-500">✅ No money is pending.</p>
           ) : (
-            <ul className="divide-y divide-stone-100">
+            <Paged as="ul" className="divide-y divide-stone-100" pageSize={10} label="devotees">
               {owing.map((b) => (
                 <li key={b.id} className="flex items-center justify-between gap-2 py-2.5">
                   <div>
@@ -88,7 +89,7 @@ export default async function PendingPage({ searchParams }: { searchParams: Prom
                   </div>
                 </li>
               ))}
-            </ul>
+            </Paged>
           )}
         </Card>
       </div>

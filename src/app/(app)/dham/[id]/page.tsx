@@ -1,3 +1,4 @@
+import { Paged, PagedTable } from "@/components/paged";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/session";
@@ -98,7 +99,7 @@ async function Devotees({ id, base, sp }: { id: number; base: string; sp: SP }) 
       ) : (
         <>
           {/* Phones: one tappable card per devotee */}
-          <ul className="space-y-2 md:hidden">
+          <Paged as="ul" className="space-y-2 md:hidden" pageSize={20} label="devotees">
             {res.rows.map((d) => (
               <li key={d.id}>
                 <Link href={withQuery(`${base}/devotee/${d.id}`, { ret })} data-testid="devotee-row" className="block rounded-xl border border-stone-200/80 p-3 transition hover:border-brand-300 hover:bg-brand-50/40">
@@ -116,42 +117,37 @@ async function Devotees({ id, base, sp }: { id: number; base: string; sp: SP }) 
                 </Link>
               </li>
             ))}
-          </ul>
+          </Paged>
           {/* Larger screens: table */}
-          <div className="hidden overflow-x-auto md:block">
-            <table className="w-full text-sm">
-              <thead className="text-left text-xs text-ink-500">
-                <tr className="border-b border-stone-200">
-                  <th className="py-2 pr-3">Devotee</th>
-                  <th className="px-2 text-right">Given</th>
-                  <th className="px-2 text-right">Sold</th>
-                  <th className="px-2 text-right">Returned</th>
-                  <th className="px-2 text-right">Left</th>
-                  <th className="px-2 text-right">Sales amount</th>
-                  <th className="pl-2">Last sale</th>
-                </tr>
-              </thead>
-              <tbody>
-                {res.rows.map((d) => {
-                  const href = withQuery(`${base}/devotee/${d.id}`, { ret });
-                  return (
-                    <tr key={d.id} className="border-b border-stone-100 hover:bg-brand-50/30">
-                      <td className="py-2.5 pr-3">
-                        <Link href={href} data-testid="devotee-row" className="font-semibold text-brand-700 hover:underline">{d.name}</Link>
-                        {d.role === "manager" && <> <Badge tone="blue">Sector Sevak</Badge></>}
-                        {d.phone && <span className="block text-xs text-ink-500">{d.phone}</span>}
-                      </td>
-                      <td className="px-2 text-right tabular-nums">{num(d.allocated)}</td>
-                      <td className="px-2 text-right tabular-nums">{num(d.sold)}{d.pendingSold ? <span className="block text-[11px] text-amber-700">+{num(d.pendingSold)} waiting</span> : null}</td>
-                      <td className="px-2 text-right tabular-nums" title={d.damaged ? `${d.damaged} damaged / lost` : undefined}>{num(d.returned + d.damaged)}</td>
-                      <td className="px-2 text-right font-bold tabular-nums text-brand-700">{num(d.remaining)}</td>
-                      <td className="px-2 text-right tabular-nums">{inr(d.amount)}</td>
-                      <td className="pl-2 text-ink-600">{d.lastSale ? fmtDate(d.lastSale) : "—"}</td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+          <div className="hidden md:block">
+            <PagedTable tableClass="w-full text-sm" headClass="text-left text-xs text-ink-500" head={<><tr className="border-b border-stone-200">
+                    <th className="py-2 pr-3">Devotee</th>
+                    <th className="px-2 text-right">Given</th>
+                    <th className="px-2 text-right">Sold</th>
+                    <th className="px-2 text-right">Returned</th>
+                    <th className="px-2 text-right">Left</th>
+                    <th className="px-2 text-right">Sales amount</th>
+                    <th className="pl-2">Last sale</th>
+                  </tr></>} pageSize={20} label="devotees">
+              {res.rows.map((d) => {
+                    const href = withQuery(`${base}/devotee/${d.id}`, { ret });
+                    return (
+                      <tr key={d.id} className="border-b border-stone-100 hover:bg-brand-50/30">
+                        <td className="py-2.5 pr-3">
+                          <Link href={href} data-testid="devotee-row" className="font-semibold text-brand-700 hover:underline">{d.name}</Link>
+                          {d.role === "manager" && <> <Badge tone="blue">Sector Sevak</Badge></>}
+                          {d.phone && <span className="block text-xs text-ink-500">{d.phone}</span>}
+                        </td>
+                        <td className="px-2 text-right tabular-nums">{num(d.allocated)}</td>
+                        <td className="px-2 text-right tabular-nums">{num(d.sold)}{d.pendingSold ? <span className="block text-[11px] text-amber-700">+{num(d.pendingSold)} waiting</span> : null}</td>
+                        <td className="px-2 text-right tabular-nums" title={d.damaged ? `${d.damaged} damaged / lost` : undefined}>{num(d.returned + d.damaged)}</td>
+                        <td className="px-2 text-right font-bold tabular-nums text-brand-700">{num(d.remaining)}</td>
+                        <td className="px-2 text-right tabular-nums">{inr(d.amount)}</td>
+                        <td className="pl-2 text-ink-600">{d.lastSale ? fmtDate(d.lastSale) : "—"}</td>
+                      </tr>
+                    );
+                  })}
+            </PagedTable>
           </div>
           <p className="mt-2 text-[11px] text-ink-500">Sold and amount count approved reports. Returned includes damaged / lost copies. Left = given − sold − returned.</p>
         </>
@@ -168,10 +164,7 @@ async function Inventory({ id }: { id: number }) {
       {rows.length === 0 ? (
         <EmptyState icon="📦" title="No books have reached this Dham yet.">Assign books from Book Stock → Assign to Dham.</EmptyState>
       ) : (
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[640px] text-sm">
-            <thead className="text-left text-xs text-ink-500">
-              <tr className="border-b border-stone-200">
+        <PagedTable tableClass="w-full min-w-[640px] text-sm" headClass="text-left text-xs text-ink-500" head={<><tr className="border-b border-stone-200">
                 <th className="py-2 pr-3">Book</th>
                 <th className="px-2 text-right">Received</th>
                 <th className="px-2 text-right">On shelf</th>
@@ -180,10 +173,8 @@ async function Inventory({ id }: { id: number }) {
                 <th className="px-2 text-right">Sold</th>
                 <th className="px-2 text-right">Returned</th>
                 <th className="pl-2 text-right">Damaged</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((b) => (
+              </tr></>} pageSize={15} label="books">
+          {rows.map((b) => (
                 <tr key={b.id} className="border-b border-stone-100">
                   <td className="py-2.5 pr-3 font-medium">{b.title} <span className="text-ink-500">({b.language})</span> <Badge tone={b.size === "big" ? "purple" : "blue"}>{b.size === "big" ? "Big" : "Small"}</Badge></td>
                   <td className="px-2 text-right tabular-nums">{num(b.received)}</td>
@@ -195,9 +186,7 @@ async function Inventory({ id }: { id: number }) {
                   <td className="pl-2 text-right tabular-nums">{num(b.damaged)}</td>
                 </tr>
               ))}
-            </tbody>
-          </table>
-        </div>
+        </PagedTable>
       )}
     </Card>
   );

@@ -1,15 +1,15 @@
 "use client";
 
 import { useState } from "react";
+import { toast } from "./toast";
 
 /**
  * "Download Report" — Excel and PDF of what the page is showing (same filters).
  * The file is fetched first and saved only if the server really sent that file type; an error
- * is shown on screen instead of being saved as a broken file (a .txt named "pdf").
+ * is shown as a toast instead of being saved as a broken file (a .txt named "pdf").
  */
 export function DownloadReport({ kind, params = {}, label = "Download Report" }: { kind: string; params?: Record<string, string | undefined>; label?: string }) {
   const [busy, setBusy] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
   const url = (format: string) => {
     const s = new URLSearchParams();
     for (const [k, v] of Object.entries(params)) if (v) s.set(k, v);
@@ -22,7 +22,6 @@ export function DownloadReport({ kind, params = {}, label = "Download Report" }:
     e.preventDefault();
     if (busy) return;
     setBusy(format);
-    setError(null);
     try {
       const res = await fetch(url(format), { credentials: "same-origin", cache: "no-store" });
       const type = res.headers.get("content-type") ?? "";
@@ -42,14 +41,14 @@ export function DownloadReport({ kind, params = {}, label = "Download Report" }:
       a.remove();
       setTimeout(() => URL.revokeObjectURL(href), 10_000);
     } catch (err) {
-      setError(err instanceof Error && err.message !== "Failed to fetch" ? err.message : "No internet connection. Please try again when online.");
+      toast({ tone: "error", title: err instanceof Error && err.message !== "Failed to fetch" ? err.message : "No internet connection. Please try again when online." });
     } finally {
       setBusy(null);
     }
   }
 
   return (
-    <div className="space-y-2">
+    <div>
       <div className="flex flex-wrap items-center gap-2" role="group" aria-label={label}>
         <span className="text-sm font-semibold text-ink-700">⬇ {label}:</span>
         <a href={url("xlsx")} onClick={(e) => download(e, "xlsx")} className="btn-secondary btn-sm" aria-busy={busy === "xlsx"} data-testid="dl-xlsx">
@@ -59,7 +58,6 @@ export function DownloadReport({ kind, params = {}, label = "Download Report" }:
           {busy === "pdf" ? "Preparing…" : "📄 PDF"}
         </a>
       </div>
-      {error && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm font-medium text-red-800 ring-1 ring-red-200">⛔ {error}</p>}
     </div>
   );
 }

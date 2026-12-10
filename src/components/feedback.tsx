@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, useTransition } from "react";
 import { createPortal } from "react-dom";
 import { submitFeedback } from "@/app/actions/feedback";
+import { toast } from "./toast";
 import { logoutAction } from "@/app/actions/auth";
 import { FEEDBACK_TAGS, MANIMA_INSTA, MANIMA_PHONE, MANIMA_TEL, RATING_WORD } from "@/lib/feedback";
 import { MANIMA_NAME, MANIMA_SITE, MANIMA_URL } from "@/lib/brand";
@@ -65,7 +66,7 @@ function FeedbackDialog({ mode, reviewUrl, onClose }: { mode: "auto" | "logout";
   const [tags, setTags] = useState<string[]>([]);
   const [comment, setComment] = useState("");
   const [anonymous, setAnonymous] = useState(false);
-  const [error, setError] = useState("");
+  const setError = (m: string) => { if (m) toast({ tone: "error", title: m }); };
   const [done, setDone] = useState(false);
   const [pending, start] = useTransition();
   const [leaving, startLeave] = useTransition();
@@ -167,7 +168,6 @@ function FeedbackDialog({ mode, reviewUrl, onClose }: { mode: "auto" | "logout";
             Send without my name (anonymous)
           </label>
 
-          {error && <p className="mt-3 rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">{error}</p>}
           <button onClick={send} disabled={pending} className="btn-primary mt-4 w-full text-base" data-testid="fb-submit">{pending ? "Sending…" : "Submit feedback"}</button>
           <button onClick={later} disabled={leaving} className="mt-2 w-full py-2 text-sm font-semibold text-ink-500 hover:text-ink-900">
             {mode === "logout" ? (leaving ? "Logging out…" : "Maybe later — just log out") : "Maybe later"}

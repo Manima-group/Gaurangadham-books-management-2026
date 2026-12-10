@@ -1,3 +1,4 @@
+import { Paged } from "@/components/paged";
 import { and, desc, eq, type SQL } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { requireUser } from "@/lib/session";
@@ -36,14 +37,14 @@ export default async function ActivityPage({ searchParams }: { searchParams: Pro
         {rows.length === 0 ? (
           <EmptyState icon="🕘" title="No activity yet.">Actions such as receiving books or approving reports will appear here.</EmptyState>
         ) : (
-          <ol className="space-y-3">
+          <Paged as="ol" className="space-y-3" pageSize={60} label="actions">
             {rows.slice(0, 60).map((a) => (
               <li key={a.id} className="flex gap-3 text-sm">
                 <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-brand-500" aria-hidden />
                 <div><p>{a.action}</p><p className="text-xs text-ink-500">{fmtDateTime(a.createdAt)}</p></div>
               </li>
             ))}
-          </ol>
+          </Paged>
         )}
         <div className="mt-4 flex justify-between">
           {page > 1 ? <a className="btn-secondary btn-sm" href={`?page=${page - 1}${sp.dham ? `&dham=${sp.dham}` : ""}`}>← Newer</a> : <span />}

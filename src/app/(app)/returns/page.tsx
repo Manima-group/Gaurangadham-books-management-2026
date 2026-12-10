@@ -1,3 +1,4 @@
+import { Paged } from "@/components/paged";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { desc, eq, inArray } from "drizzle-orm";
@@ -118,14 +119,14 @@ export default async function ReturnsPage({ searchParams }: { searchParams: Prom
 
       {incoming.length > 0 && (
         <Card title={`Coming back to Central (${incoming.length})`} className="mb-4">
-          <ul className="space-y-4" data-testid="incoming-returns">
+          <Paged as="ul" className="space-y-4" testId="incoming-returns" pageSize={5} label="returns">
             {incoming.map((x) => (
               <li key={x.r.id} id={`confirm-${x.r.id}`} className="scroll-mt-24 rounded-xl p-3 ring-1 ring-stone-200 target:ring-2 target:ring-brand-500">
                 <p className="mb-2 font-semibold">{refRet(x.r.id)} · 🛕 {x.dham} <span className="text-sm font-normal text-ink-500">by {x.by} · {fmtDateTime(x.r.sentAt)}{x.r.reference ? ` · ${x.r.reference}` : ""}</span></p>
                 <ReceiveReturnForm id={x.r.id} lines={linesOf(x.r.id).map((y) => ({ bookId: y.l.bookId, title: `${y.title} (${y.language})`, sent: y.l.qtySent, sentDamaged: y.l.qtySentDamaged }))} />
               </li>
             ))}
-          </ul>
+          </Paged>
         </Card>
       )}
 
@@ -161,7 +162,7 @@ export default async function ReturnsPage({ searchParams }: { searchParams: Prom
 
       {!overview && <Card title="Returns so far">
         {rets.length === 0 ? <EmptyState icon="🗂️" title="No returns yet." /> : (
-          <ul className="space-y-3" data-testid="return-history">
+          <Paged as="ul" className="space-y-3" testId="return-history" pageSize={10} label="returns">
             {rets.map((x) => (
               <li key={x.r.id} className="rounded-xl p-3 ring-1 ring-stone-200">
                 <div className="flex flex-wrap items-center gap-2">
@@ -173,7 +174,7 @@ export default async function ReturnsPage({ searchParams }: { searchParams: Prom
                 {x.r.receiveNote && <p className="text-xs text-ink-500">Note: {x.r.receiveNote}</p>}
               </li>
             ))}
-          </ul>
+          </Paged>
         )}
       </Card>}
     </>

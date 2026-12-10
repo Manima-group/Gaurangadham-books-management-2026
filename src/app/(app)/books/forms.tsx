@@ -64,7 +64,7 @@ export function PricesForm({ books }: { books: Book[] }) {
     <ActionForm action={updatePrices} resetOnSuccess={false}>
       {(s) => (
         <>
-          <ul className="divide-y divide-stone-100">
+          <ul className="scroll-panel divide-y divide-stone-100 pr-1">
             {books.map((b) => (
               <li key={b.id} className="flex items-center justify-between gap-3 py-2.5">
                 <label htmlFor={`price_${b.id}`} className="min-w-0 flex-1">

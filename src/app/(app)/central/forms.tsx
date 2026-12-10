@@ -10,7 +10,7 @@ const key = () => (typeof crypto !== "undefined" && "randomUUID" in crypto ? cry
 
 function QtyList({ books, prefix, s, max }: { books: B[]; prefix: string; s: { fieldErrors?: Record<string, string> }; max?: boolean }) {
   return (
-    <ul className="divide-y divide-stone-100 rounded-xl ring-1 ring-stone-200">
+    <ul className="scroll-panel scroll-panel-sm divide-y divide-stone-100 rounded-xl ring-1 ring-stone-200">
       {books.map((b) => (
         <li key={b.id} className="flex items-center gap-3 px-3 py-2">
           <div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold">{b.title}</p>{max && <p className="text-xs text-ink-500">{b.inCentral ?? 0} in Central</p>}</div>

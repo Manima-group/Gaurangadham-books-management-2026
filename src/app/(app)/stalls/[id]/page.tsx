@@ -1,3 +1,4 @@
+import { Paged } from "@/components/paged";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
@@ -229,7 +230,7 @@ export default async function StallPage({ params }: { params: Promise<{ id: stri
 
         <Card title="Sales" subtitle="Newest first. An undo adds an opposite entry; nothing is deleted." className="lg:col-span-2">
           {sales.length === 0 ? <p className="text-sm text-ink-500">No sales yet.</p> : (
-            <ul className="divide-y divide-stone-100 text-sm" data-testid="stall-sales">
+            <Paged as="ul" className="divide-y divide-stone-100 text-sm" testId="stall-sales" pageSize={10} label="sales" height="sm">
               {sales.map((x) => (
                 <li key={x.id} className={`flex flex-wrap items-center gap-2 py-2 ${x.reversed_by ? "text-ink-400 line-through" : ""}`}>
                   <span className="font-semibold tabular-nums">{inr(x.total_paise)}</span>
@@ -239,7 +240,7 @@ export default async function StallPage({ params }: { params: Promise<{ id: stri
                   {s.status === "active" && !x.reversal_of && !x.reversed_by && (x.operator_id === u.id || acc.coordinator) && <UndoSaleForm stallId={id} saleId={x.id} />}
                 </li>
               ))}
-            </ul>
+            </Paged>
           )}
         </Card>
 

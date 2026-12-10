@@ -1,3 +1,4 @@
+import { Paged } from "@/components/paged";
 import Link from "next/link";
 import { desc, eq } from "drizzle-orm";
 import { db, schema } from "@/db";
@@ -30,7 +31,7 @@ export default async function NotificationsPage() {
         {rows.length === 0 ? (
           <EmptyState icon="🔔" title="No notifications yet.">You'll be told here when something needs your attention.</EmptyState>
         ) : (
-          <ul className="divide-y divide-stone-100">
+          <Paged as="ul" className="divide-y divide-stone-100" pageSize={15} label="notifications" height="lg">
             {rows.map((n) => {
               const body = (
                 <div className={`flex gap-3 py-3 ${n.isRead ? "" : "font-medium"}`}>
@@ -50,7 +51,7 @@ export default async function NotificationsPage() {
                 </li>
               );
             })}
-          </ul>
+          </Paged>
         )}
       </Card>
     </>

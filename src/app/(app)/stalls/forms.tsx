@@ -93,7 +93,7 @@ export function ContributeForm({ stallId, books, owners, isCoordinator, me }: {
           {owner === me && books.length === 0 ? (
             <p className="text-sm text-ink-500">You have no free copies to add.</p>
           ) : (
-            <ul className="divide-y divide-stone-100 rounded-xl ring-1 ring-stone-200">
+            <ul className="scroll-panel scroll-panel-sm divide-y divide-stone-100 rounded-xl ring-1 ring-stone-200">
               {books.map((b) => (
                 <li key={b.id} className="flex items-center gap-3 px-3 py-2">
                   <div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold">{b.title}</p><p className="text-xs text-ink-500">{b.language}{owner === me ? ` · ${b.free} free` : ""}</p></div>
@@ -150,7 +150,7 @@ export function QuickSellForm({ stallId, books, recipients, me }: {
         <>
           <input type="hidden" name="stallId" value={stallId} />
           <input type="hidden" name="clientKey" value={key} />
-          <ul className="divide-y divide-stone-100 rounded-xl ring-1 ring-stone-200">
+          <ul className="scroll-panel scroll-panel-sm divide-y divide-stone-100 rounded-xl ring-1 ring-stone-200">
             {books.map((b) => (
               <li key={b.id} className="flex items-center gap-2 px-3 py-2">
                 <div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold">{b.title}</p><p className="text-xs text-ink-500">{rupees(b.price)} · {b.left} left</p></div>

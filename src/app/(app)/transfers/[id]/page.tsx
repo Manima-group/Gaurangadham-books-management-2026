@@ -1,3 +1,4 @@
+import { Paged } from "@/components/paged";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { and, asc, eq, inArray } from "drizzle-orm";
@@ -155,7 +156,7 @@ export default async function TransferPage({ params }: { params: Promise<{ id: s
         </Card>
 
         <Card title="Who did what">
-          <ol className="space-y-3" data-testid="transfer-timeline">
+          <Paged as="ol" className="space-y-3" testId="transfer-timeline" pageSize={10} label="steps" height="sm">
             {timeline.map((s) => (
               <li key={s.key} className="flex gap-3">
                 <span className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold ${s.bad ? "bg-red-100 text-red-700" : "bg-emerald-100 text-emerald-700"}`}>{s.bad ? "!" : "✓"}</span>
@@ -166,7 +167,7 @@ export default async function TransferPage({ params }: { params: Promise<{ id: s
                 </div>
               </li>
             ))}
-          </ol>
+          </Paged>
           {t.reply && !events.length && <p className="mt-3 rounded-lg bg-stone-50 p-2 text-sm text-ink-700">Message: {t.reply}</p>}
           {u.role !== "devotee" && <Link href={`/transfers/report?view=audit&ref=${t.id}`} className="tap mt-2 text-sm font-semibold text-brand-700 hover:underline">Stock movement audit →</Link>}
         </Card>

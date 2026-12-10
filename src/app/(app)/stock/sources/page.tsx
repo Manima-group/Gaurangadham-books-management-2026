@@ -1,3 +1,4 @@
+import { PagedTable } from "@/components/paged";
 import { sql, type SQL } from "drizzle-orm";
 import { db } from "@/db";
 import { requireUser } from "@/lib/session";
@@ -121,17 +122,18 @@ export default async function SourcesPage({ searchParams }: { searchParams: Prom
         </Card>
         <Card title="By book" subtitle={from || to ? "In the chosen dates" : "All time"}>
           {bookRows.length === 0 ? <EmptyState icon="📚" title="Nothing in this period." /> : (<>
-            <div className="overflow-x-auto"><table className="data-table" data-testid="source-books"><thead><tr><th>Book</th><th>Source</th>
+            <PagedTable tableClass="data-table" testId="source-books" head={<><tr><th>Book</th><th>Source</th>
               <th className="text-right" title={dhamId == null ? "Received from outside" : "Received into this Dham: from Central, Temple Store or another Dham"}>Received</th>
               <th className="text-right">Sold</th>
               <th className="text-right" title={dhamId == null ? "Given back to the Temple Store" : "Sent back at the end of a drive: to Central or the Temple"}>Returned</th>
               {hasLost && <th className="text-right" title="Lost books the devotee paid for (not in Balance)">Lost (paid)</th>}
               {!isSevak && <th className="text-right" title="Passed from one devotee or Dham to another. Still in stock, just with someone else.">Passed on</th>}
-              <th className="text-right" title="Copies right now, including damaged ones">Balance</th></tr></thead>
-              <tbody>{bookRows.map((f, i) => <tr key={i}><td>{f.title}{f.language ? <span className="text-ink-500"> ({f.language})</span> : null}</td><td><Badge tone={TONE[f.source]}>{SOURCE_LABEL[f.source]}</Badge></td>
+              <th className="text-right" title="Copies right now, including damaged ones">Balance</th></tr></>} pageSize={15} label="rows">
+              {bookRows.map((f, i) => <tr key={i}><td>{f.title}{f.language ? <span className="text-ink-500"> ({f.language})</span> : null}</td><td><Badge tone={TONE[f.source]}>{SOURCE_LABEL[f.source]}</Badge></td>
                 <td className="text-right">{num(f.came)}</td><td className="text-right">{num(f.sold)}</td><td className="text-right">{num(f.returned)}</td>{hasLost && <td className="text-right text-red-700">{f.lost ? num(f.lost) : "—"}</td>}{!isSevak && <td className="text-right">{num(f.moved)}</td>}
                 <td className="text-right" data-testid="left-now"><span className="font-bold">{num(bal(`${f.source}:${f.bookId}`))}</span>
-                  {dmg.get(`${f.source}:${f.bookId}`) ? <span className="block text-[11px] font-semibold text-amber-700">incl. {num(dmg.get(`${f.source}:${f.bookId}`)!)} damaged</span> : null}</td></tr>)}</tbody></table></div>
+                  {dmg.get(`${f.source}:${f.bookId}`) ? <span className="block text-[11px] font-semibold text-amber-700">incl. {num(dmg.get(`${f.source}:${f.bookId}`)!)} damaged</span> : null}</td></tr>)}
+            </PagedTable>
             <p className="mt-2 text-xs text-ink-500">Received − Sold − Returned{hasLost ? " − Lost (paid)" : ""} = Balance. Balance includes damaged copies (shown under the number).{!isSevak && " Passed on = handed from one devotee or Dham to another (still in stock)."} Balance is always today; the other columns follow the chosen dates.</p>
           </>)}
         </Card>

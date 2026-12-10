@@ -45,7 +45,7 @@ export function ReviewForm({ people, defaultDhamSales = false }: { people: { id:
           <label className="flex items-center gap-2 text-sm font-semibold">
             <input type="checkbox" checked={all} onChange={(e) => setSel(e.target.checked ? people.map((p) => p.id) : [])} data-testid="select-all" /> Select all ({people.length})
           </label>
-          <ul className="divide-y divide-stone-100 rounded-xl ring-1 ring-stone-200">
+          <ul className="scroll-panel divide-y divide-stone-100 rounded-xl ring-1 ring-stone-200">
             {people.map((p) => (
               <li key={p.id} className="flex items-start gap-3 px-3 py-2.5">
                 <input type="checkbox" name="ids" value={p.id} checked={sel.includes(p.id)} aria-label={`Select ${p.name}`}

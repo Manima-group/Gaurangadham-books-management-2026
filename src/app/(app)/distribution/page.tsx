@@ -1,3 +1,4 @@
+import { Paged } from "@/components/paged";
 import { DownloadReport } from "@/components/download";
 import Link from "next/link";
 import { requireUser } from "@/lib/session";
@@ -92,7 +93,7 @@ export default async function DistributionPage({ searchParams }: { searchParams:
         {books.length === 0 ? (
           <p className="text-sm text-ink-500">No books distributed in this period yet.</p>
         ) : (
-          <ul className="divide-y divide-stone-100">
+          <Paged as="ul" className="divide-y divide-stone-100" pageSize={10} label="rows">
             {books.map((b) => (
               <li key={b.id} className="flex items-center justify-between gap-3 py-2.5">
                 <div className="min-w-0">
@@ -105,7 +106,7 @@ export default async function DistributionPage({ searchParams }: { searchParams:
                 </div>
               </li>
             ))}
-          </ul>
+          </Paged>
         )}
       </Card>
     </>

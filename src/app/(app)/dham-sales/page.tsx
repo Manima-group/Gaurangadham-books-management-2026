@@ -1,3 +1,4 @@
+import { PagedTable } from "@/components/paged";
 import { sql } from "drizzle-orm";
 import { db } from "@/db";
 import { requireApproved } from "@/lib/session";
@@ -40,14 +41,16 @@ export default async function DhamSalesPage({ searchParams }: { searchParams: Pr
       <div className="grid gap-4 lg:grid-cols-2">
         <Card title="By book">
           {byTitle.length === 0 ? <EmptyState icon="📚" title="No approved sales in this period." /> : (
-            <table className="data-table" data-testid="dhamsales-title"><thead><tr><th>Book</th><th className="text-right">Copies</th><th className="text-right">Value</th></tr></thead>
-              <tbody>{byTitle.map((r) => <tr key={r.title}><td>{r.title}</td><td className="text-right">{num(r.qty)}</td><td className="text-right">{inr(r.amount)}</td></tr>)}</tbody></table>
+            <PagedTable tableClass="data-table" testId="dhamsales-title" head={<><tr><th>Book</th><th className="text-right">Copies</th><th className="text-right">Value</th></tr></>} pageSize={10} label="books">
+              {byTitle.map((r) => <tr key={r.title}><td>{r.title}</td><td className="text-right">{num(r.qty)}</td><td className="text-right">{inr(r.amount)}</td></tr>)}
+            </PagedTable>
           )}
         </Card>
         <Card title="By day">
           {byDay.length === 0 ? <EmptyState icon="📅" title="No approved sales in this period." /> : (
-            <table className="data-table"><thead><tr><th>Day</th><th className="text-right">Copies</th><th className="text-right">Value</th></tr></thead>
-              <tbody>{byDay.map((r) => <tr key={r.d}><td>{fmtDate(r.d)}</td><td className="text-right">{num(r.qty)}</td><td className="text-right">{inr(r.amount)}</td></tr>)}</tbody></table>
+            <PagedTable tableClass="data-table" head={<><tr><th>Day</th><th className="text-right">Copies</th><th className="text-right">Value</th></tr></>} pageSize={10} label="days">
+              {byDay.map((r) => <tr key={r.d}><td>{fmtDate(r.d)}</td><td className="text-right">{num(r.qty)}</td><td className="text-right">{inr(r.amount)}</td></tr>)}
+            </PagedTable>
           )}
         </Card>
       </div>
