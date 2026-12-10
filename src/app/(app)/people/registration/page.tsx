@@ -1,3 +1,4 @@
+import { Paged } from "@/components/paged";
 import { requireUser } from "@/lib/session";
 import { activeDhams } from "@/lib/lookups";
 import { baseUrl, inviteLink, invitesFor, qrDataUrl, qrNeedsApproval } from "@/lib/registration";
@@ -32,7 +33,7 @@ export default async function RegistrationPage() {
           {rows.length === 0 ? (
             <EmptyState icon="🔗" title="No active registration QR yet.">Create one on the left.</EmptyState>
           ) : (
-            <ul className="space-y-4">
+            <Paged as="ul" className="space-y-4" pageSize={5} label="links">
               {rows.map(({ inv, dham, link, qr }) => (
                 <li key={inv.id} className="flex flex-col gap-3 rounded-xl p-3 ring-1 ring-stone-200 sm:flex-row" data-testid="invite-row">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -51,7 +52,7 @@ export default async function RegistrationPage() {
                   </div>
                 </li>
               ))}
-            </ul>
+            </Paged>
           )}
         </Card>
       </div>

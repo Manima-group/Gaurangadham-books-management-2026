@@ -1,3 +1,4 @@
+import { PagedTable } from "@/components/paged";
 import Link from "next/link";
 import { devoteeBooks } from "@/lib/devotee";
 import {
@@ -206,10 +207,7 @@ async function SalesTab({ devoteeId, base, sp, books, canOpenReports }: { devote
       {res.rows.length === 0 ? (
         <EmptyState icon="🛍️" title="No sales for these filters.">Try a wider date range or clear the filters.</EmptyState>
       ) : (
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[720px] text-sm">
-            <thead className="text-left text-xs text-ink-500">
-              <tr className="border-b border-stone-200">
+        <PagedTable tableClass="w-full min-w-[720px] text-sm" headClass="text-left text-xs text-ink-500" head={<><tr className="border-b border-stone-200">
                 <th className="py-2 pr-3">Date</th>
                 <th className="px-2">Book</th>
                 <th className="px-2 text-right">Qty</th>
@@ -218,10 +216,8 @@ async function SalesTab({ devoteeId, base, sp, books, canOpenReports }: { devote
                 <th className="px-2">Sold at</th>
                 <th className="px-2">Status</th>
                 <th className="pl-2">Reference</th>
-              </tr>
-            </thead>
-            <tbody>
-              {res.rows.map((x) => (
+              </tr></>} pageSize={50} label="rows">
+          {res.rows.map((x) => (
                 <tr key={x.id} className="border-b border-stone-100" data-testid="sale-row">
                   <td className="whitespace-nowrap py-2.5 pr-3">{fmtDate(x.date)}</td>
                   <td className="px-2 font-medium">{x.book}</td>
@@ -237,9 +233,7 @@ async function SalesTab({ devoteeId, base, sp, books, canOpenReports }: { devote
                   </td>
                 </tr>
               ))}
-            </tbody>
-          </table>
-        </div>
+        </PagedTable>
       )}
       <Pager page={res.page} pages={res.pages} href={pageHref} />
     </Card>

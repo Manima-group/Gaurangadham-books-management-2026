@@ -1,3 +1,4 @@
+import { Paged } from "@/components/paged";
 import Link from "next/link";
 import { and, desc, eq, gte, lte, or, type SQL } from "drizzle-orm";
 import { db, schema } from "@/db";
@@ -81,7 +82,7 @@ export default async function MoneyPage({ searchParams }: { searchParams: Promis
               When devotees submit collected money, it appears here for you to confirm.
             </EmptyState>
           ) : (
-            <ul className="divide-y divide-stone-100">
+            <Paged as="ul" className="divide-y divide-stone-100" pageSize={10} label="submissions">
               {rows.map(({ m: r, name, dham }) => (
                 <li key={r.id} className="py-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
@@ -101,14 +102,14 @@ export default async function MoneyPage({ searchParams }: { searchParams: Promis
                   ) : null}
                 </li>
               ))}
-            </ul>
+            </Paged>
           )}
         </Card>
         <Card id="balances" title="Money position of each devotee" subtitle={<>Collected − submitted = yet to submit<HelpTip>“Collected” comes from daily reports. “Submitted” is what the devotee has handed over (entries sent back as not matching are not counted).</HelpTip></>} className="xl:col-span-2">
           {balances.length === 0 ? (
             <p className="text-sm text-ink-500">No devotees yet.</p>
           ) : (
-            <ul className="divide-y divide-stone-100">
+            <Paged as="ul" className="divide-y divide-stone-100" pageSize={10} label="devotees">
               {balances.map((b) => {
                 const pos = moneyPosition(b.collected, b.submitted);
                 return (
@@ -125,7 +126,7 @@ export default async function MoneyPage({ searchParams }: { searchParams: Promis
                   </li>
                 );
               })}
-            </ul>
+            </Paged>
           )}
         </Card>
       </div>

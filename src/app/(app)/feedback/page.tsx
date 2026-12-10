@@ -1,3 +1,4 @@
+import { Paged } from "@/components/paged";
 import { db, schema } from "@/db";
 import { requireUser } from "@/lib/session";
 import { feedbackRows, feedbackSummary, roleName } from "@/lib/feedback-report";
@@ -66,7 +67,7 @@ export default async function FeedbackPage({ searchParams }: { searchParams: Pro
           <Card title="Experiences" actions={<DownloadReport kind="feedback" label="Download" />}>
             <div className="mb-3"><ChipLinks label="Stars" items={[{ href: "/feedback", label: "All", active: !stars }, ...[5, 4, 3, 2, 1].map((n) => ({ href: `/feedback?stars=${n}`, label: `${n}★`, active: stars === n }))]} /></div>
             {rows.length === 0 ? <p className="text-sm text-ink-500">No feedback with {stars}★.</p> : (
-              <ul className="space-y-2" data-testid="feedback-list">
+              <Paged as="ul" className="space-y-2" testId="feedback-list" pageSize={10} label="responses">
                 {rows.map((r) => (
                   <li key={r.id} className="rounded-xl border border-stone-200/80 p-3">
                     <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-ink-500">
@@ -77,7 +78,7 @@ export default async function FeedbackPage({ searchParams }: { searchParams: Pro
                     {r.comment && <p className="mt-1 whitespace-pre-line text-sm text-ink-900">{r.comment}</p>}
                   </li>
                 ))}
-              </ul>
+              </Paged>
             )}
           </Card>
         </>

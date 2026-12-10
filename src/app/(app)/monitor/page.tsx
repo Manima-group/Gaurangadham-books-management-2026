@@ -1,3 +1,4 @@
+import { Paged, PagedTable } from "@/components/paged";
 import Link from "next/link";
 import { requireUser } from "@/lib/session";
 import { dhamHealth, moneySummary, salesByDay, type Filters } from "@/lib/stats";
@@ -65,7 +66,7 @@ export default async function MonitorPage({ searchParams }: { searchParams: Prom
         <BarChart data={chart.map((d) => ({ label: d.date.slice(8), value: d.amount, sub: `${d.qty} books` }))} format={(n) => inr(n)} />
       </Card>
       <Card title="Dham by Dham">
-        <ul className="space-y-3 md:hidden">
+        <Paged as="ul" className="space-y-3 md:hidden" pageSize={10} label="devotees">
           {health.map((h) => (
             <li key={h.id} className="rounded-xl border border-stone-200/80 p-3">
               <div className="flex items-center justify-between gap-2">
@@ -85,29 +86,26 @@ export default async function MonitorPage({ searchParams }: { searchParams: Prom
               </div>
             </li>
           ))}
-        </ul>
-        <div className="hidden overflow-x-auto md:block">
-          <table className="data-table">
-            <thead><tr><th>Dham</th><th className="text-right">Devotees</th><th className="text-right">Reported today</th><th className="text-right">Sales (approved)</th><th className="text-right">Collected</th><th className="text-right">Submitted</th><th className="text-right">Yet to submit</th><th className="text-right">Waiting review</th><th></th></tr></thead>
-            <tbody>
-              {health.map((h) => (
-                <tr key={h.id}>
-                  <td className="font-semibold">{h.name} {!h.isActive && <Badge>Inactive</Badge>}</td>
-                  <td className="text-right">{h.devotees}</td>
-                  <td className="text-right">{h.reportedToday} / {h.devotees}</td>
-                  <td className="text-right tabular-nums">{inr(h.sales)}</td>
-                  <td className="text-right tabular-nums">{inr(h.collected)}</td>
-                  <td className="text-right tabular-nums">{inr(h.submitted)}</td>
-                  <td className={`text-right tabular-nums ${h.pending ? "font-semibold text-amber-700" : ""}`}>{inr(h.pending)}</td>
-                  <td className="text-right">{h.awaiting ? <Badge tone="red">{h.awaiting}</Badge> : "—"}</td>
-                  <td className="whitespace-nowrap text-right">
-                    <Link href={`/reports?dham=${h.id}`} className="btn-secondary btn-sm">Reports</Link>{" "}
-                    <Link href={`/closing?dham=${h.id}&date=${addDays(today, 0)}`} className="btn-secondary btn-sm">Closing</Link>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+        </Paged>
+        <div className="hidden md:block">
+          <PagedTable tableClass="data-table" head={<><tr><th>Dham</th><th className="text-right">Devotees</th><th className="text-right">Reported today</th><th className="text-right">Sales (approved)</th><th className="text-right">Collected</th><th className="text-right">Submitted</th><th className="text-right">Yet to submit</th><th className="text-right">Waiting review</th><th></th></tr></>} pageSize={15} label="devotees">
+            {health.map((h) => (
+                  <tr key={h.id}>
+                    <td className="font-semibold">{h.name} {!h.isActive && <Badge>Inactive</Badge>}</td>
+                    <td className="text-right">{h.devotees}</td>
+                    <td className="text-right">{h.reportedToday} / {h.devotees}</td>
+                    <td className="text-right tabular-nums">{inr(h.sales)}</td>
+                    <td className="text-right tabular-nums">{inr(h.collected)}</td>
+                    <td className="text-right tabular-nums">{inr(h.submitted)}</td>
+                    <td className={`text-right tabular-nums ${h.pending ? "font-semibold text-amber-700" : ""}`}>{inr(h.pending)}</td>
+                    <td className="text-right">{h.awaiting ? <Badge tone="red">{h.awaiting}</Badge> : "—"}</td>
+                    <td className="whitespace-nowrap text-right">
+                      <Link href={`/reports?dham=${h.id}`} className="btn-secondary btn-sm">Reports</Link>{" "}
+                      <Link href={`/closing?dham=${h.id}&date=${addDays(today, 0)}`} className="btn-secondary btn-sm">Closing</Link>
+                    </td>
+                  </tr>
+                ))}
+          </PagedTable>
         </div>
       </Card>
     </>

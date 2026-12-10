@@ -1,3 +1,4 @@
+import { Paged } from "@/components/paged";
 import { DownloadReport } from "@/components/download";
 import { notFound } from "next/navigation";
 import { eq } from "drizzle-orm";
@@ -132,7 +133,7 @@ export default async function DhamDistribution({
         {books.length === 0 ? (
           <p className="text-sm text-ink-500">No books distributed in this period yet.</p>
         ) : (
-          <ul className="divide-y divide-stone-100">
+          <Paged as="ul" className="divide-y divide-stone-100" pageSize={10} label="rows">
             {books.map((b) => (
               <li key={b.id} className="flex items-center justify-between gap-3 py-2.5">
                 <div className="min-w-0">
@@ -145,7 +146,7 @@ export default async function DhamDistribution({
                 </div>
               </li>
             ))}
-          </ul>
+          </Paged>
         )}
       </Card>
     </>

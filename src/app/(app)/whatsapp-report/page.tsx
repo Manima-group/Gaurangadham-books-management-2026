@@ -1,3 +1,4 @@
+import { PagedTable } from "@/components/paged";
 import { and, asc, eq, inArray } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { requireUser } from "@/lib/session";
@@ -62,11 +63,8 @@ export default async function WhatsappReportPage() {
       </div>
 
       <Card title="Who gets the report" className="mt-4">
-        <div className="overflow-x-auto">
-          <table className="data-table" data-testid="wa-recipients">
-            <thead><tr><th>Sevak</th><th>Gets</th><th>WhatsApp</th><th>Status</th><th></th></tr></thead>
-            <tbody>
-              {people.map((p) => (
+        <PagedTable tableClass="data-table" testId="wa-recipients" head={<><tr><th>Sevak</th><th>Gets</th><th>WhatsApp</th><th>Status</th><th></th></tr></>} pageSize={10} label="people">
+          {people.map((p) => (
                 <tr key={p.id}>
                   <td className="font-semibold">{p.name}{p.isCoSevak && <span className="ml-1 text-xs text-ink-500">(Co-Sevak)</span>}</td>
                   <td>{p.role === "admin" ? "All Dhams" : p.dham ?? "—"}</td>
@@ -82,9 +80,7 @@ export default async function WhatsappReportPage() {
                   </td>
                 </tr>
               ))}
-            </tbody>
-          </table>
-        </div>
+        </PagedTable>
       </Card>
 
       <h2 className="mb-2 mt-6 text-sm font-semibold text-ink-700">Preview with {fmtDate(day)} figures</h2>

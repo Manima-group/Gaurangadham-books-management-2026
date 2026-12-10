@@ -1,3 +1,4 @@
+import { Paged } from "@/components/paged";
 import Link from "next/link";
 import { fmtDateTime } from "@/lib/format";
 import { DUP_LABEL, INTEREST_LABEL, type listContacts } from "@/lib/outreach";
@@ -11,7 +12,7 @@ export function ContactList({ data, base, keep, showCollector }: { data: Data; b
   if (!data.rows.length) return <EmptyState icon="📇" title="No contacts here yet.">Contacts you add appear here.</EmptyState>;
   return (
     <>
-      <ul className="space-y-2" data-testid="contact-list">
+      <Paged as="ul" className="space-y-2" testId="contact-list" pageSize={50} label="contacts">
         {data.rows.map((c) => (
           <li key={c.id}>
             <Link href={`/contacts/${c.id}`} className="block rounded-2xl border border-stone-200/80 bg-white p-3.5 shadow-card transition hover:border-brand-300" data-testid="contact-row">
@@ -30,7 +31,7 @@ export function ContactList({ data, base, keep, showCollector }: { data: Data; b
             </Link>
           </li>
         ))}
-      </ul>
+      </Paged>
       <Pager page={data.page} pages={data.pages} href={(p) => withQuery(base, { ...keep, page: p > 1 ? p : undefined })} />
     </>
   );

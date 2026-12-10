@@ -1,3 +1,4 @@
+import { Paged, PagedTable } from "@/components/paged";
 import { and, desc, eq, gte, lte, type SQL } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { requireUser } from "@/lib/session";
@@ -82,7 +83,7 @@ export default async function HistoryPage({ searchParams }: { searchParams: Prom
           <EmptyState icon="🕘" title="No book movements found.">Try removing some filters. Movements appear when books are received, assigned, sold or returned.</EmptyState>
         ) : (
           <>
-          <ul className="divide-y divide-stone-100 md:hidden">
+          <Paged as="ul" className="divide-y divide-stone-100 md:hidden" pageSize={PAGE} label="movements">
             {rows.slice(0, PAGE).map((r) => (
               <li key={r.id} className="py-3">
                 <div className="flex items-center justify-between gap-2">
@@ -99,24 +100,21 @@ export default async function HistoryPage({ searchParams }: { searchParams: Prom
                 {canUndo(r) && <div className="mt-2"><DeleteButton action={undoMovement} id={r.id} label="Undo" confirm={`Undo ${r.qty} × ${bookName.get(r.bookId) ?? "book"}?`} /></div>}
               </li>
             ))}
-          </ul>
-          <div className="hidden overflow-x-auto md:block">
-            <table className="data-table">
-              <thead><tr><th>Date</th><th>What happened</th><th>Book</th><th className="text-right">Copies</th><th>From → To</th><th>Note</th><th></th></tr></thead>
-              <tbody>
-                {rows.slice(0, PAGE).map((r) => (
-                  <tr key={r.id}>
-                    <td className="whitespace-nowrap">{fmtDate(r.movementDate)}</td>
-                    <td><Badge tone={TONE[r.kind]}>{MOVEMENT_LABEL[r.kind]}</Badge></td>
-                    <td>{bookName.get(r.bookId)}</td>
-                    <td className="text-right font-bold tabular-nums">{num(r.qty)}</td>
-                    <td className="text-ink-700">{holder(r.fromHolder)} → {holder(r.toHolder)}</td>
-                    <td className="text-ink-500">{[r.reference, r.note].filter(Boolean).join(" · ") || (r.reportId ? "From daily report" : "")}</td>
-                    <td className="text-right">{r.reversedBy ? <Badge>Undone</Badge> : canUndo(r) ? <DeleteButton action={undoMovement} id={r.id} label="Undo" confirm="Undo this?" /> : null}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+          </Paged>
+          <div className="hidden md:block">
+            <PagedTable tableClass="data-table" head={<><tr><th>Date</th><th>What happened</th><th>Book</th><th className="text-right">Copies</th><th>From → To</th><th>Note</th><th></th></tr></>} pageSize={PAGE} label="movements">
+              {rows.slice(0, PAGE).map((r) => (
+                    <tr key={r.id}>
+                      <td className="whitespace-nowrap">{fmtDate(r.movementDate)}</td>
+                      <td><Badge tone={TONE[r.kind]}>{MOVEMENT_LABEL[r.kind]}</Badge></td>
+                      <td>{bookName.get(r.bookId)}</td>
+                      <td className="text-right font-bold tabular-nums">{num(r.qty)}</td>
+                      <td className="text-ink-700">{holder(r.fromHolder)} → {holder(r.toHolder)}</td>
+                      <td className="text-ink-500">{[r.reference, r.note].filter(Boolean).join(" · ") || (r.reportId ? "From daily report" : "")}</td>
+                      <td className="text-right">{r.reversedBy ? <Badge>Undone</Badge> : canUndo(r) ? <DeleteButton action={undoMovement} id={r.id} label="Undo" confirm="Undo this?" /> : null}</td>
+                    </tr>
+                  ))}
+            </PagedTable>
           </div>
           </>
         )}

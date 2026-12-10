@@ -1,3 +1,4 @@
+import { Paged } from "@/components/paged";
 import Link from "next/link";
 import { db, schema } from "@/db";
 import { requireUser, type AppUser } from "@/lib/session";
@@ -110,7 +111,7 @@ export default async function TransfersPage({ searchParams }: { searchParams: Pr
           {canRequest ? "Need books someone else has? Tap “Request Books”." : "Transfers you are part of appear here."}
         </EmptyState>
       ) : (
-        <ul className="space-y-2.5" data-testid="transfer-list">
+        <Paged as="ul" className="space-y-2.5" testId="transfer-list" pageSize={10} label="transfers">
           {rows.map((t) => {
             const st = TRANSFER_STATUS[t.status] ?? TRANSFER_STATUS.requested;
             const ls = linesOf(t.id);
@@ -135,7 +136,7 @@ export default async function TransfersPage({ searchParams }: { searchParams: Pr
               </li>
             );
           })}
-        </ul>
+        </Paged>
       )}
     </>
   );

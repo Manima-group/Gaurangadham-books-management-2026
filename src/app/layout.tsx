@@ -3,6 +3,7 @@ import { SpeedInsights } from "@vercel/speed-insights/next";
 import { Analytics } from "@vercel/analytics/next";
 import { IntroSplash } from "@/components/intro";
 import { RegisterSW } from "@/components/pwa";
+import { Toaster } from "@/components/toast";
 import { APP_NAME, APP_TAGLINE } from "@/lib/brand";
 import "./globals.css";
 
@@ -38,6 +39,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <IntroSplash />
         <RegisterSW />
         {children}
+        <Toaster />
         <SpeedInsights />
         <Analytics />
       </body>

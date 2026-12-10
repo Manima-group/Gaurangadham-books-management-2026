@@ -1,10 +1,9 @@
 "use client";
 
-import Link from "next/link";
 import { createContext, startTransition, useContext, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useFormStatus } from "react-dom";
 import type { ActionState } from "@/lib/action";
-import { Alert } from "./ui";
+import { toast } from "./toast";
 
 const PendingCtx = createContext(false);
 
@@ -92,30 +91,20 @@ export function SubmitButton({
   );
 }
 
+/**
+ * Shows the result of a form as a toast (one fixed spot, auto-dismiss), so the page never jumps
+ * or pushes rows around. Field-level errors still show under their fields.
+ */
 export function ActionMessage({ state }: { state: ActionState }) {
-  const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (state.status !== "idle") ref.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
-  }, [state.at, state.status]);
-  if (state.status === "idle") return null;
-  return (
-    <div ref={ref}>
-      <Alert tone={state.status === "success" ? "green" : "red"} title={state.message}>
-        {state.detail}
-        {state.next && (
-          <div className="mt-2">
-            <Link href={state.next.href} className="font-semibold underline">
-              {state.next.label} →
-            </Link>
-          </div>
-        )}
-      </Alert>
-    </div>
-  );
+    if (state.status === "idle" || !state.message) return;
+    toast({ tone: state.status === "success" ? "success" : "error", title: state.message, detail: state.detail, next: state.next });
+  }, [state.at, state.status, state.message, state.detail, state.next]);
+  return null;
 }
 
 /**
- * A form bound to a server action. Shows the confirmation/error message above the fields.
+ * A form bound to a server action. Its confirmation/error message appears as a toast.
  * `children` can be a function receiving the current state (for field errors).
  */
 export function ActionForm({
@@ -137,7 +126,7 @@ export function ActionForm({
     if (state.status === "success" && resetOnSuccess) formRef.current?.reset();
   }, [state.at, state.status, resetOnSuccess]);
   return (
-    <div className="space-y-4">
+    <>
       <ActionMessage state={state} />
       {!(hideOnSuccess && state.status === "success") && (
         <PendingProvider pending={pending}>
@@ -146,7 +135,7 @@ export function ActionForm({
           </form>
         </PendingProvider>
       )}
-    </div>
+    </>
   );
 }
 
