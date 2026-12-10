@@ -44,7 +44,7 @@ export default async function AvailabilityBookPage({
           <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-3">
             <StatCard label="On Dham shelves" value={num(b.shelf)} tone="blue" icon="📦" href="#shelves" />
             <StatCard label="With devotees" value={num(b.withDevotees)} tone="purple" icon="🙋" href="#devotees" />
-            {b.inTransit > 0 && <StatCard label="On the way" value={num(b.inTransit)} tone="amber" icon="🚚" href="/transfers?status=sent" />}
+            {b.inTransit > 0 && <StatCard label="On the way" value={num(b.inTransit)} tone="amber" icon="🚚" href="/availability#on-the-way" hint={[b.transit.central && `${num(b.transit.central)} from Central`, b.transit.dham && `${num(b.transit.dham)} between Dhams`, b.transit.returns && `${num(b.transit.returns)} back to Central`].filter(Boolean).join(" · ")} />}
           </div>
 
           <div id="shelves">

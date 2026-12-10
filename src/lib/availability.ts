@@ -2,7 +2,9 @@ import "server-only";
 import { inArray } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { allHoldings } from "./stock";
-import { reservations } from "./transfers";
+import { ref as refT, reservations } from "./transfers";
+import { refC } from "./central";
+import { refRet } from "./returns";
 import type { AppUser } from "./session";
 
 /**
@@ -20,9 +22,55 @@ export type Holder = { kind: "shelf"; dhamId: number } | { kind: "devotee"; dham
 export type BookAvail = {
   id: number; title: string; language: string; size: string; pricePaise: number;
   shelf: number; withDevotees: number; inTransit: number;
+  /** inTransit split by where the copies are going: Dham↔Dham transfers, Central → Dham, Dham → Central returns. */
+  transit: Record<TransitKind, number>;
   byDham: Map<number, { shelf: number; withDevotees: number }>;
   devotees: { id: string; name: string; phone: string | null; dhamId: number; qty: number }[];
 };
+
+/**
+ * "On the way" copies live under three kinds of ledger holder:
+ *   transit:<n>  — a Books Transfer between Dhams (received on /transfers/<n>)
+ *   transit:c<n> — a Central Store dispatch to a Dham (received by that Dham on "Books from Central")
+ *   transit:r<n> — an end-of-drive return to Central (received by the Central Store on Returns)
+ */
+export type TransitKind = "dham" | "central" | "returns";
+export function transitKind(holder: string): TransitKind {
+  const k = holder.slice("transit:".length);
+  return k.startsWith("c") ? "central" : k.startsWith("r") ? "returns" : "dham";
+}
+export type Consignment = { kind: TransitKind; holder: string; id: number; ref: string; fromDhamId: number | null; toDhamId: number | null; sentAt: Date | null; qty: number; href: string };
+
+/** Every consignment still on the way, largest first, with where it is going and where it is received. */
+export async function onTheWay(): Promise<Consignment[]> {
+  const raw = (await allHoldings()).filter((h) => h.holder.startsWith("transit:") && h.qty > 0);
+  const qty = new Map<string, number>();
+  for (const h of raw) qty.set(h.holder, (qty.get(h.holder) ?? 0) + h.qty);
+  const idOf = (h: string) => Number(h.slice("transit:".length).replace(/^[cr]/, ""));
+  const ids = (k: TransitKind) => [...qty.keys()].filter((h) => transitKind(h) === k).map(idOf).filter((n) => Number.isFinite(n));
+  const [ti, ci, ri] = [ids("dham"), ids("central"), ids("returns")];
+  const [ts, cs, rs] = await Promise.all([
+    ti.length ? db.select().from(schema.dhamTransfer).where(inArray(schema.dhamTransfer.id, ti)) : [],
+    ci.length ? db.select().from(schema.centralShipment).where(inArray(schema.centralShipment.id, ci)) : [],
+    ri.length ? db.select().from(schema.dhamReturn).where(inArray(schema.dhamReturn.id, ri)) : [],
+  ]);
+  const out: Consignment[] = [];
+  for (const [holder, q] of qty) {
+    const kind = transitKind(holder);
+    const id = idOf(holder);
+    if (kind === "dham") {
+      const t = ts.find((x) => x.id === id);
+      out.push({ kind, holder, id, ref: refT(id), fromDhamId: t?.fromDhamId ?? null, toDhamId: t?.toDhamId ?? null, sentAt: t?.sentAt ?? null, qty: q, href: `/transfers/${id}` });
+    } else if (kind === "central") {
+      const c = cs.find((x) => x.id === id);
+      out.push({ kind, holder, id, ref: refC(id), fromDhamId: null, toDhamId: c?.dhamId ?? null, sentAt: c?.sentAt ?? null, qty: q, href: "/central" });
+    } else {
+      const r = rs.find((x) => x.id === id);
+      out.push({ kind, holder, id, ref: refRet(id), fromDhamId: r?.dhamId ?? null, toDhamId: null, sentAt: r?.sentAt ?? null, qty: q, href: "/returns" });
+    }
+  }
+  return out.sort((a, z) => z.qty - a.qty || a.ref.localeCompare(z.ref));
+}
 
 export async function availability(dhamIds: number[] | null) {
   const [raw, res, books, dhams] = await Promise.all([
@@ -44,13 +92,16 @@ export async function availability(dhamIds: number[] | null) {
 
   const out = new Map<number, BookAvail>();
   for (const b of books)
-    out.set(b.id, { id: b.id, title: b.title, language: b.language, size: b.size, pricePaise: b.pricePaise, shelf: 0, withDevotees: 0, inTransit: 0, byDham: new Map(), devotees: [] });
+    out.set(b.id, { id: b.id, title: b.title, language: b.language, size: b.size, pricePaise: b.pricePaise, shelf: 0, withDevotees: 0, inTransit: 0, transit: { dham: 0, central: 0, returns: 0 }, byDham: new Map(), devotees: [] });
 
   for (const h of holdings) {
     const b = out.get(h.bookId);
     if (!b || h.qty <= 0) continue;
     if (h.holder.startsWith("transit:")) {
-      if (dhamIds == null) b.inTransit += h.qty;
+      if (dhamIds == null) {
+        b.inTransit += h.qty;
+        b.transit[transitKind(h.holder)] += h.qty;
+      }
       continue;
     }
     if (!inScope(h.dhamId)) continue;
