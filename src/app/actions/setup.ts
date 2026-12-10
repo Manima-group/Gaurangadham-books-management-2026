@@ -5,7 +5,7 @@ import { and, eq, ne, sql } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { db, schema } from "@/db";
-import { newDevoteeDefaults } from "@/lib/registration";
+import { coSevakCount, coSevakLimit, newDevoteeDefaults } from "@/lib/registration";
 import { fail, fromZod, ok, type ActionState } from "@/lib/action";
 import { allowSelfWrite, requireUser, requireSignedIn } from "@/lib/session";
 import { logActivity, notify } from "@/lib/activity";
@@ -196,6 +196,16 @@ function managerMayManage(u: { role: string; id: string; dhamId: number | null }
   return p.dhamId === u.dhamId && p.id !== u.id && (p.role === "devotee" || p.role === "contact" || (p.role === "manager" && p.isCoSevak));
 }
 
+/** A Sector Sevak can't make more Co-Sevaks than the Chakra Sevak's limit for one Dham. */
+async function coSevakFull(dhamId: number, exceptId?: string) {
+  const [limit, have] = await Promise.all([coSevakLimit(dhamId), coSevakCount(dhamId, exceptId)]);
+  if (have < limit) return null;
+  return {
+    title: limit === 0 ? "Co-Sevaks are turned off." : `This Dham already has ${have} Co-Sevak${have === 1 ? "" : "s"} (limit ${limit}).`,
+    detail: "Move a Co-Sevak back to Devotee first, or ask the Chakra Sevak to raise the limit.",
+  };
+}
+
 const PersonSchema = z
   .object({
     name: s(2, "Please enter the full name."),
@@ -273,6 +283,10 @@ export async function addPerson(_: ActionState, fd: FormData): Promise<ActionSta
   const [emailDup] = await db.select().from(schema.user).where(eq(schema.user.email, email));
   if (emailDup) return fail("This email is already registered.", `It belongs to ${emailDup.name}.`, { email: "Already registered" });
 
+  if (u.role === "manager" && d.role === "manager") {
+    const full = await coSevakFull(u.dhamId!);
+    if (full) return fail(full.title, full.detail);
+  }
   const vf = await viewerFields(d.role, d.viewAs, d.dhamId, d.viewUserId);
   const defaults = await newDevoteeDefaults();
   if (!vf.ok) return fail(vf.error, undefined, { viewUserId: vf.error });
@@ -488,6 +502,10 @@ export async function updatePerson(_: ActionState, fd: FormData): Promise<Action
     return fail("Please approve this devotee first.", "Only an approved devotee can become a Co-Sevak.");
   const role = u.role === "admin" && d.role ? d.role : teamOk ? (d.team === "cosevak" ? "manager" : "devotee") : cur.role;
   const isCoSevak = role !== "manager" ? false : u.role === "admin" ? fd.get("coSevak") === "on" : teamOk ? true : cur.isCoSevak;
+  if (u.role === "manager" && isCoSevak && !(cur.role === "manager" && cur.isCoSevak)) {
+    const full = await coSevakFull(cur.dhamId!, cur.id);
+    if (full) return fail(full.title, full.detail, { team: "Limit reached" });
+  }
   const level = role === "viewer" ? (u.role === "admin" && d.viewAs ? d.viewAs : (cur.viewAs ?? "admin")) : null;
   const dhamId = !needsDham(role, level) ? null : u.role === "admin" && d.dhamId ? d.dhamId : cur.dhamId;
   if (needsDham(role, level) && !dhamId) return fail("Please choose the Dham.", undefined, { dhamId: "Please choose the Dham." });

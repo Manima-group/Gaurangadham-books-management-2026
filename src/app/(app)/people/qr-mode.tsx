@@ -1,6 +1,6 @@
 "use client";
 
-import { setNewDevoteeDefault, setQrApproval } from "@/app/actions/registration";
+import { setCoSevakLimit, setNewDevoteeDefault, setQrApproval } from "@/app/actions/registration";
 import { ActionForm, SubmitButton } from "@/components/client";
 
 /**
@@ -74,6 +74,49 @@ export function NewDevoteeAccessCard({ dhamSales, availability, canSwitch }: { d
           </li>
         ))}
       </ul>
+    </div>
+  );
+}
+
+/** Co-Sevak limit. Chakra Sevak: one row per Dham to change. Sector Sevak: own Dham, read-only. */
+export function CoSevakLimitCard({ rows, canSwitch }: { rows: { dhamId: number; name: string; limit: number; have: number }[]; canSwitch: boolean }) {
+  const own = !canSwitch ? rows[0] : undefined;
+  return (
+    <div className="mb-4 rounded-2xl border border-stone-200/70 bg-white p-4 shadow-sm" data-testid="cosevak-limit">
+      <p className="font-display font-bold text-ink-900">
+        Co-Sevaks per Dham
+        {own && (
+          <span className="ml-2 rounded-full bg-purple-50 px-2 py-0.5 text-xs font-semibold text-purple-800 ring-1 ring-inset ring-purple-200" data-testid="cosevak-limit-state">
+            {own.have} of {own.limit}
+          </span>
+        )}
+      </p>
+      <p className="mt-1 text-sm text-ink-500">
+        {canSwitch
+          ? "Most Co-Sevaks each Dham's Sector Sevak can make. You (Chakra Sevak) can still add more."
+          : own && own.have >= own.limit
+            ? "Your Dham has reached its limit. Move a Co-Sevak back to Devotee first, or ask the Chakra Sevak."
+            : "You can make a devotee a Co-Sevak up to this limit."}
+      </p>
+      {canSwitch && (
+        <ul className="mt-3 divide-y divide-stone-100">
+          {rows.map((r) => (
+            <li key={r.dhamId} className="flex flex-wrap items-center gap-2 py-2" data-testid={`cosevak-limit-${r.dhamId}`}>
+              <span className="min-w-0 flex-1 font-semibold text-ink-900">
+                {r.name} <span className="text-sm font-normal text-ink-500">· has {r.have}</span>
+              </span>
+              <ActionForm action={setCoSevakLimit} className="flex items-center gap-2" resetOnSuccess={false}>
+                <input type="hidden" name="dhamId" value={r.dhamId} />
+                <label htmlFor={`col-${r.dhamId}`} className="sr-only">Co-Sevak limit for {r.name}</label>
+                <select id={`col-${r.dhamId}`} name="limit" defaultValue={r.limit} className="field-input w-20 py-2">
+                  {Array.from({ length: 11 }, (_, i) => <option key={i} value={i}>{i}</option>)}
+                </select>
+                <SubmitButton size="sm" variant="secondary" pending="…">Save</SubmitButton>
+              </ActionForm>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }

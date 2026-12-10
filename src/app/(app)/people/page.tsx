@@ -9,7 +9,8 @@ import { Badge, Card, EmptyState, PageHeader } from "@/components/ui";
 import { EditPersonForm, PersonForm, ResetPasswordForm } from "./forms";
 import { AccessToggle } from "./access-forms";
 import { toggleCentral } from "@/app/actions/registration";
-import { canManageAccess, newDevoteeDefaults } from "@/lib/registration";
+import { canManageAccess, coSevakCount, coSevakLimit, newDevoteeDefaults } from "@/lib/registration";
+import { CoSevakLimitCard } from "./qr-mode";
 import { DeleteButton } from "@/components/delete";
 import { deletePerson } from "@/app/actions/setup";
 import { fmtDate, todayIST } from "@/lib/format";
@@ -26,6 +27,9 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
   const mayManage = (p: { id: string; role: string; isCoSevak: boolean; isMainAdmin: boolean }) =>
     !(p.isMainAdmin && p.id !== u.id) && isAdmin || (p.id !== u.id && (p.role === "devotee" || p.role === "contact" || (p.role === "manager" && p.isCoSevak)));
   const defaults = await newDevoteeDefaults();
+  const coLimit = role !== "manager" ? null : isAdmin
+    ? await Promise.all((await activeDhams()).map(async (d) => ({ dhamId: d.id, name: d.name, limit: d.maxCoSevaks ?? 1, have: await coSevakCount(d.id) })))
+    : [{ dhamId: u.dhamId!, name: u.dhamName ?? "", limit: await coSevakLimit(u.dhamId!), have: await coSevakCount(u.dhamId!) }];
   const [people, dhams, all] = await Promise.all([
     db.select().from(schema.user).where(and(...c)).orderBy(asc(schema.user.name)),
     activeDhams(),
@@ -63,6 +67,7 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
           </span>
         )}
       </div>
+      {coLimit && coLimit.length > 0 && <CoSevakLimitCard rows={coLimit} canSwitch={isAdmin} />}
       <div className="grid gap-4 lg:grid-cols-5">
         <Card title={`Add a ${role === "manager" ? "Sector Sevak" : role === "admin" ? "Chakra Sevak" : role === "viewer" ? "Darshan Sevak" : "Devotee"}`} className="lg:col-span-2 lg:self-start">
           {isAdmin && dhams.length === 0 && role !== "admin" && role !== "viewer" ? (

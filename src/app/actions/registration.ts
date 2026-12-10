@@ -263,6 +263,21 @@ export async function setQrApproval(_: ActionState, fd: FormData): Promise<Actio
     : "Approval OFF — new QR sign-ups get Contacts and Book Distribution at once.");
 }
 
+/* ---------------- Chakra Sevak setting: most Co-Sevaks per Dham ---------------- */
+
+export async function setCoSevakLimit(_: ActionState, fd: FormData): Promise<ActionState> {
+  const u = await requireUser("admin");
+  const n = Number(fd.get("limit"));
+  const dhamId = Number(fd.get("dhamId"));
+  if (!Number.isInteger(n) || n < 0 || n > 10) return fail("Please choose a number from 0 to 10.", undefined, { limit: "0 to 10" });
+  const [d] = await db.select({ id: schema.dham.id, name: schema.dham.name, v: schema.dham.maxCoSevaks }).from(schema.dham).where(eq(schema.dham.id, dhamId));
+  if (!d) return fail("Dham not found.");
+  await db.update(schema.dham).set({ maxCoSevaks: n }).where(eq(schema.dham.id, d.id));
+  await logActivity(u.id, `${u.name} changed the Co-Sevak limit of ${d.name} from ${d.v} to ${n}`, { dhamId: d.id });
+  revalidatePath("/people");
+  return ok(`${d.name}: up to ${n} Co-Sevak${n === 1 ? "" : "s"}.`, "Co-Sevaks who already exist are not changed. You (Chakra Sevak) can still add more.");
+}
+
 /* ---------------- Chakra Sevak setting: access new devotees get once approved ---------------- */
 
 export async function setNewDevoteeDefault(_: ActionState, fd: FormData): Promise<ActionState> {

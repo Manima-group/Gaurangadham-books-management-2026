@@ -81,6 +81,19 @@ export async function newDevoteeDefaults() {
   return { dhamSales: org?.dhamSales ?? true, availability: org?.availability ?? false };
 }
 
+/** Most Co-Sevaks this Dham's Sector Sevak may make. Set by the Chakra Sevak per Dham; default 1. */
+export async function coSevakLimit(dhamId: number) {
+  const [d] = await db.select({ v: schema.dham.maxCoSevaks }).from(schema.dham).where(eq(schema.dham.id, dhamId));
+  return d?.v ?? 1;
+}
+
+/** Co-Sevaks a Dham already has (active or not), optionally leaving one person out. */
+export async function coSevakCount(dhamId: number, exceptId?: string) {
+  const rows = await db.select({ id: schema.user.id }).from(schema.user)
+    .where(and(eq(schema.user.dhamId, dhamId), eq(schema.user.role, "manager"), eq(schema.user.isCoSevak, true)));
+  return rows.filter((r) => r.id !== exceptId).length;
+}
+
 /** Chakra Sevak switch: do QR sign-ups wait for Sector Sevak approval? No organisation row yet → no (default OFF). */
 export async function qrNeedsApproval() {
   const [org] = await db.select({ v: schema.organization.qrNeedsApproval }).from(schema.organization).limit(1);

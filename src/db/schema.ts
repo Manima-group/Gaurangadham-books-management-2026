@@ -145,6 +145,8 @@ export const dham = pgTable("dham", {
   sevakChecksSales: boolean("sevak_checks_sales").notNull().default(false),
   /** ON: devotee-to-devotee transfers use request → approve → send → receive. OFF (default): Quick Send. */
   transfersNeedApproval: boolean("transfers_need_approval").notNull().default(false),
+  /** Chakra Sevak setting: most Co-Sevaks this Dham's Sector Sevak may make (the Chakra Sevak is never limited). */
+  maxCoSevaks: integer("max_co_sevaks").notNull().default(1),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 
