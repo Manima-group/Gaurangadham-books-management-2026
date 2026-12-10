@@ -108,7 +108,7 @@ export async function DevoteeDashboard({ user }: { user: AppUser }) {
               <ul className="space-y-1.5 text-sm">
                 {places.map((p, i) => (
                   <li key={i} className="flex justify-between gap-2">
-                    <span className="truncate">📍 {p.name}</span>
+                    <span className="[overflow-wrap:anywhere]">📍 {p.name}</span>
                     <span className="shrink-0 text-ink-500">{fmtDate(p.date)}</span>
                   </li>
                 ))}

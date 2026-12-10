@@ -1,3 +1,4 @@
+import { EditPanel } from "@/components/edit-panel";
 import { Paged } from "@/components/paged";
 import { requireUser } from "@/lib/session";
 import { allDhams } from "@/lib/lookups";
@@ -42,13 +43,10 @@ export default async function DhamsPage() {
                         <button className="btn-secondary btn-sm">{d.isActive ? "Mark as Inactive" : "Mark as Active"}</button>
                       </form>
                     </div>
-                    <details className="mt-2">
-                      <summary className="tap cursor-pointer text-sm font-semibold text-brand-700 hover:text-brand-800 hover:underline">Edit details</summary>
-                      <div className="mt-3 space-y-3 rounded-xl bg-stone-50 p-3">
-                        <DhamForm dham={d} />
-                        <DeleteButton action={deleteDham} id={d.id} label="Delete Dham" confirm={`Delete "${d.name}"?`} />
-                      </div>
-                    </details>
+                    <EditPanel label="Edit details" title={`Edit “${d.name}”`}>
+                      <DhamForm dham={d} />
+                      <DeleteButton action={deleteDham} id={d.id} label="Delete Dham" confirm={`Delete "${d.name}"?`} />
+                    </EditPanel>
                   </li>
                 );
               })}

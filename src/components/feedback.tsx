@@ -100,6 +100,7 @@ function FeedbackDialog({ mode, reviewUrl, onClose }: { mode: "auto" | "logout";
       <div className="fb-backdrop absolute inset-0 bg-ink-900/50 backdrop-blur-[2px]" onClick={() => !done && later()} />
       {done ? (
         <div className="fb-pop relative m-4 w-full max-w-sm overflow-hidden rounded-[28px] bg-white p-6 text-center shadow-2xl" data-testid="feedback-thanks">
+          <button type="button" onClick={finish} disabled={leaving} aria-label="Close" title="Close (Esc)" className="absolute right-3 top-3 z-10 flex h-9 w-9 cursor-pointer items-center justify-center rounded-full bg-white/90 text-xl leading-none text-ink-500 transition hover:bg-stone-100 hover:text-ink-900 active:scale-90" data-testid="fb-close">×</button>
           {["🎉", "✨", "🌼", "🎊", "⭐", "🌸", "✨", "🎉"].map((c, i) => (
             <span key={i} aria-hidden className="fb-confetti text-xl" style={{ left: `${8 + i * 11}%`, animationDelay: `${i * 90}ms`, ["--dx" as string]: `${(i % 2 ? 1 : -1) * (10 + i * 4)}px` }}>{c}</span>
           ))}
@@ -124,6 +125,7 @@ function FeedbackDialog({ mode, reviewUrl, onClose }: { mode: "auto" | "logout";
         </div>
       ) : (
         <div className="fb-sheet relative max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-t-[28px] bg-white px-5 pb-6 pt-3 shadow-2xl sm:m-4 sm:rounded-[28px]">
+          <button type="button" onClick={later} disabled={leaving} aria-label="Close" title="Close (Esc)" className="absolute right-3 top-3 z-10 flex h-9 w-9 cursor-pointer items-center justify-center rounded-full bg-white/90 text-xl leading-none text-ink-500 transition hover:bg-stone-100 hover:text-ink-900 active:scale-90" data-testid="fb-close">×</button>
           <div className="mx-auto mb-3 h-1.5 w-11 rounded-full bg-stone-200" aria-hidden />
           <h2 id="fb-title" className="text-center font-display text-xl font-extrabold leading-snug">🙏 Hare Krishna!<br />Are you loving this app?</h2>
           <p className="mt-1 text-center text-sm text-ink-500">Your rating helps us make it better for every devotee.</p>

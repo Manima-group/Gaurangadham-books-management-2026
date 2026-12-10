@@ -90,7 +90,7 @@ export default async function DhamDistribution({
                       {i < 3 ? MEDAL[i] : i + 1}
                     </span>
                     <div className="min-w-0 flex-1">
-                      <p className="truncate font-semibold">{p.name}</p>
+                      <p className="[overflow-wrap:anywhere] font-semibold">{p.name}</p>
                       <p className="text-xs text-ink-500">📕 Big {num(p.big)} · 📗 Small {num(p.small)} · {inr(p.amount)}</p>
                     </div>
                     <div className="text-right">

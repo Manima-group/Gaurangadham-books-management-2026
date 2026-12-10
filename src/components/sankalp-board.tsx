@@ -53,7 +53,7 @@ export async function SankalpBoard({ dhamId, admin = false }: { dhamId?: number 
           return (
             <li key={r.dhamId} className={`rounded-xl p-2.5 ${own ? "bg-brand-50 ring-2 ring-brand-400" : ""}`} data-testid="overview-sankalp-row">
               <div className="flex items-center justify-between gap-3 text-sm">
-                <span className="min-w-0 truncate font-semibold">
+                <span className="min-w-0 [overflow-wrap:anywhere] font-semibold">
                   <span className="mr-1" aria-hidden>{r.rank ? (MEDAL[r.rank - 1] ?? `#${r.rank}`) : "—"}</span>
                   🛕 {r.name}
                   {own && <span className="ml-2 rounded-full bg-brand-600 px-2 py-0.5 text-[11px] font-bold text-white">Your Dham</span>}

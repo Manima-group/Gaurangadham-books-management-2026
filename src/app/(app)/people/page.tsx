@@ -1,3 +1,4 @@
+import { EditPanel } from "@/components/edit-panel";
 import { Paged } from "@/components/paged";
 import Link from "next/link";
 import { and, asc, eq, type SQL } from "drizzle-orm";
@@ -151,9 +152,7 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
                     </div>
                   </div>
                   {p.id !== u.id && mayManage(p) && (
-                    <details className="mt-2">
-                      <summary className="tap cursor-pointer rounded-lg text-sm font-semibold text-brand-700 hover:text-brand-800 hover:underline">Edit · reset password · delete</summary>
-                      <div className="mt-2 space-y-4 rounded-xl bg-stone-50 p-3">
+                    <EditPanel label="Edit · reset password · delete" title={`Edit ${p.name}`}>
                         <EditPersonForm p={p} dhams={all.map((d) => ({ id: d.id, name: d.name }))} isAdmin={isAdmin} devotees={watchable} />
                         <div className="border-t border-stone-200 pt-3">
                           <p className="mb-1.5 text-sm font-semibold">Forgot password? Set a new one</p>
@@ -162,8 +161,7 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
                         <div className="border-t border-stone-200 pt-3">
                           <DeleteButton action={deletePerson} id={p.id} label="Delete account" confirm={`Delete ${p.name}'s account?`} />
                         </div>
-                      </div>
-                    </details>
+                    </EditPanel>
                   )}
                 </li>
               ))}

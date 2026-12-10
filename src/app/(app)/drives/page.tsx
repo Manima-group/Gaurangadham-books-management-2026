@@ -1,3 +1,4 @@
+import { EditPanel } from "@/components/edit-panel";
 import { Paged } from "@/components/paged";
 import { sql } from "drizzle-orm";
 import { db } from "@/db";
@@ -54,13 +55,10 @@ export default async function DrivesPage() {
                       <button className="btn-secondary btn-sm">{c.isActive ? "Mark as Inactive" : "Mark as Active"}</button>
                     </form>
                   </div>
-                  <details className="mt-2">
-                    <summary className="tap cursor-pointer text-sm font-semibold text-brand-700 hover:text-brand-800 hover:underline">Edit · delete</summary>
-                    <div className="mt-2 space-y-3 rounded-xl bg-stone-50 p-3">
-                      <DriveForm dhams={dhams.map((d) => ({ id: d.id, name: d.name }))} today={today} drive={c} />
-                      <DeleteButton action={deleteDrive} id={c.id} label="Delete drive" confirm={`Delete "${c.name}"? Reports are kept.`} />
-                    </div>
-                  </details>
+                  <EditPanel label="Edit · delete" title={`Edit “${c.name}”`}>
+                    <DriveForm dhams={dhams.map((d) => ({ id: d.id, name: d.name }))} today={today} drive={c} />
+                    <DeleteButton action={deleteDrive} id={c.id} label="Delete drive" confirm={`Delete "${c.name}"? Reports are kept.`} />
+                  </EditPanel>
                   </li>
                 );
               })}

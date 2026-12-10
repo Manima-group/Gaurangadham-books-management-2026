@@ -60,7 +60,7 @@ export async function ManagerDashboard({ user }: { user: AppUser }) {
   if (o.reportsAwaiting) todo.push({ href: "/reports?status=submitted", icon: "📝", tone: "red", text: <><b>{num(o.reportsAwaiting)}</b> report{o.reportsAwaiting > 1 ? "s" : ""} waiting for your review</>, action: "Review" });
   if (unconfirmed) todo.push({ href: "/money?status=submitted", icon: "💰", text: <><b>{unconfirmed}</b> money submission{unconfirmed > 1 ? "s" : ""} to confirm as received</>, action: "Confirm" });
   if (transfersForMe) todo.push({ href: "/transfers", icon: "🚚", text: <><b>{transfersForMe}</b> book transfer{transfersForMe > 1 ? "s" : ""} waiting for you</>, action: "Open" });
-  if (missing.length) todo.push({ href: "#not-reported", icon: "🙋", text: <><b>{missing.length} of {devotees.length}</b> devotees have not reported today<span className="block truncate text-xs text-ink-500">{missing.map((m) => m.name).join(", ")}</span></>, action: "Call" });
+  if (missing.length) todo.push({ href: "#not-reported", icon: "🙋", text: <><b>{missing.length} of {devotees.length}</b> devotees have not reported today<span className="block [overflow-wrap:anywhere] text-xs text-ink-500">{missing.map((m) => m.name).join(", ")}</span></>, action: "Call" });
   if (o.pendingMoney) todo.push({ href: "/pending", icon: "⏳", text: <><b>{inr(o.pendingMoney)}</b> collected but not yet handed over</>, action: "See" });
 
   return (

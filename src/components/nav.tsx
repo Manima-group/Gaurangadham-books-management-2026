@@ -60,7 +60,7 @@ function NavLink({ it, active, compact, badge }: { it: NavItem; active: boolean;
         </>
       ) : (
         <>
-          <span className="min-w-0 truncate">{it.label}</span>
+          <span className="min-w-0 flex-1 text-balance leading-tight [overflow-wrap:anywhere]">{it.label}</span>
           <Count n={badge} active={active} />
         </>
       )}
@@ -167,7 +167,7 @@ export function DesktopSidebar({ items, brand, brandSmall, footer, badges }: { i
     });
   };
   return (
-    <aside className={`sticky top-0 hidden h-dvh flex-col overflow-y-auto overflow-x-hidden overscroll-contain border-r border-stone-200 bg-white py-4 lg:flex ${compact ? "w-[4.75rem] px-2" : "w-[16.5rem] px-3"}`}>
+    <aside className={`sticky top-0 hidden h-dvh flex-col overflow-y-auto overflow-x-hidden overscroll-contain border-r border-stone-200 bg-white py-4 lg:flex ${compact ? "w-[4.75rem] px-2" : "w-[17.5rem] px-3"}`}>
       <div className={`mb-4 flex items-center ${compact ? "flex-col gap-3" : "justify-between gap-2"}`}>
         {compact ? brandSmall : brand}
         <button
@@ -206,7 +206,7 @@ export function BottomNav({ items }: { items: NavItem[] }) {
                 }`}
               >
                 <span aria-hidden className={`flex h-8 w-12 items-center justify-center rounded-full text-xl transition group-active:scale-90 ${active ? "bg-brand-100" : "opacity-75 group-hover:bg-stone-100 group-hover:opacity-100"}`}>{it.icon}</span>
-                <span className="max-w-full truncate">{it.short ?? it.label}</span>
+                <span className="line-clamp-2 max-w-full text-center leading-tight">{it.short ?? it.label}</span>
               </Link>
             </li>
           );

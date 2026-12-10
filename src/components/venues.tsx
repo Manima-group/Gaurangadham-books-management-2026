@@ -34,7 +34,7 @@ export function VenueBreakdown({
             <ul className="mt-2 space-y-1 text-sm">
               {ls.map((l, i) => (
                 <li key={i} className="flex justify-between gap-2">
-                  <span className="min-w-0 truncate text-ink-700">{titles.get(l.bookId) ?? "Book"}</span>
+                  <span className="min-w-0 [overflow-wrap:anywhere] text-ink-700">{titles.get(l.bookId) ?? "Book"}</span>
                   <span className="shrink-0 tabular-nums">× {l.soldQty}</span>
                 </li>
               ))}

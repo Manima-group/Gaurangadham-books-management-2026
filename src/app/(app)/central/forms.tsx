@@ -1,5 +1,6 @@
 "use client";
 
+import { EditPanel } from "@/components/edit-panel";
 import { useState } from "react";
 import { declineCentralRequest, receiveFromCentral, requestFromCentral, sendFromCentral } from "@/app/actions/central";
 import { ActionForm, SubmitButton } from "@/components/client";
@@ -13,7 +14,7 @@ function QtyList({ books, prefix, s, max }: { books: B[]; prefix: string; s: { f
     <ul className="scroll-panel scroll-panel-sm divide-y divide-stone-100 rounded-xl ring-1 ring-stone-200">
       {books.map((b) => (
         <li key={b.id} className="flex items-center gap-3 px-3 py-2">
-          <div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold">{b.title}</p>{max && <p className="text-xs text-ink-500">{b.inCentral ?? 0} in Central</p>}</div>
+          <div className="min-w-0 flex-1"><p className="[overflow-wrap:anywhere] text-sm font-semibold">{b.title}</p>{max && <p className="text-xs text-ink-500">{b.inCentral ?? 0} in Central</p>}</div>
           <input name={`${prefix}${b.id}`} inputMode="numeric" placeholder="0" defaultValue={b.qty || ""} aria-label={`Copies of ${b.title}`} data-testid={`${prefix}${b.id}`}
             className={`field-input w-20 text-center ${s.fieldErrors?.[`${prefix}${b.id}`] ? "border-red-500" : ""}`} />
         </li>
@@ -46,13 +47,13 @@ export function SendForm({ dhams, books, requestId, dhamId }: { dhams: { id: num
 
 export function DeclineForm({ id }: { id: number }) {
   return (
-    <details><summary className="tap cursor-pointer text-sm font-semibold text-red-700 hover:text-red-800 hover:underline">Decline</summary>
-      <ActionForm action={declineCentralRequest} className="mt-2 flex gap-2">
+    <EditPanel label="Decline" title="Decline this request" tone="danger" className="">
+      <ActionForm action={declineCentralRequest} className="flex flex-wrap gap-2">
         <input type="hidden" name="id" value={id} />
         <input name="reason" className="field-input" placeholder="Reason" aria-label="Reason" />
         <SubmitButton size="sm" variant="danger" pending="…">Decline</SubmitButton>
       </ActionForm>
-    </details>
+    </EditPanel>
   );
 }
 
