@@ -3,9 +3,9 @@
 import { Children, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 /**
- * Long lists and tables, shown a page at a time inside a fixed-height panel that scrolls on its own.
- * The page itself stays short: the rows scroll inside the card (table headings stay visible), and
- * a pager underneath moves between pages. Only the display changes; every row is still on the
+ * Long lists and tables, shown a page at a time with a pager underneath, so the page stays short
+ * without trapping the scroll wheel or a finger inside a box. Only where a list must stay long
+ * (height="md"/"lg") does it get a fixed-height panel, and only on desktop. Only the display changes; every row is still on the
  * page's data, so search, links and buttons in a row work exactly as before.
  */
 const SIZES = [10, 25, 50, 100];
@@ -29,7 +29,7 @@ type Common = {
   pageSize?: number;
   /** What a row is, for "Showing 1–10 of 72 people". */
   label?: string;
-  /** Panel height: sm ≈ 380px, md ≈ 560px (default), lg ≈ 680px, none = no inner scroll (pager only). */
+  /** Desktop-only inner scroll: sm ≈ 380px, md ≈ 560px, lg ≈ 680px. Default none: pages only. */
   height?: "sm" | "md" | "lg" | "none";
   testId?: string;
 };
@@ -37,13 +37,13 @@ type Common = {
 const panelClass = (h: Common["height"]) => (h === "none" ? "" : `scroll-panel ${h === "sm" ? "scroll-panel-sm" : h === "lg" ? "scroll-panel-lg" : ""}`);
 
 /** A paged list: <Paged as="ul" className="divide-y …">{items.map(…<li/>)}</Paged> */
-export function Paged({ as = "div", className = "", pageSize = 10, label = "items", height = "md", testId, children }: Common & { as?: "div" | "ul" | "ol"; className?: string }) {
+export function Paged({ as = "div", className = "", pageSize = 10, label = "items", height = "none", testId, children }: Common & { as?: "div" | "ul" | "ol"; className?: string }) {
   const s = usePages(children, pageSize);
   const box = useRef<HTMLDivElement>(null);
   const Tag = as;
   return (
     <div>
-      <div ref={box} className={`${panelClass(height)} -mx-1 px-1`}>
+      <div ref={box} className={height === "none" ? "" : `${panelClass(height)} -mx-1 px-1`}>
         <Tag className={className} data-testid={testId}>{s.slice}</Tag>
       </div>
       <Pager {...s} label={label} box={box} />
@@ -60,7 +60,7 @@ export function PagedTable({
   bodyClass,
   pageSize = 15,
   label = "rows",
-  height = "md",
+  height = "none",
   testId,
   children,
 }: Common & { head: ReactNode; foot?: ReactNode; tableClass?: string; headClass?: string; bodyClass?: string }) {

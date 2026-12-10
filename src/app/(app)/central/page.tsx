@@ -43,7 +43,7 @@ export default async function CentralPage() {
         </Card>
         <Card title="Central activity" subtitle="Everything sent and received">
           {ships.length === 0 ? <p className="text-sm text-ink-500">Nothing sent yet.</p> : (
-            <Paged as="ul" className="space-y-2 text-sm" testId="central-activity" pageSize={10} label="entries" height="sm">
+            <Paged as="ul" className="space-y-2 text-sm" testId="central-activity" pageSize={10} label="entries">
               {ships.map((x) => (
                 <li key={x.s.id} className="rounded-lg bg-stone-50 px-3 py-2">
                   <p><b>{refC(x.s.id)}</b> → {x.dham} <Badge tone={SHIP[x.s.status][1]}>{SHIP[x.s.status][0]}</Badge></p>

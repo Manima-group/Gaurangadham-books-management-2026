@@ -86,7 +86,7 @@ export default async function HistoryPage({ searchParams }: { searchParams: Prom
           <EmptyState icon="🕘" title="No book movements found.">Try removing some filters. Movements appear when books are received, assigned, sold or returned.</EmptyState>
         ) : (
           <>
-          <Paged as="ul" className="divide-y divide-stone-100 md:hidden" pageSize={PAGE} label="movements">
+          <Paged as="ul" className="divide-y divide-stone-100 md:hidden" pageSize={PAGE} label="movements" height="md">
             {rows.slice(0, PAGE).map((r) => (
               <li key={r.id} className="py-3">
                 <div className="flex items-center justify-between gap-2">
@@ -105,7 +105,7 @@ export default async function HistoryPage({ searchParams }: { searchParams: Prom
             ))}
           </Paged>
           <div className="hidden md:block">
-            <PagedTable tableClass="data-table" head={<><tr><th>Date</th><th>What happened</th><th>Book</th><th className="text-right">Copies</th><th>From → To</th><th>Note</th><th></th></tr></>} pageSize={PAGE} label="movements">
+            <PagedTable tableClass="data-table" head={<><tr><th>Date</th><th>What happened</th><th>Book</th><th className="text-right">Copies</th><th>From → To</th><th>Note</th><th></th></tr></>} pageSize={PAGE} label="movements" height="md">
               {rows.slice(0, PAGE).map((r) => (
                     <tr key={r.id}>
                       <td className="whitespace-nowrap">{fmtDate(r.movementDate)}</td>

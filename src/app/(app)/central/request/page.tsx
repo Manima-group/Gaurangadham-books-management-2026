@@ -34,7 +34,7 @@ export default async function RequestFromCentralPage() {
         </Card>
         <Card title="My requests">
           {reqs.length === 0 ? <p className="text-sm text-ink-500">No requests yet.</p> : (
-            <Paged as="ul" className="space-y-2 text-sm" pageSize={10} label="requests" height="sm">
+            <Paged as="ul" className="space-y-2 text-sm" pageSize={10} label="requests">
               {reqs.map((x) => (
                 <li key={x.r.id} className="rounded-lg bg-stone-50 px-3 py-2">
                   <p><b>{refR(x.r.id)}</b> <Badge tone={REQ[x.r.status][1]}>{REQ[x.r.status][0]}</Badge></p>

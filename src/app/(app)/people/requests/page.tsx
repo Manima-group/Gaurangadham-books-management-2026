@@ -68,7 +68,7 @@ export default async function RequestsPage({ searchParams }: { searchParams: Pro
         </Card>
         <Card title="Recent access changes" subtitle="Who changed what, and why" className="lg:col-span-2 lg:self-start">
           {recent.length === 0 ? <p className="text-sm text-ink-500">Nothing yet.</p> : (
-            <Paged as="ul" className="space-y-2 text-sm" testId="access-audit" pageSize={10} label="changes">
+            <Paged as="ul" className="space-y-2 text-sm" testId="access-audit" height="md" pageSize={10} label="changes">
               {recent.map(({ a, who, whom }) => (
                 <li key={a.id} className="rounded-lg bg-stone-50 px-3 py-2">
                   <p><b>{whom}</b> · {PERM[a.permission]}: {a.permission === "role" ? roleName(a.oldValue) : a.oldValue ?? "—"} → <Badge tone={a.newValue === "on" || a.newValue === "approved" ? "green" : a.permission === "role" ? "purple" : "gray"}>{a.permission === "role" ? roleName(a.newValue) : a.newValue}</Badge></p>

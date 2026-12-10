@@ -88,7 +88,7 @@ export function RequestForm({
             {list.length === 0 ? (
               <p className="rounded-xl bg-stone-50 p-3 text-sm text-ink-600">Nobody has free copies matching this search.</p>
             ) : (
-              <ul className="max-h-[22rem] space-y-2 overflow-y-auto pr-1" data-testid="sources">
+              <ul className="scroll-panel scroll-panel-sm space-y-2 pr-1" data-testid="sources">
                 {list.map((src) => {
                   const hits = src.books.filter(match);
                   return (
