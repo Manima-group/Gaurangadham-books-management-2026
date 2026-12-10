@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { saveSalesReport } from "@/app/actions/reports";
 import { toast } from "./toast";
+import { forgetPushOnThisPhone } from "./push";
 import { submitMoney } from "@/app/actions/money";
 import {
   QUEUE_EVENT,
@@ -23,6 +24,7 @@ import {
 export function ForgetSavedPages() {
   useEffect(() => {
     navigator.serviceWorker?.controller?.postMessage({ type: "forget" });
+    void forgetPushOnThisPhone(); // pop-ups belonged to whoever logged out
   }, []);
   return null;
 }

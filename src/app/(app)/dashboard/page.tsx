@@ -2,6 +2,8 @@ import { redirect } from "next/navigation";
 import { requireSignedIn } from "@/lib/session";
 import { ContactDashboard } from "./contact";
 import { Alert } from "@/components/ui";
+import { PushCard } from "@/components/push";
+import { pushPublicKey } from "@/lib/push";
 import { AdminDashboard } from "./admin";
 import { ManagerDashboard } from "./manager";
 import { DevoteeDashboard } from "./devotee";
@@ -20,6 +22,11 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
           <Alert tone="amber" title="That page is not available for your role.">
             You have been brought back to your Home page.
           </Alert>
+        </div>
+      )}
+      {!u.readOnly && (
+        <div className="mb-4">
+          <PushCard publicKey={pushPublicKey()} variant="dashboard" />
         </div>
       )}
       {u.role === "admin" ? <AdminDashboard /> : u.role === "manager" ? <ManagerDashboard user={u} /> : u.role === "contact" ? <ContactDashboard user={u} /> : u.canDistribute ? <DevoteeDashboard user={u} /> : <LimitedDashboard user={u} />}

@@ -13,6 +13,8 @@ import { googleReviewUrl } from "@/lib/google-review";
 import { APP_NAME, APP_TAGLINE, MANIMA_LOGO_LIGHT_SVG, MANIMA_NAME, MANIMA_URL } from "@/lib/brand";
 import { BrandMark } from "@/components/brandmark";
 import { OfflineSync } from "@/components/pwa";
+import { PushSync } from "@/components/push";
+import { pushPublicKey } from "@/lib/push";
 import { NavLoader } from "@/components/navloader";
 import { ReadOnlyBanner, ReadOnlyGuard } from "@/components/read-only";
 import { fmtDate } from "@/lib/format";
@@ -114,6 +116,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         </header>
         {u.readOnly && <><ReadOnlyBanner until={u.accessUntil ? fmtDate(u.accessUntil) : null} level={u.viewAs === "manager" ? `Sector Sevak view · ${u.dhamName ?? ""}` : u.viewAs === "devotee" ? `Devotee view · watching ${u.name}` : "Chakra Sevak view · all Dhams"} /><ReadOnlyGuard /></>}
         {!u.readOnly && <OfflineSync userId={u.id} role={u.role} />}
+        {!u.readOnly && <PushSync publicKey={pushPublicKey()} userId={u.selfId} />}
         <main className="mx-auto w-full max-w-[1240px] flex-1 animate-fade-up px-4 pb-[calc(6rem+env(safe-area-inset-bottom))] pt-4 sm:px-6 sm:pt-6 lg:px-8 lg:pb-12">
           <NavLoader>{children}</NavLoader>
         </main>

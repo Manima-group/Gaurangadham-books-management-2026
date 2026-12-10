@@ -7,6 +7,8 @@ import { markAllRead } from "@/app/actions/setup";
 import { timeAgo } from "@/lib/format";
 import { Card, EmptyState, PageHeader } from "@/components/ui";
 import { ClearAll, NotifDelete } from "./buttons";
+import { PushCard } from "@/components/push";
+import { pushPublicKey } from "@/lib/push";
 
 export default async function NotificationsPage() {
   const u = await requireSignedIn();
@@ -27,6 +29,11 @@ export default async function NotificationsPage() {
           ) : undefined
         }
       />
+      {!u.readOnly && (
+        <div className="mb-4">
+          <PushCard publicKey={pushPublicKey()} variant="full" />
+        </div>
+      )}
       <Card>
         {rows.length === 0 ? (
           <EmptyState icon="🔔" title="No notifications yet.">You'll be told here when something needs your attention.</EmptyState>

@@ -1,6 +1,8 @@
 import "server-only";
 import { and, eq, inArray } from "drizzle-orm";
+import { after } from "next/server";
 import { db, schema } from "@/db";
+import { sendPush } from "@/lib/push";
 
 /** Record a plain-language line in Activity History. */
 export async function logActivity(
@@ -21,6 +23,13 @@ export async function notify(userIds: string[], title: string, body?: string, li
   const ids = [...new Set(userIds.filter(Boolean))];
   if (!ids.length) return;
   await db.insert(schema.notification).values(ids.map((userId) => ({ userId, title, body, link })));
+  // Also pop up on their phones — after the response is sent, so it never slows or breaks the action.
+  const push = () => sendPush(ids, { title, body, link }).then(() => {});
+  try {
+    after(push);
+  } catch {
+    void push(); // not inside a request (scripts): fire and forget, sendPush never throws
+  }
 }
 
 /** Managers of a Dham (+ optionally all admins). */
