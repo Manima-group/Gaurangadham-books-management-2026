@@ -104,7 +104,7 @@ async function Devotees({ id, base, sp }: { id: number; base: string; sp: SP }) 
               <li key={d.id}>
                 <Link href={withQuery(`${base}/devotee/${d.id}`, { ret })} data-testid="devotee-row" className="block rounded-xl border border-stone-200/80 p-3 transition hover:border-brand-300 hover:bg-brand-50/40">
                   <div className="flex items-center justify-between gap-2">
-                    <p className="[overflow-wrap:anywhere] font-semibold">{d.name} {d.role === "manager" && <Badge tone="blue">Sector Sevak</Badge>}</p>
+                    <p className="[overflow-wrap:anywhere] font-semibold">{d.name} {d.role === "manager" && <Badge tone={d.isCoSevak ? "purple" : "blue"}>{d.isCoSevak ? "🛠 Co-Sevak" : "Sector Sevak"}</Badge>}{d.isCentralStoreSevak && <> <Badge tone="purple">Central Store</Badge></>}</p>
                     <span className="text-brand-700" aria-hidden>›</span>
                   </div>
                   <p className="mt-1 grid grid-cols-4 gap-1 text-center text-[11px] text-ink-500">
@@ -135,7 +135,7 @@ async function Devotees({ id, base, sp }: { id: number; base: string; sp: SP }) 
                       <tr key={d.id} className="border-b border-stone-100 hover:bg-brand-50/30">
                         <td className="py-2.5 pr-3">
                           <Link href={href} data-testid="devotee-row" className="font-semibold text-brand-700 hover:underline">{d.name}</Link>
-                          {d.role === "manager" && <> <Badge tone="blue">Sector Sevak</Badge></>}
+                          {d.role === "manager" && <> <Badge tone={d.isCoSevak ? "purple" : "blue"}>{d.isCoSevak ? "🛠 Co-Sevak" : "Sector Sevak"}</Badge></>}{d.isCentralStoreSevak && <> <Badge tone="purple">Central Store</Badge></>}
                           {d.phone && <span className="block text-xs text-ink-500">{d.phone}</span>}
                         </td>
                         <td className="px-2 text-right tabular-nums">{num(d.allocated)}</td>

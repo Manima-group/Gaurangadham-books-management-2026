@@ -33,7 +33,7 @@ function useRun() {
   return { run, pending };
 }
 
-const initials = (n: string) => n.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join("");
+const initials = (n: string) => n.replace(/[^\p{L}\s]/gu, " ").split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join("") || "?";
 
 function Avatar({ name, muted }: { name: string; muted?: boolean }) {
   return (
@@ -70,6 +70,9 @@ function Switch({ on, onChange, label, disabled }: { on: boolean; onChange: (on:
   );
 }
 
+/** People shown at a time in the search results; "Show more" adds this many. */
+const STEP = 6;
+
 const REPORT_OPTS = [{ v: "dham" as const, label: "One Dham" }, { v: "all" as const, label: "All Dhams" }];
 
 /**
@@ -81,12 +84,14 @@ export function AddPeople({ people, dhams }: { people: Pickable[]; dhams: Dham[]
   const [report, setReport] = useState<"dham" | "all">("dham");
   const [dham, setDham] = useState<string>("own"); // "own" = each person's own Dham
   const [adding, setAdding] = useState<string | null>(null);
+  const [limit, setLimit] = useState(STEP);
   const { run, pending } = useRun();
   const shown = useMemo(() => {
     const t = q.trim().toLowerCase();
     const list = t ? people.filter((p) => `${p.name} ${p.phone} ${p.dham ?? ""} ${p.role}`.toLowerCase().includes(t)) : people;
-    return list.slice(0, 50);
+    return list;
   }, [q, people]);
+  const visible = shown.slice(0, limit);
   const add = (p: Pickable) => {
     const dhamId = report === "all" ? "" : dham === "own" ? String(p.dhamId ?? "") : dham;
     if (report === "dham" && !dhamId) {
@@ -96,7 +101,6 @@ export function AddPeople({ people, dhams }: { people: Pickable[]; dhams: Dham[]
     setAdding(p.id);
     run(addWhatsappRecipient, { userId: p.id, report, dhamId }, () => setAdding(null));
   };
-  const dhamName = (p: Pickable) => (dham === "own" ? p.dham : dhams.find((d) => String(d.id) === dham)?.name);
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
@@ -111,22 +115,21 @@ export function AddPeople({ people, dhams }: { people: Pickable[]; dhams: Dham[]
       </div>
       <div className="relative">
         <span aria-hidden className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-400">🔍</span>
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search by name, phone or Dham" aria-label="Search people"
+        <input value={q} onChange={(e) => { setQ(e.target.value); setLimit(STEP); }} placeholder="Search by name, phone or Dham" aria-label="Search people"
           className="field-input pl-10" data-testid="wa-find" autoComplete="off" />
       </div>
-      <div className="max-h-80 overflow-y-auto rounded-xl ring-1 ring-stone-200" data-testid="wa-results">
+      <div className="rounded-xl ring-1 ring-stone-200" data-testid="wa-results">
         {shown.length === 0 ? (
           <p className="px-4 py-6 text-center text-sm text-ink-500">{people.length ? `No one matches “${q}”.` : "Everyone with a phone number is already in the list."}</p>
         ) : (
           <ul className="divide-y divide-stone-100">
-            {shown.map((p) => (
+            {visible.map((p) => (
               <li key={p.id} className="flex items-center gap-3 px-3 py-2.5 hover:bg-stone-50">
                 <Avatar name={p.name} />
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-semibold text-ink-900">{p.name}</p>
                   <p className="truncate text-xs text-ink-500">{p.role}{p.dham ? ` · ${p.dham}` : ""} · {p.phone}</p>
                 </div>
-                <span className="hidden text-xs text-ink-500 sm:block">{report === "all" ? "All Dhams" : dhamName(p) ?? "—"}</span>
                 <button type="button" onClick={() => add(p)} disabled={pending} className="btn-secondary btn-sm shrink-0" data-testid={`wa-add-${p.id}`}>
                   {adding === p.id && pending ? "Adding…" : "+ Add"}
                 </button>
@@ -134,9 +137,14 @@ export function AddPeople({ people, dhams }: { people: Pickable[]; dhams: Dham[]
             ))}
           </ul>
         )}
+        {shown.length > visible.length && (
+          <button type="button" onClick={() => setLimit((l) => l + STEP)} className="w-full border-t border-stone-100 py-2.5 text-sm font-semibold text-brand-700 hover:bg-stone-50" data-testid="wa-more">
+            Show {Math.min(STEP, shown.length - visible.length)} more · {shown.length - visible.length} not shown
+          </button>
+        )}
       </div>
       <p className="text-xs text-ink-500">
-        {q ? `${shown.length} match${shown.length === 1 ? "" : "es"}` : `${people.length} ${people.length === 1 ? "person" : "people"}`} with a phone number, not yet in the list{shown.length === 50 ? " (first 50 shown, search to narrow)" : ""}.
+        Showing {visible.length} of {q ? `${shown.length} match${shown.length === 1 ? "" : "es"}` : `${people.length} ${people.length === 1 ? "person" : "people"}`} with a phone number, not yet in the list.
       </p>
     </div>
   );

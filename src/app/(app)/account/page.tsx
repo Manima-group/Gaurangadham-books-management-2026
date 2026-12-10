@@ -14,7 +14,7 @@ export default async function AccountPage() {
         <Card title="My details">
           <dl className="space-y-2 text-sm">
             <div><dt className="text-ink-500">Name</dt><dd className="font-semibold">{u.selfName}</dd></div>
-            <div><dt className="text-ink-500">Role</dt><dd className="font-semibold" data-testid="acct-role">{u.readOnly ? `Darshan Sevak (view only) · ${u.viewAs === "manager" ? "Sector Sevak view" : u.viewAs === "devotee" ? `Devotee view — watching ${u.name}` : "Chakra Sevak view"}` : roleLabel(u)}{u.isCoSevak ? " · 🛠 Co-Sevak" : ""}</dd></div>
+            <div><dt className="text-ink-500">Role</dt><dd className="font-semibold" data-testid="acct-role">{u.readOnly ? `Darshan Sevak (view only) · ${u.viewAs === "manager" ? "Sector Sevak view" : u.viewAs === "devotee" ? `Devotee view — watching ${u.name}` : "Chakra Sevak view"}` : roleLabel(u)}{u.isCoSevak ? " · 🛠 Co-Sevak" : ""}{u.isCentral && u.role !== "admin" && !u.readOnly ? " · Central Store Sevak" : ""}</dd></div>
             <div><dt className="text-ink-500">Dham</dt><dd className="font-semibold">{u.dhamName ?? (u.role === "admin" ? "All Dhams" : "—")}</dd></div>
             <div><dt className="text-ink-500">Mobile number (for login)</dt><dd className="font-semibold">{u.selfPhone ?? "—"}</dd></div>
             {u.role === "devotee" && !u.readOnly && (
