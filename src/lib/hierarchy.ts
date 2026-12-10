@@ -122,7 +122,7 @@ export type DevoteeSort = keyof typeof DEVOTEE_SORT;
 export const PAGE_SIZE = 20;
 
 export type DevoteeRow = {
-  id: string; name: string; phone: string | null; role: string; active: boolean;
+  id: string; name: string; phone: string | null; role: string; active: boolean; isCoSevak: boolean; isCentralStoreSevak: boolean;
   allocated: number; sold: number; returned: number; damaged: number; remaining: number; amount: number; pendingSold: number; lastSale: string | null;
 };
 
@@ -177,7 +177,7 @@ export async function dhamDevotees(
   const pages = Math.max(1, Math.ceil(n(c) / PAGE_SIZE));
   const p = Math.min(page, pages);
   const r = await rows<Row>(sql`
-    select u.id, u.name, u.phone, u.role, u.is_active,
+    select u.id, u.name, u.phone, u.role, u.is_active, u.is_co_sevak, u.is_central_store_sevak,
       coalesce(x.allocated,0)::int as allocated, coalesce(x.sold,0)::int as sold,
       coalesce(x.returned,0)::int as returned, coalesce(x.damaged,0)::int as damaged,
       coalesce(x.remaining,0)::int as remaining, coalesce(s.amount,0)::bigint as amount,
@@ -188,7 +188,7 @@ export async function dhamDevotees(
   return {
     total: n(c), page: p, pages,
     rows: r.map((x) => ({
-      id: String(x.id), name: String(x.name), phone: (x.phone as string) ?? null, role: String(x.role), active: !!x.is_active,
+      id: String(x.id), name: String(x.name), phone: (x.phone as string) ?? null, role: String(x.role), active: !!x.is_active, isCoSevak: !!x.is_co_sevak, isCentralStoreSevak: !!x.is_central_store_sevak,
       allocated: n(x.allocated), sold: n(x.sold), returned: n(x.returned), damaged: n(x.damaged), remaining: n(x.remaining),
       amount: n(x.amount), pendingSold: n(x.pending_sold), lastSale: (x.last_sale as string) ?? null,
     })),

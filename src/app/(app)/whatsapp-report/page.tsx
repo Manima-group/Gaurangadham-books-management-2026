@@ -3,7 +3,7 @@ import { and, asc, eq, isNotNull } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { requireUser } from "@/lib/session";
 import { fmtDate, fmtDateTime, todayIST } from "@/lib/format";
-import { ROLE_LABEL } from "@/lib/terms";
+import { personRoleLabel } from "@/lib/terms";
 import { getSettings, messageFor, reportDateFor, reportOf, waPhone, whatsappConfigured } from "@/lib/whatsapp-report";
 import { Alert, Badge, Card, PageHeader } from "@/components/ui";
 import { AddPeople, RecipientRow, SettingsForm, type Pickable, type Row } from "./forms";
@@ -20,6 +20,7 @@ export default async function WhatsappReportPage() {
     db
       .select({
         userId: schema.user.id, name: schema.user.name, role: schema.user.role, phone: schema.user.phone, userDhamId: schema.user.dhamId,
+        isCoSevak: schema.user.isCoSevak, isMainAdmin: schema.user.isMainAdmin, isCentralStoreSevak: schema.user.isCentralStoreSevak,
         personActive: schema.user.isActive, on: schema.whatsappRecipient.isActive, report: schema.whatsappRecipient.report,
         dhamId: schema.whatsappRecipient.dhamId, lastSentAt: schema.whatsappRecipient.lastSentAt, lastResult: schema.whatsappRecipient.lastResult,
       })
@@ -27,7 +28,7 @@ export default async function WhatsappReportPage() {
       .innerJoin(schema.user, eq(schema.user.id, schema.whatsappRecipient.userId))
       .orderBy(asc(schema.user.name)),
     db
-      .select({ id: schema.user.id, name: schema.user.name, role: schema.user.role, phone: schema.user.phone, dhamId: schema.user.dhamId, dham: schema.dham.name })
+      .select({ id: schema.user.id, name: schema.user.name, role: schema.user.role, phone: schema.user.phone, dhamId: schema.user.dhamId, dham: schema.dham.name, isCoSevak: schema.user.isCoSevak, isMainAdmin: schema.user.isMainAdmin, isCentralStoreSevak: schema.user.isCentralStoreSevak })
       .from(schema.user)
       .leftJoin(schema.dham, eq(schema.dham.id, schema.user.dhamId))
       .where(and(eq(schema.user.isActive, true), eq(schema.user.approvalStatus, "approved"), isNotNull(schema.user.phone)))
@@ -37,12 +38,12 @@ export default async function WhatsappReportPage() {
   const inList = new Set(list.map((r) => r.userId));
   const pickable: Pickable[] = everyone
     .filter((p) => !inList.has(p.id))
-    .map((p) => ({ id: p.id, name: p.name, role: ROLE_LABEL[p.role], dham: p.dham, dhamId: p.dhamId, phone: `+${waPhone(p.phone!)}` }));
+    .map((p) => ({ id: p.id, name: p.name, role: personRoleLabel(p), dham: p.dham, dhamId: p.dhamId, phone: `+${waPhone(p.phone!)}` }));
 
   const rows: Row[] = list.map((r) => {
     const c = reportOf(r);
     return {
-      id: r.userId, name: r.name, role: ROLE_LABEL[r.role], phone: r.phone ? `+${waPhone(r.phone)}` : "No phone",
+      id: r.userId, name: r.name, role: personRoleLabel(r), phone: r.phone ? `+${waPhone(r.phone)}` : "No phone",
       dhamId: r.userDhamId, dham: r.userDhamId ? dhamName.get(r.userDhamId) ?? null : null,
       on: r.on, report: c.report, reportDhamId: c.dhamId, personActive: r.personActive,
       lastSentAt: r.lastSentAt ? fmtDateTime(r.lastSentAt) : null, lastResult: r.lastResult,
@@ -90,7 +91,7 @@ export default async function WhatsappReportPage() {
           <AddPeople people={pickable} dhams={dhams} />
         </Card>
         <Card title={`Who gets the report (${rows.length})`} subtitle={`${rows.filter((r) => r.on).length} ON · changes save at once`}>
-          {rows.length === 0 ? <p className="py-6 text-center text-sm text-ink-500">No one yet. Search on the left and tap “+ Add”.</p> : (
+          {rows.length === 0 ? <p className="py-6 text-center text-sm text-ink-500">No one yet. Search above and tap “+ Add”.</p> : (
             <Paged as="ul" className="divide-y divide-stone-100" pageSize={10} label="people" height="lg" testId="wa-recipients">
               {rows.map((r) => <RecipientRow key={r.id} r={r} dhams={dhams} connected={connected} />)}
             </Paged>

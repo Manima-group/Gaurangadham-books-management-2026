@@ -88,7 +88,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             <div className="min-w-0">
               <p className="[overflow-wrap:anywhere] font-display text-[15px] font-bold text-ink-900">Hare Krishna, {u.selfName.split(" ")[0]} 🙏</p>
               <p className="[overflow-wrap:anywhere] text-xs font-medium text-ink-500">
-                {u.readOnly ? "Darshan Sevak 👁" : roleLabel(u)}{u.isCoSevak ? " (Co-Sevak 🛠)" : ""} · {place}
+                {u.readOnly ? "Darshan Sevak 👁" : roleLabel(u)}{u.isCoSevak ? " (Co-Sevak 🛠)" : ""}{u.isCentral && u.role !== "admin" && !u.readOnly ? " · Central Store" : ""} · {place}
               </p>
             </div>
           </div>

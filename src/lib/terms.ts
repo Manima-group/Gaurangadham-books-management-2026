@@ -13,6 +13,14 @@ export const ROLE_LABEL = {
 export type Role = keyof typeof ROLE_LABEL;
 /** Role title for one person: the main login shows as "Admin". */
 export const roleLabel = (p: { role: Role; isMainAdmin?: boolean }) => (p.role === "admin" && p.isMainAdmin ? "Admin" : ROLE_LABEL[p.role]);
+/**
+ * Every role of a person, as shown next to them in lists:
+ * "Sector Sevak (Co-Sevak)", "Sector Sevak · Central Store", "Admin" for the main login.
+ */
+export const personRoleLabel = (p: { role: Role; isMainAdmin?: boolean; isCoSevak?: boolean; isCentralStoreSevak?: boolean }) =>
+  roleLabel(p) +
+  (p.isCoSevak && (p.role === "manager" || p.role === "admin") ? " (Co-Sevak)" : "") +
+  (p.isCentralStoreSevak && p.role !== "admin" ? " · Central Store" : "");
 
 export type Tone = "gray" | "blue" | "amber" | "green" | "red" | "purple";
 
