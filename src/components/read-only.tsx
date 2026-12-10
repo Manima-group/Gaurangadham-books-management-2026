@@ -59,10 +59,10 @@ export function ReadOnlyGuard() {
 }
 
 /** Gold strip under the header: who they are and until when. */
-export function ReadOnlyBanner({ until }: { until: string | null }) {
+export function ReadOnlyBanner({ until, level }: { until: string | null; level: string }) {
   return (
     <div role="status" className="border-b border-amber-200 bg-gradient-to-r from-amber-50 via-yellow-50 to-amber-50 px-4 py-2 text-center text-sm text-amber-900" data-testid="ro-banner">
-      👁 <b>Darshan Sevak — view only.</b> You can see everything; nothing can be changed.
+      👁 <b>Darshan Sevak — view only</b> <span className="whitespace-nowrap" data-testid="ro-level">({level})</span>. You can look; nothing can be changed.
       {until && <span className="ml-1 whitespace-nowrap">Access until <b>{until}</b>.</span>}
     </div>
   );

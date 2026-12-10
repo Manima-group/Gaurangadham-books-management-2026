@@ -31,6 +31,13 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
     allDhams(),
   ]);
   const dn = new Map(all.map((d) => [d.id, d.name]));
+  // Darshan Sevak form: active, approved devotees to watch (Devotee view) — only loaded on that tab.
+  const watchable = isAdmin && role === "viewer"
+    ? (await db.select({ id: schema.user.id, name: schema.user.name, dhamId: schema.user.dhamId }).from(schema.user)
+        .where(and(eq(schema.user.role, "devotee"), eq(schema.user.isActive, true), eq(schema.user.approvalStatus, "approved"))).orderBy(asc(schema.user.name)))
+        .map((d) => ({ id: d.id, name: d.name, dham: d.dhamId ? dn.get(d.dhamId) ?? "—" : "—" }))
+    : [];
+  const watchName = new Map(watchable.map((d) => [d.id, d.name]));
   const label = { manager: "Sector Sevaks", devotee: "Devotees", admin: "Chakra Sevaks", contact: "Contact Collection Sevaks", viewer: "Darshan Sevaks" }[role];
   const today = todayIST();
 
@@ -60,7 +67,7 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
           {isAdmin && dhams.length === 0 && role !== "admin" && role !== "viewer" ? (
             <EmptyState icon="🛕" title="Add a Dham first." action={<Link href="/dhams" className="btn-primary btn-sm">Add a Dham</Link>}>Sector Sevaks and devotees belong to a Dham.</EmptyState>
           ) : (
-            <PersonForm key={role} role={role} dhams={dhams.map((d) => ({ id: d.id, name: d.name }))} isAdmin={isAdmin} />
+            <PersonForm key={role} role={role} dhams={dhams.map((d) => ({ id: d.id, name: d.name }))} isAdmin={isAdmin} devotees={watchable} />
           )}
         </Card>
         <Card title={`${label} (${people.length})`} className="lg:col-span-3" actions={isAdmin && role !== "admin" && role !== "viewer" ? (
@@ -88,7 +95,12 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
                         {p.role === "admin" && p.isMainAdmin && <Badge tone="purple" title="Main login. Other Chakra Sevaks can't change it.">Admin</Badge>}
                         {p.id === u.id && <Badge tone="green">You</Badge>}
                         {p.isActive ? null : <Badge>Inactive</Badge>}
-                        {p.role === "viewer" && <Badge tone="amber" title="Sees everything, changes nothing">👁 View only</Badge>}
+                        {p.role === "viewer" && <Badge tone="amber" title="Sees, changes nothing">👁 View only</Badge>}
+                        {p.role === "viewer" && (
+                          <Badge tone="purple" data-testid="viewer-level">
+                            {p.viewAs === "manager" ? `🛕 Sector view · ${p.dhamId ? dn.get(p.dhamId) : "—"}` : p.viewAs === "devotee" ? `🙏 Watching ${watchName.get(p.viewUserId ?? "") ?? "a devotee (inactive?)"}` : "🏆 Chakra view"}
+                          </Badge>
+                        )}
                         {p.role === "viewer" && p.accessUntil && (p.accessUntil < today ? <Badge tone="red">Access ended {fmtDate(p.accessUntil)}</Badge> : <Badge tone="blue">Until {fmtDate(p.accessUntil)}</Badge>)}
                         {p.isCentralStoreSevak && <Badge tone="purple">Central Store Sevak</Badge>}
                         {p.role === "devotee" && p.approvalStatus === "pending" && <Badge tone="amber">Awaiting approval</Badge>}
@@ -135,7 +147,7 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
                     <details className="mt-2">
                       <summary className="tap cursor-pointer text-sm font-semibold text-brand-700">Edit · reset password · delete</summary>
                       <div className="mt-2 space-y-4 rounded-xl bg-stone-50 p-3">
-                        <EditPersonForm p={p} dhams={all.map((d) => ({ id: d.id, name: d.name }))} isAdmin={isAdmin} />
+                        <EditPersonForm p={p} dhams={all.map((d) => ({ id: d.id, name: d.name }))} isAdmin={isAdmin} devotees={watchable} />
                         <div className="border-t border-stone-200 pt-3">
                           <p className="mb-1.5 text-sm font-semibold">Forgot password? Set a new one</p>
                           <ResetPasswordForm id={p.id} />

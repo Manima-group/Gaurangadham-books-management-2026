@@ -9,7 +9,7 @@ import { ClearAll, NotifDelete } from "./buttons";
 
 export default async function NotificationsPage() {
   const u = await requireSignedIn();
-  const rows = await db.select().from(schema.notification).where(eq(schema.notification.userId, u.id)).orderBy(desc(schema.notification.createdAt)).limit(50);
+  const rows = await db.select().from(schema.notification).where(eq(schema.notification.userId, u.selfId)).orderBy(desc(schema.notification.createdAt)).limit(50);
   const unread = rows.filter((r) => !r.isRead).length;
   return (
     <>

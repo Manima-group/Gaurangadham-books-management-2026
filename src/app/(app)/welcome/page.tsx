@@ -37,7 +37,7 @@ export default async function WelcomePage() {
   return (
     <div className="mx-auto max-w-xl py-4">
       <p className="mb-2 text-center text-sm font-semibold text-brand-700">Guided tour</p>
-      <h1 className="mb-6 text-center text-2xl font-bold">Hare Krishna, {u.name.split(" ")[0]}! 🙏</h1>
+      <h1 className="mb-6 text-center text-2xl font-bold">Hare Krishna, {u.selfName.split(" ")[0]}! 🙏</h1>
       <Tour steps={STEPS[u.role]} roleTitle={roleLabel(u)} />
     </div>
   );

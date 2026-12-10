@@ -39,6 +39,10 @@ export async function loginAction(_: ActionState, fd: FormData): Promise<ActionS
     return fail("Your account is marked as inactive.", "Please contact your Sector Sevak or Chakra Sevak to activate it again.");
   if (u.role === "viewer" && accessEnded(u.accessUntil))
     return fail(`Your view access ended on ${fmtDate(u.accessUntil!)}.`, "Please ask the Chakra Sevak to extend it.");
+  if (u.role === "viewer" && u.viewAs === "devotee") {
+    const [w] = u.viewUserId ? await db.select({ role: schema.user.role, isActive: schema.user.isActive }).from(schema.user).where(eq(schema.user.id, u.viewUserId)) : [];
+    if (!w || w.role !== "devotee" || !w.isActive) return fail("The devotee you watch is no longer active.", "Please ask the Chakra Sevak to choose another devotee.");
+  }
 
   try {
     await auth.api.signInEmail({ body: { email: u.email, password: parsed.data.password }, headers: await headers() });
@@ -59,7 +63,7 @@ export async function logoutAction() {
 export async function finishOnboarding() {
   const u = await requireSignedIn();
   allowSelfWrite(); // own notifications / password / tour only
-  await db.update(schema.user).set({ onboarded: true }).where(eq(schema.user.id, u.id));
+  await db.update(schema.user).set({ onboarded: true }).where(eq(schema.user.id, u.selfId));
   redirect("/dashboard");
 }
 

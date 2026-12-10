@@ -1,4 +1,4 @@
-# Darshan Sevak (view only): create with date, sees all pages, every save locked on screen and refused on server (real form + JS posts), downloads, own password, expiry. Local demo2 DB, port 3100.
+# Darshan Sevak (view only), Chakra view: create with date, sees all pages, every save locked on screen and refused on server (real form + JS posts), downloads, own password, expiry. Local demo2 DB, port 3100.
 import re, subprocess, sys, datetime
 from playwright.sync_api import sync_playwright
 B="http://localhost:3100"; VPHONE="9222200001"
@@ -46,18 +46,18 @@ with sync_playwright() as pw:
     check(f"opens all {len(pages)} Chakra Sevak pages without error", not bad, bad)
     # screen lock
     v.goto(B+"/people?role=devotee"); v.wait_for_load_state("networkidle"); v.wait_for_timeout(500)
-    enabled=v.evaluate("()=>{const isF=f=>{const a=f.getAttribute('action');return f.method.toLowerCase()==='get'&&((a!=null&&a!==''&&!a.startsWith('javascript:'))||f.getAttribute('role')==='search')}; return [...document.querySelectorAll('main form')].filter(f=>!isF(f)).flatMap(f=>[...f.querySelectorAll('button,input:not([type=hidden]),select,textarea')]).filter(e=>!e.disabled).length}")
-    total=v.evaluate("()=>{const isF=f=>{const a=f.getAttribute('action');return f.method.toLowerCase()==='get'&&((a!=null&&a!==''&&!a.startsWith('javascript:'))||f.getAttribute('role')==='search')}; return [...document.querySelectorAll('main form')].filter(f=>!isF(f)).length}")
+    enabled=v.evaluate("()=>{const isF=f=>{const a=f.getAttribute('action');return (f.getAttribute('method')||'get').toLowerCase()==='get'&&((a!=null&&a!==''&&!a.startsWith('javascript:'))||f.getAttribute('role')==='search')}; return [...document.querySelectorAll('main form')].filter(f=>!isF(f)).flatMap(f=>[...f.querySelectorAll('button,input:not([type=hidden]),select,textarea')]).filter(e=>!e.disabled).length}")
+    total=v.evaluate("()=>{const isF=f=>{const a=f.getAttribute('action');return (f.getAttribute('method')||'get').toLowerCase()==='get'&&((a!=null&&a!==''&&!a.startsWith('javascript:'))||f.getAttribute('role')==='search')}; return [...document.querySelectorAll('main form')].filter(f=>!isF(f)).length}")
     addform=v.evaluate("()=>{const i=document.querySelector('#pname'); return i? i.disabled : null}")
     check("add-person form (JS form) is locked too", addform is True, addform)
     check(f"people page: all save controls locked ({total} forms)", total>0 and enabled==0, enabled)
     v.goto(B+"/money"); v.wait_for_load_state("networkidle")
     sel=v.locator("main form[method=get] select, main form:not([method]) select").first
-    check("filters still usable (GET form not locked)", v.evaluate("()=>{const isF=f=>{const a=f.getAttribute('action');return f.method.toLowerCase()==='get'&&((a!=null&&a!==''&&!a.startsWith('javascript:'))||f.getAttribute('role')==='search')}; const fs=[...document.querySelectorAll('main form')].filter(isF); return fs.length>0 && fs.flatMap(f=>[...f.querySelectorAll('select,button')]).every(e=>!e.disabled)}"))
+    check("filters still usable (GET form not locked)", v.evaluate("()=>{const isF=f=>{const a=f.getAttribute('action');return (f.getAttribute('method')||'get').toLowerCase()==='get'&&((a!=null&&a!==''&&!a.startsWith('javascript:'))||f.getAttribute('role')==='search')}; const fs=[...document.querySelectorAll('main form')].filter(isF); return fs.length>0 && fs.flatMap(f=>[...f.querySelectorAll('select,button')]).every(e=>!e.disabled)}"))
     unl=[]
     for pth in ["/money","/reports","/books","/dhams","/drives","/stock/receive","/central","/setup","/dham-settings","/returns","/stalls","/people/requests","/people/registration","/feedback"]:
         v.goto(B+pth); v.wait_for_load_state("networkidle"); v.wait_for_timeout(400)
-        n=v.evaluate("()=>{const isF=f=>{const a=f.getAttribute('action');return f.method.toLowerCase()==='get'&&((a!=null&&a!==''&&!a.startsWith('javascript:'))||f.getAttribute('role')==='search')}; return [...document.querySelectorAll('main form')].filter(f=>!isF(f)).flatMap(f=>[...f.querySelectorAll('button,input:not([type=hidden]),select,textarea')]).filter(e=>!e.disabled).length}")
+        n=v.evaluate("()=>{const isF=f=>{const a=f.getAttribute('action');return (f.getAttribute('method')||'get').toLowerCase()==='get'&&((a!=null&&a!==''&&!a.startsWith('javascript:'))||f.getAttribute('role')==='search')}; return [...document.querySelectorAll('main form')].filter(f=>!isF(f)).flatMap(f=>[...f.querySelectorAll('button,input:not([type=hidden]),select,textarea')]).filter(e=>!e.disabled).length}")
         if n: unl.append(f"{pth}:{n}")
     check("14 more pages: every save control locked", not unl, unl)
     # ---- server lock: real server-action requests (plain form POST, and with the JS header), with the Darshan Sevak's own session

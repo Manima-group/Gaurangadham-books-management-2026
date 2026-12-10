@@ -35,6 +35,12 @@ export type AppUser = {
   readOnly: boolean;
   /** Darshan Sevak: last day of access (IST), or null. */
   accessUntil: string | null;
+  /** Darshan Sevak: which screens they see. null for everyone else. */
+  viewAs: "admin" | "manager" | "devotee" | null;
+  /** The real signed-in person. Differs from id/name only for a Darshan Sevak watching a devotee. Use for own notifications, tour, greeting. */
+  selfId: string;
+  selfName: string;
+  selfPhone: string | null;
 };
 
 export const READ_ONLY_MESSAGE = "You have view-only access (Darshan Sevak). Nothing can be changed.";
@@ -69,35 +75,49 @@ async function assertWritable(u: AppUser) {
 export const getUser = cache(async (): Promise<AppUser | null> => {
   const s = await auth.api.getSession({ headers: await headers() });
   if (!s) return null;
-  const [u] = await db.select().from(schema.user).where(eq(schema.user.id, s.user.id));
-  if (!u || !u.isActive) return null;
-  const viewer = u.role === "viewer";
-  if (viewer && (u.approvalStatus !== "approved" || accessEnded(u.accessUntil))) return null; // access ended → treated as logged out
+  const [me] = await db.select().from(schema.user).where(eq(schema.user.id, s.user.id));
+  if (!me || !me.isActive) return null;
+  const viewer = me.role === "viewer";
+  if (viewer && (me.approvalStatus !== "approved" || accessEnded(me.accessUntil))) return null; // access ended → treated as logged out
+  const viewAs = viewer ? (me.viewAs ?? "admin") : null;
+  // Devotee view: the screens are the watched devotee's. Their record is only read, never written.
+  let u = me;
+  if (viewAs === "devotee") {
+    const [w] = me.viewUserId ? await db.select().from(schema.user).where(eq(schema.user.id, me.viewUserId)) : [];
+    if (!w || w.role !== "devotee" || !w.isActive) return null; // watched devotee gone or inactive → no access
+    u = w;
+  }
+  const role: Role = viewAs ?? u.role; // a Darshan Sevak sees the screens of the level they were given
+  const dhamId = viewAs === "admin" ? null : u.dhamId;
   let dhamName: string | null = null;
-  if (u.dhamId) {
-    const [d] = await db.select().from(schema.dham).where(eq(schema.dham.id, u.dhamId));
+  if (dhamId) {
+    const [d] = await db.select().from(schema.dham).where(eq(schema.dham.id, dhamId));
     dhamName = d?.name ?? null;
   }
+  const approved = u.approvalStatus === "approved";
   return {
     id: u.id,
     name: u.name,
     email: u.email,
-    // A Darshan Sevak sees every screen as a Chakra Sevak does; readOnly blocks every save.
-    role: viewer ? "admin" : u.role,
-    dhamId: viewer ? null : u.dhamId,
+    role,
+    dhamId,
     phone: u.phone,
-    onboarded: u.onboarded,
+    onboarded: me.onboarded,
     dhamName,
-    isCoSevak: u.isCoSevak,
+    isCoSevak: viewer ? false : u.isCoSevak,
     // Book Availability stays its own grant (Chakra Sevak gives it). For a devotee it works only while Book Distribution is on too.
-    canSeeAvailability: u.approvalStatus === "approved" && (u.role === "admin" || viewer || (u.role === "manager" && u.canSeeAvailability) || (u.role === "devotee" && u.canSeeAvailability && u.canDistributeBooks)),
+    canSeeAvailability: approved && (role === "admin" || (role === "manager" && !viewer && u.canSeeAvailability) || (role === "devotee" && u.canSeeAvailability && u.canDistributeBooks)),
     approvalStatus: u.approvalStatus,
-    canDistribute: u.approvalStatus === "approved" && (u.role !== "devotee" || u.canDistributeBooks),
-    canViewDhamSales: u.approvalStatus === "approved" && (u.role === "admin" || viewer || u.role === "manager" || (u.role === "devotee" && u.canViewDhamSales)),
-    isCentral: u.approvalStatus === "approved" && (u.role === "admin" || viewer || u.isCentralStoreSevak),
-    isMainAdmin: u.role === "admin" && u.isMainAdmin,
+    canDistribute: approved && (role !== "devotee" || u.canDistributeBooks),
+    canViewDhamSales: approved && (role === "admin" || role === "manager" || (role === "devotee" && u.canViewDhamSales)),
+    isCentral: approved && (role === "admin" || (!viewer && u.isCentralStoreSevak)),
+    isMainAdmin: !viewer && u.role === "admin" && u.isMainAdmin,
     readOnly: viewer,
-    accessUntil: u.accessUntil ?? null,
+    accessUntil: me.accessUntil ?? null,
+    viewAs,
+    selfId: me.id,
+    selfName: me.name,
+    selfPhone: me.phone,
   };
 });
 
