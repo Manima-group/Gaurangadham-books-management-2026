@@ -8,7 +8,7 @@ import { DeclineForm, SendForm } from "./forms";
 const SHIP = { on_the_way: ["On the way", "amber"], received: ["Received", "green"], partly_received: ["Received with differences", "red"] } as const;
 
 export default async function CentralPage() {
-  await requireCentral();
+  const u = await requireCentral();
   const [books, dhams, reqs, ships] = await Promise.all([centralBooks(), activeDhams(), requests(), shipments()]);
   const open = reqs.filter((x) => x.r.status === "requested" || x.r.status === "partly_sent");
   const total = books.reduce((a, b) => a + b.inCentral, 0);
@@ -18,12 +18,12 @@ export default async function CentralPage() {
       <PageHeader title="Central Store" crumbs={[{ label: "Home", href: "/dashboard" }, { label: "Central Store" }]}
         doHere="Books for all Dhams. Send what Dhams ask for, or send on your own." next="Books are “on the way” until the Dham's Sector Sevak confirms. No approval needed." />
       <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
-        <StatCard label="Copies in Central" value={num(total)} />
-        <StatCard label="Requests waiting" value={num(open.length)} tone={open.length ? "amber" : undefined} />
-        <StatCard label="On the way" value={num(ships.filter((x) => x.s.status === "on_the_way").length)} />
+        <StatCard label="Copies in Central" value={num(total)} href={u.role === "admin" ? "/stock#central" : undefined} hint={u.role === "admin" ? "Tap: book by book" : undefined} />
+        <StatCard label="Requests waiting" value={num(open.length)} tone={open.length ? "amber" : undefined} href="#requests" hint="Tap: send or decline" />
+        <StatCard label="Batches on the way" value={num(ships.filter((x) => x.s.status === "on_the_way").length)} tone="amber" href="/availability/on-the-way" hint="Tap: books, Dham, date, who confirms" />
       </div>
       <div className="grid gap-4 lg:grid-cols-2">
-        <Card title={`Requests from Dhams (${open.length})`} className="lg:col-span-2">
+        <Card id="requests" title={`Requests from Dhams (${open.length})`} className="lg:col-span-2">
           {open.length === 0 ? <p className="text-sm text-ink-500">No open requests.</p> : (
             <ul className="space-y-4" data-testid="central-requests">
               {open.map((x) => (

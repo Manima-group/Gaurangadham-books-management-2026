@@ -56,7 +56,7 @@ export async function AdminDashboard() {
 
       <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatCard icon="🤲" label="Distributed today" value={num(todayTotal.qty)} tone="purple" href="/distribution" hint={`${inr(todayTotal.amt)} · all Dhams`} />
-        <StatCard icon="📦" label="Books available" value={num(o.available)} tone="blue" href="/stock" hint={`${num(total(central))} in Central Store, rest at Dhams & with devotees`} />
+        <StatCard icon="📦" label="Books available" value={num(o.available)} tone="blue" href="/stock#central" hint={`${num(total(central))} in Central Store, rest at Dhams, with devotees or on the way`} />
         <StatCard icon="⏳" label="Money yet to submit" value={inr(o.pendingMoney)} tone={o.pendingMoney > 0 ? "amber" : "green"} href="/money" hint="Collected but not yet handed over" />
         <StatCard icon="📝" label="Reports waiting for review" value={num(o.reportsAwaiting)} tone={o.reportsAwaiting ? "red" : "gray"} href="/reports?status=submitted" hint={o.reportsAwaiting ? "Tap to review" : "All caught up"} />
       </div>

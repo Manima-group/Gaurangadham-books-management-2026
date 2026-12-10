@@ -3,6 +3,7 @@ import Link from "next/link";
 import { requireUser } from "@/lib/session";
 import { H, devoteeStocksForDham, holderStock, scopeStock, total } from "@/lib/stock";
 import { allBooks, allDhams, devoteesOf } from "@/lib/lookups";
+import { onTheWayFor, transitByBook } from "@/lib/availability";
 import { inr, num } from "@/lib/format";
 import { BookCover, Card, EmptyState, HelpTip, LinkButton, PageHeader, StatCard } from "@/components/ui";
 
@@ -11,12 +12,15 @@ export default async function StockPage() {
   const books = await allBooks();
   if (u.role === "admin") return <AdminStock books={books} />;
   const dhamId = u.dhamId!;
-  const [store, scope, devStocks, devotees] = await Promise.all([
+  const [store, scope, devStocks, devotees, ways] = await Promise.all([
     holderStock(H.dham(dhamId)),
     scopeStock(dhamId),
     devoteeStocksForDham(dhamId),
     devoteesOf(dhamId),
+    onTheWayFor([dhamId], u),
   ]);
+  const incoming = ways.filter((w) => w.toDhamId === dhamId);
+  const incomingQty = incoming.reduce((a, w) => a + w.qty, 0);
   const rows = books.filter((b) => (scope.get(b.id) ?? 0) !== 0 || (store.get(b.id) ?? 0) !== 0);
   return (
     <>
@@ -32,10 +36,13 @@ export default async function StockPage() {
           </>
         }
       />
-      <div className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-3">
-        <StatCard label="Total books in my Dham" value={num(total(scope))} tone="blue" href="/availability" hint="Tap: book names & counts" />
-        <StatCard label="In the Dham store" value={num(total(store))} hint="Not yet given to devotees" href="/availability?show=shelf&view=dham" />
-        <StatCard label="With devotees" value={num(total(scope) - total(store))} tone="purple" href="/availability?show=devotees" hint="Tap: who has which book" />
+      <div className={`mb-5 grid grid-cols-2 gap-3 ${incomingQty ? "lg:grid-cols-4" : "sm:grid-cols-3"}`}>
+        <StatCard label="Total books in my Dham" value={num(total(scope))} tone="blue" href="/availability?view=book#books" hint="Tap: book names & counts" />
+        <StatCard label="In the Dham store" value={num(total(store))} hint="Not yet given to devotees" href="/availability?view=book&show=shelf#books" />
+        <StatCard label="With devotees" value={num(total(scope) - total(store))} tone="purple" href="/availability?view=book&show=devotees#books" hint="Tap: who has which book" />
+        {incomingQty > 0 && (
+          <StatCard label="On the way to my Dham" value={num(incomingQty)} tone="amber" icon="🚚" href="/availability/on-the-way" hint="Confirm when they arrive — not counted until then" />
+        )}
       </div>
       <div className="mb-4"><DownloadReport kind="stock" /></div>
       <Card title="Books in my Dham" actions={<Link href="/stock/history" className="tap text-sm font-semibold text-brand-700 hover:underline">Book Movement History →</Link>}>
@@ -116,8 +123,10 @@ export default async function StockPage() {
 
 async function AdminStock({ books }: { books: Awaited<ReturnType<typeof allBooks>> }) {
   const dhams = await allDhams();
-  const [central, org, ...perDham] = await Promise.all([holderStock(H.central), scopeStock(null), ...dhams.map((d) => scopeStock(d.id))]);
+  const [central, org, transit, ...perDham] = await Promise.all([holderStock(H.central), scopeStock(null), transitByBook(), ...dhams.map((d) => scopeStock(d.id))]);
   const rows = books.filter((b) => (org.get(b.id) ?? 0) !== 0);
+  const inDhams = perDham.reduce((a, m) => a + total(m), 0);
+  const sumOf = (m: Map<number, number>) => rows.reduce((a, b) => a + (m.get(b.id) ?? 0), 0);
   return (
     <>
       <PageHeader
@@ -133,17 +142,16 @@ async function AdminStock({ books }: { books: Awaited<ReturnType<typeof allBooks
         }
       />
       <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <StatCard label="All books available" value={num(total(org))} tone="blue" hint="Not yet sold" href="/availability?view=dham" />
-        <StatCard label="In Central Store" value={num(total(central))} hint="Not yet sent to a Dham" href="#central" />
-        {dhams.slice(0, 2).map((d, i) => (
-          <StatCard key={d.id} label={d.name} value={num(total(perDham[i]))} tone="purple" hint="Store + with devotees" href={`/availability?dham=${d.id}&view=dham`} />
-        ))}
+        <StatCard label="All books not yet sold" value={num(total(org))} tone="blue" hint="= Central + Dhams + on the way" href="#central" />
+        <StatCard label="In Central Store" value={num(total(central))} hint="Tap: send to a Dham" href="/central" />
+        <StatCard label="In all Dhams" value={num(inDhams)} tone="purple" hint="Dham stores + with devotees" href="/availability?view=dham" />
+        <StatCard label="On the way" value={num(total(transit))} tone="amber" icon="🚚" hint="Tap: which books, to which Dham" href="/availability/on-the-way" />
       </div>
       <div className="mb-4"><DownloadReport kind="stock" /></div>
       <Card
         id="central"
         title="Where are the books?"
-        subtitle={<>Each Dham column includes books in the Dham store and books with its devotees.<HelpTip>Books leave this table only when a sale, return or damage is approved by a Sector Sevak.</HelpTip></>}
+        subtitle={<>Each Dham column includes books in the Dham store and books with its devotees. “On the way” is sent but not yet confirmed by the receiver.<HelpTip>Total = Central Store + every Dham + On the way. Books leave this table only when a sale, return or damage is approved by a Sector Sevak.</HelpTip></>}
         actions={<Link href="/stock/history" className="tap text-sm font-semibold text-brand-700 hover:underline">Book Movement History →</Link>}
       >
         {rows.length === 0 ? (
@@ -164,6 +172,9 @@ async function AdminStock({ books }: { books: Awaited<ReturnType<typeof allBooks
                   {dhams.map((d, i) => (
                     <div key={d.id} className="flex justify-between gap-2"><dt className="truncate text-ink-500">{d.name}</dt><dd className="font-semibold tabular-nums">{num(perDham[i].get(b.id) ?? 0)}</dd></div>
                   ))}
+                  {(transit.get(b.id) ?? 0) > 0 && (
+                    <Link href={`/availability/on-the-way?book=${b.id}`} className="col-span-2 flex justify-between gap-2 rounded bg-amber-50 px-1"><dt className="text-amber-700">🚚 On the way — details</dt><dd className="font-semibold tabular-nums text-amber-700">{num(transit.get(b.id) ?? 0)}</dd></Link>
+                  )}
                 </dl>
               </li>
             ))}
@@ -175,6 +186,7 @@ async function AdminStock({ books }: { books: Awaited<ReturnType<typeof allBooks
                   <th>Book</th>
                   <th className="text-right">Central Store</th>
                   {dhams.map((d) => <th key={d.id} className="text-right">{d.name}</th>)}
+                  <th className="text-right"><Link href="/availability/on-the-way" className="text-amber-700 hover:underline">On the way</Link></th>
                   <th className="text-right">Total</th>
                 </tr>
               </thead>
@@ -184,10 +196,22 @@ async function AdminStock({ books }: { books: Awaited<ReturnType<typeof allBooks
                     <td>{b.title} <span className="text-ink-500">({b.language})</span></td>
                     <td className="text-right tabular-nums">{num(central.get(b.id) ?? 0)}</td>
                     {dhams.map((d, i) => <td key={d.id} className="text-right tabular-nums">{num(perDham[i].get(b.id) ?? 0)}</td>)}
+                    <td className="text-right tabular-nums text-amber-700">
+                      {(transit.get(b.id) ?? 0) > 0 ? <Link href={`/availability/on-the-way?book=${b.id}`} className="font-semibold underline-offset-2 hover:underline">{num(transit.get(b.id) ?? 0)}</Link> : 0}
+                    </td>
                     <td className="text-right font-bold tabular-nums">{num(org.get(b.id) ?? 0)}</td>
                   </tr>
                 ))}
               </tbody>
+              <tfoot>
+                <tr className="border-t-2 border-stone-200 font-bold">
+                  <td>Total</td>
+                  <td className="text-right tabular-nums">{num(sumOf(central))}</td>
+                  {dhams.map((d, i) => <td key={d.id} className="text-right tabular-nums">{num(sumOf(perDham[i]))}</td>)}
+                  <td className="text-right tabular-nums text-amber-700"><Link href="/availability/on-the-way" className="hover:underline">{num(sumOf(transit))}</Link></td>
+                  <td className="text-right tabular-nums">{num(sumOf(org))}</td>
+                </tr>
+              </tfoot>
             </table>
           </div>
           </>

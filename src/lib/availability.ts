@@ -39,13 +39,24 @@ export function transitKind(holder: string): TransitKind {
   const k = holder.slice("transit:".length);
   return k.startsWith("c") ? "central" : k.startsWith("r") ? "returns" : "dham";
 }
-export type Consignment = { kind: TransitKind; holder: string; id: number; ref: string; fromDhamId: number | null; toDhamId: number | null; sentAt: Date | null; qty: number; href: string };
+export type Consignment = {
+  kind: TransitKind; holder: string; id: number; ref: string; fromDhamId: number | null; toDhamId: number | null;
+  sentAt: Date | null; sentBy: string | null; qty: number; href: string;
+  /** Copies still on the way, per book. */
+  lines: { bookId: number; title: string; language: string; qty: number }[];
+};
 
 /** Every consignment still on the way, largest first, with where it is going and where it is received. */
 export async function onTheWay(): Promise<Consignment[]> {
   const raw = (await allHoldings()).filter((h) => h.holder.startsWith("transit:") && h.qty > 0);
   const qty = new Map<string, number>();
   for (const h of raw) qty.set(h.holder, (qty.get(h.holder) ?? 0) + h.qty);
+  const bookIds = [...new Set(raw.map((h) => h.bookId))];
+  const books = bookIds.length ? await db.select({ id: schema.book.id, title: schema.book.title, language: schema.book.language }).from(schema.book).where(inArray(schema.book.id, bookIds)) : [];
+  const bk = new Map(books.map((b) => [b.id, b]));
+  const linesOf = (holder: string) => raw.filter((h) => h.holder === holder)
+    .map((h) => ({ bookId: h.bookId, title: bk.get(h.bookId)?.title ?? "Book", language: bk.get(h.bookId)?.language ?? "", qty: h.qty }))
+    .sort((a, z) => z.qty - a.qty || a.title.localeCompare(z.title));
   const idOf = (h: string) => Number(h.slice("transit:".length).replace(/^[cr]/, ""));
   const ids = (k: TransitKind) => [...qty.keys()].filter((h) => transitKind(h) === k).map(idOf).filter((n) => Number.isFinite(n));
   const [ti, ci, ri] = [ids("dham"), ids("central"), ids("returns")];
@@ -54,22 +65,40 @@ export async function onTheWay(): Promise<Consignment[]> {
     ci.length ? db.select().from(schema.centralShipment).where(inArray(schema.centralShipment.id, ci)) : [],
     ri.length ? db.select().from(schema.dhamReturn).where(inArray(schema.dhamReturn.id, ri)) : [],
   ]);
+  const senderIds = [...new Set([...ts.map((t) => t.sentBy ?? t.senderId), ...cs.map((c) => c.sentBy), ...rs.map((r) => r.sentBy)].filter((x): x is string => !!x))];
+  const senders = senderIds.length ? await db.select({ id: schema.user.id, name: schema.user.name }).from(schema.user).where(inArray(schema.user.id, senderIds)) : [];
+  const who = (id: string | null | undefined) => (id ? senders.find((x) => x.id === id)?.name ?? null : null);
   const out: Consignment[] = [];
   for (const [holder, q] of qty) {
+    const lines = linesOf(holder);
     const kind = transitKind(holder);
     const id = idOf(holder);
     if (kind === "dham") {
       const t = ts.find((x) => x.id === id);
-      out.push({ kind, holder, id, ref: refT(id), fromDhamId: t?.fromDhamId ?? null, toDhamId: t?.toDhamId ?? null, sentAt: t?.sentAt ?? null, qty: q, href: `/transfers/${id}` });
+      out.push({ kind, holder, id, ref: refT(id), fromDhamId: t?.fromDhamId ?? null, toDhamId: t?.toDhamId ?? null, sentAt: t?.sentAt ?? null, sentBy: who(t?.sentBy ?? t?.senderId), qty: q, lines, href: `/transfers/${id}` });
     } else if (kind === "central") {
       const c = cs.find((x) => x.id === id);
-      out.push({ kind, holder, id, ref: refC(id), fromDhamId: null, toDhamId: c?.dhamId ?? null, sentAt: c?.sentAt ?? null, qty: q, href: "/central" });
+      out.push({ kind, holder, id, ref: refC(id), fromDhamId: null, toDhamId: c?.dhamId ?? null, sentAt: c?.sentAt ?? null, sentBy: who(c?.sentBy), qty: q, lines, href: "/central" });
     } else {
       const r = rs.find((x) => x.id === id);
-      out.push({ kind, holder, id, ref: refRet(id), fromDhamId: r?.dhamId ?? null, toDhamId: null, sentAt: r?.sentAt ?? null, qty: q, href: "/returns" });
+      out.push({ kind, holder, id, ref: refRet(id), fromDhamId: r?.dhamId ?? null, toDhamId: null, sentAt: r?.sentAt ?? null, sentBy: who(r?.sentBy), qty: q, lines, href: "/returns" });
     }
   }
   return out.sort((a, z) => z.qty - a.qty || a.ref.localeCompare(z.ref));
+}
+
+/** Consignments that touch the given Dhams (null = all), with links the viewer can open. */
+export async function onTheWayFor(dhamIds: number[] | null, viewer: { isCentral: boolean }) {
+  const all = await onTheWay();
+  const touches = (w: Consignment) => dhamIds == null || [w.toDhamId, w.fromDhamId].some((d) => d != null && dhamIds.includes(d));
+  return all.filter(touches).map((w) => (w.kind === "central" && !viewer.isCentral ? { ...w, href: "/central/request" } : w));
+}
+
+/** Copies on the way per book (every transit:* holder). */
+export async function transitByBook(): Promise<Map<number, number>> {
+  const m = new Map<number, number>();
+  for (const h of await allHoldings()) if (h.holder.startsWith("transit:") && h.qty > 0) m.set(h.bookId, (m.get(h.bookId) ?? 0) + h.qty);
+  return m;
 }
 
 export async function availability(dhamIds: number[] | null) {
