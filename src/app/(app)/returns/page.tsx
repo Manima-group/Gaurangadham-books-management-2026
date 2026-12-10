@@ -84,7 +84,7 @@ export default async function ReturnsPage({ searchParams }: { searchParams: Prom
           <div className="mb-3 grid grid-cols-2 gap-3 lg:grid-cols-4" data-testid="return-tiles">
             {(Object.keys(RETURN_VIEWS) as ReturnView[]).map((v) => (
               <Link key={v} href={q({ view: view === v ? null : v })} aria-pressed={view === v} data-testid={`tile-${v}`}
-                className={`relative block rounded-2xl bg-white p-4 shadow-card ring-1 transition hover:-translate-y-0.5 hover:shadow-lg ${view === v ? `ring-2 ${TILE[v].on}` : "ring-stone-200/80"}`}>
+                className={`relative block rounded-2xl bg-white p-4 shadow-card ring-1 transition hover:-translate-y-0.5 hover:shadow-lg ${view === v ? "sel-tile border" : "ring-stone-200/80"}`}>
                 <span className="float-right text-xs font-bold text-brand-700">{view === v ? "Showing ✓" : "View ›"}</span>
                 <p className="text-sm font-semibold text-ink-500">{TILE[v].icon} {RETURN_VIEWS[v]}</p>
                 <p className="mt-1 font-display text-3xl font-extrabold tabular-nums">{num(tileSum(v))}</p>

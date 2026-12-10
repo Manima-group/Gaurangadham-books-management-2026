@@ -60,9 +60,9 @@ export default async function AvailabilityPage({ searchParams }: { searchParams:
       />
 
       <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <StatCard label="On Dham shelves" value={num(shelf)} tone="blue" icon="📦" href={`${withQuery(base, { ...state, view: "book", show: "shelf" })}#books`} hint="Tap to see only these" />
-        <StatCard label="With devotees" value={num(withDev)} tone="purple" icon="🙋" href={`${withQuery(base, { ...state, view: "book", show: "devotees" })}#books`} hint="Tap to see only these" />
-        <StatCard label="Book titles available" value={num(titles)} tone="green" icon="📚" href={`${withQuery(base, { ...state, view: "book", show: "titles" })}#books`} hint={onlyComing ? `+ ${num(onlyComing)} only on the way` : "Tap to see these titles"} />
+        <StatCard label="On Dham shelves" value={num(shelf)} tone="blue" icon="📦" active={show === "shelf"} href={`${withQuery(base, { ...state, view: "book", show: show === "shelf" ? undefined : "shelf" })}#books`} hint="Tap to see only these" />
+        <StatCard label="With devotees" value={num(withDev)} tone="purple" icon="🙋" active={show === "devotees"} href={`${withQuery(base, { ...state, view: "book", show: show === "devotees" ? undefined : "devotees" })}#books`} hint="Tap to see only these" />
+        <StatCard label="Book titles available" value={num(titles)} tone="green" icon="📚" active={show === "titles"} href={`${withQuery(base, { ...state, view: "book", show: show === "titles" ? undefined : "titles" })}#books`} hint={onlyComing ? `+ ${num(onlyComing)} only on the way` : "Tap to see these titles"} />
         {showTransit ? (
           <StatCard label="On the way" value={num(transit)} tone="amber" icon="🚚" href={otw()} hint={transitHint} />
         ) : (

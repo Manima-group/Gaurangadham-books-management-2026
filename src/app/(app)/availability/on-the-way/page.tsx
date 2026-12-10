@@ -40,9 +40,9 @@ export default async function OnTheWayPage({ searchParams }: { searchParams: Pro
         next="The receiver counts the books and confirms. Only then are they added to their shelf."
       />
       <div className="mb-4 grid grid-cols-3 gap-3">
-        <StatCard label="From Central to Dhams" value={num(sum("central"))} tone="amber" icon="🏬" href={href("central")} hint={kind === "central" ? "Showing only these" : "Tap to see only these"} />
-        <StatCard label="Between Dhams" value={num(sum("dham"))} tone="blue" icon="🛕" href={href("dham")} hint={kind === "dham" ? "Showing only these" : "Tap to see only these"} />
-        <StatCard label="Back to Central" value={num(sum("returns"))} tone="purple" icon="↩️" href={href("returns")} hint={kind === "returns" ? "Showing only these" : "Tap to see only these"} />
+        <StatCard label="From Central to Dhams" value={num(sum("central"))} tone="amber" icon="🏬" active={kind === "central"} href={kind === "central" ? href() : href("central")} hint={kind === "central" ? "Tap again to show all" : "Tap to see only these"} />
+        <StatCard label="Between Dhams" value={num(sum("dham"))} tone="blue" icon="🛕" active={kind === "dham"} href={kind === "dham" ? href() : href("dham")} hint={kind === "dham" ? "Tap again to show all" : "Tap to see only these"} />
+        <StatCard label="Back to Central" value={num(sum("returns"))} tone="purple" icon="↩️" active={kind === "returns"} href={kind === "returns" ? href() : href("returns")} hint={kind === "returns" ? "Tap again to show all" : "Tap to see only these"} />
       </div>
       <OnTheWayList
         ways={ways}

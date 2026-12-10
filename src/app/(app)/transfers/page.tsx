@@ -69,10 +69,10 @@ export default async function TransfersPage({ searchParams }: { searchParams: Pr
       />
 
       <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <StatCard icon="⏳" label="Waiting for you" value={num(mine.length)} tone={mine.length ? "amber" : "gray"} href={withQuery(base, { tab: "overview" })} hint="Approve, send or receive" />
-        <StatCard icon="📨" label="Open requests" value={num(all.filter((t) => ["requested", "approved", "accepted"].includes(t.status)).length)} tone="blue" href={withQuery(base, { tab: "history", status: "open" })} hint="Asked, approved or being prepared" />
-        <StatCard icon="🚚" label="Copies on the way" value={num(inTransitQty)} tone="amber" href={withQuery(base, { tab: "transit" })} hint={`${all.filter(inTransit).length} transfers`} />
-        <StatCard icon="⚠️" label="Disputed / partly received" value={num(all.filter((t) => t.status === "disputed" || t.status === "partially_received").length)} tone="red" href={withQuery(base, { tab: "history", status: "problem" })} hint="Tap: check and reconcile" />
+        <StatCard active={tab === "overview" && mine.length > 0} icon="⏳" label="Waiting for you" value={num(mine.length)} tone={mine.length ? "amber" : "gray"} href={withQuery(base, { tab: "overview" })} hint="Approve, send or receive" />
+        <StatCard active={tab === "history" && sp.status === "open"} icon="📨" label="Open requests" value={num(all.filter((t) => ["requested", "approved", "accepted"].includes(t.status)).length)} tone="blue" href={withQuery(base, { tab: "history", status: "open" })} hint="Asked, approved or being prepared" />
+        <StatCard active={tab === "transit"} icon="🚚" label="Copies on the way" value={num(inTransitQty)} tone="amber" href={withQuery(base, { tab: "transit" })} hint={`${all.filter(inTransit).length} transfers`} />
+        <StatCard active={tab === "history" && sp.status === "problem"} icon="⚠️" label="Disputed / partly received" value={num(all.filter((t) => t.status === "disputed" || t.status === "partially_received").length)} tone="red" href={withQuery(base, { tab: "history", status: "problem" })} hint="Tap: check and reconcile" />
       </div>
 
       {otherQty > 0 && (

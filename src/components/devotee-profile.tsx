@@ -52,8 +52,8 @@ export async function DevoteeProfile({
 
       <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-5">
         <StatCard label="Books received" value={num(tot.given)} href={`${withQuery(base, keep)}#books`} />
-        <StatCard label="Sold (approved)" value={num(tot.sold)} tone="green" href={withQuery(base, { ...keep, tab: "sales" })} hint={amounts.pendingQty ? `+${num(amounts.pendingQty)} waiting approval` : undefined} />
-        <StatCard label="Returned" value={num(tot.returned)} href={withQuery(base, { ...keep, tab: "history" })} />
+        <StatCard active={tab === "sales"} label="Sold (approved)" value={num(tot.sold)} tone="green" href={withQuery(base, { ...keep, tab: "sales" })} hint={amounts.pendingQty ? `+${num(amounts.pendingQty)} waiting approval` : undefined} />
+        <StatCard active={tab === "history"} label="Returned" value={num(tot.returned)} href={withQuery(base, { ...keep, tab: "history" })} />
         <StatCard label="Remaining with devotee" value={num(tot.left)} tone="purple" href={`${withQuery(base, keep)}#books`} hint={tot.damaged ? `incl. ${num(tot.damaged)} damaged` : undefined} />
         <StatCard label="Sales amount (approved)" value={inr(amounts.approved)} tone="blue" href={withQuery(base, { ...keep, tab: "sales" })} hint={amounts.pending ? `+${inr(amounts.pending)} waiting` : undefined} />
       </div>

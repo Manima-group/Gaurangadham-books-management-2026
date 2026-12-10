@@ -42,10 +42,10 @@ export default async function ContactsPage({ searchParams }: { searchParams: Pro
         }
       />
       <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <StatCard icon="📇" label="Total contacts" value={num(stats.total)} href={base} hint={`${num(stats.unique)} unique numbers`} />
-        <StatCard icon="📅" label="Collected today" value={num(stats.today)} tone="blue" href={withQuery(base, { from: todayIST(), to: todayIST() })} />
-        <StatCard icon="⚠️" label="Possible duplicates" value={num(stats.toReview)} tone={stats.toReview ? "amber" : "gray"} href={withQuery(base, { dup: "possible" })} hint="Tap to review" />
-        <StatCard icon="✅" label="Consent recorded" value={num(stats.consent)} tone="green" href={withQuery(base, { consent: "yes" })} />
+        <StatCard icon="📇" active={!Object.values(keep).some(Boolean)} label="Total contacts" value={num(stats.total)} href={base} hint={`${num(stats.unique)} unique numbers`} />
+        <StatCard icon="📅" active={!!sp.from && sp.from === sp.to && sp.from === todayIST()} label="Collected today" value={num(stats.today)} tone="blue" href={withQuery(base, { from: todayIST(), to: todayIST() })} />
+        <StatCard icon="⚠️" active={sp.dup === "possible"} label="Possible duplicates" value={num(stats.toReview)} tone={stats.toReview ? "amber" : "gray"} href={withQuery(base, { dup: "possible" })} hint="Tap to review" />
+        <StatCard icon="✅" active={sp.consent === "yes"} label="Consent recorded" value={num(stats.consent)} tone="green" href={withQuery(base, { consent: "yes" })} />
       </div>
 
       <form action={base} className="mb-4 grid grid-cols-2 gap-2 rounded-2xl border border-stone-200/80 bg-white p-3 shadow-card sm:grid-cols-3 lg:grid-cols-5">

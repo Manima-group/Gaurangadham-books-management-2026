@@ -11,11 +11,11 @@ export function ChipLinks({ items, label }: { items: { href: string; label: stri
           aria-current={it.active ? "true" : undefined}
           className={`inline-flex min-h-10 shrink-0 items-center whitespace-nowrap rounded-full px-4 text-sm font-semibold transition active:scale-[0.97] ${
             it.active
-              ? "bg-brand-600 text-white shadow-sm"
+              ? "sel-chip"
               : "border border-stone-300 bg-white text-ink-700 hover:border-stone-400 hover:bg-stone-50 hover:text-ink-900 active:bg-stone-100"
           }`}
         >
-          {it.label}
+          {it.active && <span aria-hidden className="mr-1">✓</span>}{it.label}
         </Link>
       ))}
     </div>

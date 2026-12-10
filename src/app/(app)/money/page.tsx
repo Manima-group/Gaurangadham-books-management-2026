@@ -53,7 +53,7 @@ export default async function MoneyPage({ searchParams }: { searchParams: Promis
       <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatCard label="Money collected" value={inr(sum.collected)} tone="green" hint="As reported in daily reports" href="#balances" />
         <StatCard label="Money submitted" value={inr(sum.submitted)} tone="blue" href={`${withQuery("/money", { dham: sp.dham })}#submissions`} hint="Tap: every hand-over" />
-        <StatCard label="Confirmed as received" value={inr(sum.receivedConfirmed)} href={`${withQuery("/money", { dham: sp.dham, status: toConfirm ? "submitted" : "received" })}#submissions`} hint={toConfirm ? `Tap: ${toConfirm} waiting for confirmation` : "Tap: every confirmed hand-over"} />
+        <StatCard active={sp.status === "received" || sp.status === "submitted"} label="Confirmed as received" value={inr(sum.receivedConfirmed)} href={`${withQuery("/money", { dham: sp.dham, status: toConfirm ? "submitted" : "received" })}#submissions`} hint={toConfirm ? `Tap: ${toConfirm} waiting for confirmation` : "Tap: every confirmed hand-over"} />
         <StatCard label="Money yet to submit" value={inr(sum.pendingMoney)} tone={sum.pendingMoney ? "amber" : "green"} href="#balances" hint="Tap: who still has to submit" />
       </div>
       {extra.total.extra > 0 && (
