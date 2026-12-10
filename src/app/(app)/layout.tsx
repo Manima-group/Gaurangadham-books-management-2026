@@ -37,10 +37,10 @@ export default async function AppLayout({ children }: { children: React.ReactNod
 
   const account = (
     <div className="mt-4 space-y-0.5 border-t border-stone-200 pt-3">
-      <Link href="/account" className="block rounded-xl px-3 py-2 text-sm font-medium text-ink-700 hover:bg-stone-50 hover:text-ink-900">
+      <Link href="/account" className="block rounded-xl px-3 py-2 text-sm font-medium text-ink-700 transition hover:bg-stone-50 hover:text-ink-900 active:bg-stone-100">
         🔑 My Account &amp; Password
       </Link>
-      <Link href="/welcome?again=1" className="block rounded-xl px-3 py-2 text-sm font-medium text-ink-700 hover:bg-stone-50 hover:text-ink-900">
+      <Link href="/welcome?again=1" className="block rounded-xl px-3 py-2 text-sm font-medium text-ink-700 transition hover:bg-stone-50 hover:text-ink-900 active:bg-stone-100">
         🧭 Show the guided tour again
       </Link>
       <LogoutButton feedbackDue={feedbackDue} />
@@ -95,7 +95,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           <div className="flex items-center gap-2">
             <Link
               href="/notifications"
-              className="relative inline-flex h-11 w-11 items-center justify-center rounded-xl border border-stone-200 bg-white text-lg shadow-sm transition hover:bg-stone-50"
+              className="relative inline-flex h-11 w-11 items-center justify-center rounded-xl border border-stone-200 bg-white text-lg shadow-sm transition hover:border-stone-300 hover:bg-stone-50 active:scale-95 active:bg-stone-100"
               aria-label={`Notifications${unread ? `, ${unread} unread` : ""}`}
             >
               🔔
@@ -106,7 +106,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
               )}
             </Link>
             {u.role === "devotee" && (
-              <Link href="/account" className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-stone-200 bg-white text-lg" aria-label="My account">
+              <Link href="/account" className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-stone-200 bg-white text-lg shadow-sm transition hover:border-stone-300 hover:bg-stone-50 active:scale-95 active:bg-stone-100" aria-label="My account">
                 👤
               </Link>
             )}
@@ -114,7 +114,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         </header>
         {u.readOnly && <><ReadOnlyBanner until={u.accessUntil ? fmtDate(u.accessUntil) : null} level={u.viewAs === "manager" ? `Sector Sevak view · ${u.dhamName ?? ""}` : u.viewAs === "devotee" ? `Devotee view · watching ${u.name}` : "Chakra Sevak view · all Dhams"} /><ReadOnlyGuard /></>}
         {!u.readOnly && <OfflineSync userId={u.id} role={u.role} />}
-        <main className="mx-auto w-full max-w-[1240px] flex-1 animate-fade-up px-4 pb-28 pt-5 sm:px-6 sm:pt-6 lg:px-8 lg:pb-12">
+        <main className="mx-auto w-full max-w-[1240px] flex-1 animate-fade-up px-4 pb-[calc(6rem+env(safe-area-inset-bottom))] pt-4 sm:px-6 sm:pt-6 lg:px-8 lg:pb-12">
           <NavLoader>{children}</NavLoader>
         </main>
       </div>

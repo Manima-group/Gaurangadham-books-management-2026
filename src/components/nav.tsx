@@ -44,10 +44,10 @@ function NavLink({ it, active, compact, badge }: { it: NavItem; active: boolean;
       href={it.href}
       aria-current={active ? "page" : undefined}
       title={compact ? it.label : undefined}
-      className={`group relative flex items-center gap-3 rounded-xl border-2 text-[14.5px] transition duration-150 active:scale-[0.98] ${compact ? "justify-center px-0 py-1.5" : "px-2.5 py-2"} ${
+      className={`group relative flex items-center gap-3 rounded-xl border-2 text-[14.5px] transition duration-150 active:scale-[0.98] ${compact ? "justify-center px-0 py-1" : "px-2.5 py-1.5"} ${
         active
           ? "border-brand-700 bg-brand-500 font-bold text-white shadow-[0_6px_16px_-8px_rgb(217_85_18/0.9)]"
-          : "border-transparent font-medium text-ink-800 hover:translate-x-0.5 hover:border-brand-200 hover:bg-brand-50 hover:font-semibold hover:text-brand-900 focus-visible:border-brand-300 focus-visible:bg-brand-50"
+          : "border-transparent font-medium text-ink-800 hover:border-brand-200 hover:bg-brand-50 hover:text-brand-900 active:bg-brand-100 focus-visible:border-brand-300 focus-visible:bg-brand-50"
       }`}
     >
       <span aria-hidden className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[17px] transition ${active ? "bg-white/25" : "bg-stone-100 group-hover:bg-brand-100 group-hover:ring-1 group-hover:ring-brand-300"}`}>
@@ -74,7 +74,7 @@ export function SideNav({ items, compact, badges = {} }: { items: NavItem[]; com
   const current = activeHref(path, items);
   const groups = groupItems(items);
   const links = (list: NavItem[]) => (
-    <ul className="space-y-1">
+    <ul className="space-y-0.5">
       {list.map((it) => (
         <li key={it.href}>
           <NavLink it={it} active={current === it.href} compact={compact} badge={badges[it.href]} />
@@ -138,7 +138,7 @@ function NavGroup({ title, open, onToggle, waiting, children }: { title: string;
         onClick={onToggle}
         aria-expanded={open}
         aria-controls={id}
-        className={`group flex min-h-10 w-full items-center gap-2 rounded-xl px-3 text-left text-[11.5px] font-bold uppercase tracking-[0.12em] transition hover:bg-brand-50 hover:text-brand-900 ${open ? "text-ink-900" : "text-ink-500"}`}
+        className={`group flex min-h-10 w-full items-center gap-2 rounded-xl px-3 text-left text-[11.5px] font-bold uppercase tracking-[0.12em] transition hover:bg-brand-50 hover:text-brand-900 active:bg-brand-100 ${open ? "text-ink-900" : "text-ink-500"}`}
       >
         <span className="flex-1">{title}</span>
         {!open && waiting > 0 && <span className="rounded-full bg-red-100 px-2 py-0.5 text-[11px] font-bold normal-case tracking-normal text-red-700">{waiting}</span>}
@@ -167,15 +167,15 @@ export function DesktopSidebar({ items, brand, brandSmall, footer, badges }: { i
     });
   };
   return (
-    <aside className={`sticky top-0 hidden h-dvh flex-col overflow-y-auto overflow-x-hidden border-r border-stone-200 bg-white py-4 lg:flex ${compact ? "w-[4.75rem] px-2" : "w-[16.5rem] px-3"}`}>
-      <div className={`mb-5 flex items-center ${compact ? "flex-col gap-3" : "justify-between gap-2"}`}>
+    <aside className={`sticky top-0 hidden h-dvh flex-col overflow-y-auto overflow-x-hidden overscroll-contain border-r border-stone-200 bg-white py-4 lg:flex ${compact ? "w-[4.75rem] px-2" : "w-[16.5rem] px-3"}`}>
+      <div className={`mb-4 flex items-center ${compact ? "flex-col gap-3" : "justify-between gap-2"}`}>
         {compact ? brandSmall : brand}
         <button
           type="button"
           onClick={toggle}
           aria-label={compact ? "Expand menu" : "Collapse menu"}
           title={compact ? "Expand menu" : "Collapse menu"}
-          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-stone-200 text-ink-500 transition hover:bg-stone-50 hover:text-ink-900"
+          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-stone-200 text-ink-500 transition hover:border-stone-300 hover:bg-stone-50 hover:text-ink-900 active:bg-stone-100"
         >
           <span aria-hidden className="text-sm">{compact ? "»" : "«"}</span>
         </button>
@@ -201,11 +201,11 @@ export function BottomNav({ items }: { items: NavItem[] }) {
               <Link
                 href={it.href}
                 aria-current={active ? "page" : undefined}
-                className={`flex min-h-16 flex-col items-center justify-center gap-0.5 px-1 text-[11px] font-semibold transition ${
-                  active ? "text-brand-700" : "text-ink-500"
+                className={`group flex min-h-16 flex-col items-center justify-center gap-0.5 px-1 text-[11px] font-semibold transition focus:outline-none focus-visible:bg-brand-50 ${
+                  active ? "text-brand-700" : "text-ink-500 hover:text-ink-900"
                 }`}
               >
-                <span aria-hidden className={`flex h-8 w-12 items-center justify-center rounded-full text-xl transition ${active ? "bg-brand-100" : "opacity-75"}`}>{it.icon}</span>
+                <span aria-hidden className={`flex h-8 w-12 items-center justify-center rounded-full text-xl transition group-active:scale-90 ${active ? "bg-brand-100" : "opacity-75 group-hover:bg-stone-100 group-hover:opacity-100"}`}>{it.icon}</span>
                 <span className="max-w-full truncate">{it.short ?? it.label}</span>
               </Link>
             </li>
@@ -239,12 +239,17 @@ export function MobileMenu({ items, children, badges }: { items: NavItem[]; chil
   const drawer = (
     <div className="fixed inset-0 z-[60] lg:hidden" role="dialog" aria-modal="true" aria-label="Menu">
       <div className="absolute inset-0 bg-navy-950/60 backdrop-blur-[2px]" onClick={() => setOpen(false)} />
-      <div className="absolute inset-y-0 left-0 flex w-80 max-w-[86%] flex-col overflow-y-auto bg-white p-4 shadow-2xl">
-        <div className="mb-5 flex items-center justify-between">
+      <div
+        className="absolute inset-y-0 left-0 flex w-80 max-w-[86%] flex-col overflow-y-auto overscroll-contain bg-white p-4 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-2xl"
+        onClick={(e) => (e.target as HTMLElement).closest("a[href]") && setOpen(false)}
+      >
+        <div className="mb-4 flex items-center justify-between">
           <span className="font-display text-lg font-bold text-ink-900">Menu</span>
           <button
-            className="rounded-lg border border-stone-200 px-3 py-1.5 text-sm text-ink-700 hover:bg-stone-50"
+            type="button"
+            className="inline-flex min-h-10 items-center rounded-lg border border-stone-200 px-3 text-sm font-medium text-ink-700 transition hover:border-stone-300 hover:bg-stone-50 active:bg-stone-100"
             onClick={() => setOpen(false)}
+            autoFocus
           >
             Close ✕
           </button>
@@ -260,7 +265,7 @@ export function MobileMenu({ items, children, badges }: { items: NavItem[]; chil
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-stone-200 bg-white text-ink-800 shadow-sm transition hover:bg-stone-50 lg:hidden"
+        className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-stone-200 bg-white text-ink-800 shadow-sm transition hover:border-stone-300 hover:bg-stone-50 active:scale-95 active:bg-stone-100 lg:hidden"
         aria-label="Open menu"
         aria-expanded={open}
       >
