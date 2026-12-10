@@ -59,6 +59,10 @@ export const user = pgTable("user", {
   feedbackAt: timestamp("feedback_at"),
   /** Darshan Sevak: view access ends after this day (IST). Null = no end date. */
   accessUntil: date("access_until"),
+  /** Darshan Sevak: which screens they see — "admin" (all Dhams, default), "manager" (the Dham in dham_id), "devotee" (watches view_user_id). */
+  viewAs: text("view_as", { enum: ["admin", "manager", "devotee"] }),
+  /** Darshan Sevak with Devotee view: the devotee whose screens they watch. */
+  viewUserId: text("view_user_id"),
   /** Central Store Sevak: receives into and sends from the Central Store. Given by a Chakra Sevak. */
   isCentralStoreSevak: boolean("is_central_store_sevak").notNull().default(false),
   /** The one main login: shown as "Admin". Other Chakra Sevaks can't edit, deactivate or delete it. */

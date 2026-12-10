@@ -21,6 +21,7 @@ export type FeedbackResult = { ok: true } | { ok: false; error: string };
 /** One feedback per user, ever. The user row is marked first (atomic), so a double tap cannot save twice. */
 export async function submitFeedback(input: { rating: number; comment?: string; anonymous: boolean; tags: string[] }): Promise<FeedbackResult> {
   const u = await requireSignedIn();
+  if (u.readOnly) return { ok: false, error: "View-only access — feedback is not asked from a Darshan Sevak." };
   const p = Schema.safeParse(input);
   if (!p.success) return { ok: false, error: p.error.issues[0]?.message ?? "Please check the form." };
   const d = p.data;

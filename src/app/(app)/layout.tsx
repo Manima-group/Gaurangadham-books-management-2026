@@ -24,10 +24,10 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     db
       .select({ unread: count() })
       .from(schema.notification)
-      .where(and(eq(schema.notification.userId, u.id), eq(schema.notification.isRead, false))),
+      .where(and(eq(schema.notification.userId, u.selfId), eq(schema.notification.isRead, false))),
     db.select().from(schema.organization).limit(1),
     navBadges(u).catch(() => ({})),
-    db.select({ loginCount: schema.user.loginCount, feedbackAt: schema.user.feedbackAt }).from(schema.user).where(eq(schema.user.id, u.id)),
+    db.select({ loginCount: schema.user.loginCount, feedbackAt: schema.user.feedbackAt }).from(schema.user).where(eq(schema.user.id, u.selfId)),
   ]);
   // App feedback is asked once per user (from the 2nd login, and at log out) while the Chakra Sevak has it ON.
   const feedbackDue = !u.readOnly && !!org?.feedbackEnabled && u.approvalStatus === "approved" && !!fb && !fb.feedbackAt;
@@ -86,7 +86,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             <MobileMenu items={items} badges={badges}>{account}{credit}</MobileMenu>
             <BrandMark size={34} className="hidden min-[360px]:block lg:hidden" />
             <div className="min-w-0">
-              <p className="truncate font-display text-[15px] font-bold text-ink-900">Hare Krishna, {u.name.split(" ")[0]} 🙏</p>
+              <p className="truncate font-display text-[15px] font-bold text-ink-900">Hare Krishna, {u.selfName.split(" ")[0]} 🙏</p>
               <p className="truncate text-xs font-medium text-ink-500">
                 {u.readOnly ? "Darshan Sevak 👁" : roleLabel(u)}{u.isCoSevak ? " (Co-Sevak 🛠)" : ""} · {place}
               </p>
@@ -112,7 +112,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             )}
           </div>
         </header>
-        {u.readOnly && <><ReadOnlyBanner until={u.accessUntil ? fmtDate(u.accessUntil) : null} /><ReadOnlyGuard /></>}
+        {u.readOnly && <><ReadOnlyBanner until={u.accessUntil ? fmtDate(u.accessUntil) : null} level={u.viewAs === "manager" ? `Sector Sevak view · ${u.dhamName ?? ""}` : u.viewAs === "devotee" ? `Devotee view · watching ${u.name}` : "Chakra Sevak view · all Dhams"} /><ReadOnlyGuard /></>}
         {!u.readOnly && <OfflineSync userId={u.id} role={u.role} />}
         <main className="mx-auto w-full max-w-[1240px] flex-1 animate-fade-up px-4 pb-28 pt-5 sm:px-6 sm:pt-6 lg:px-8 lg:pb-12">
           <NavLoader>{children}</NavLoader>

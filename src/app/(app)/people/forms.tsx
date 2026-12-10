@@ -11,10 +11,50 @@ function suggest() {
   return words[Math.floor(Math.random() * words.length)] + (100 + Math.floor(Math.random() * 900));
 }
 
+type DevoteeOpt = { id: string; name: string; dham: string };
+
+/** Darshan Sevak: which screens they see — Chakra Sevak view, one Dham's Sector Sevak view, or one devotee's view. */
+function ViewerFields({ prefix, dhams, devotees, viewAs, dhamId, viewUserId, errors }: {
+  prefix: string; dhams: { id: number; name: string }[]; devotees: DevoteeOpt[];
+  viewAs?: string | null; dhamId?: number | null; viewUserId?: string | null; errors?: Record<string, string>;
+}) {
+  const [lvl, setLvl] = useState(viewAs ?? "admin");
+  const byDham = devotees.reduce<Record<string, DevoteeOpt[]>>((a, d) => ((a[d.dham] ??= []).push(d), a), {});
+  return (
+    <>
+      <Field label="Sees as" htmlFor={`${prefix}va`} help={lvl === "manager" ? "Sees one Dham exactly as its Sector Sevak does — devotees, reports, stock, money." : lvl === "devotee" ? "Sees one devotee's screens — their books, sales, money and reports. Nothing of that devotee changes." : "Sees everything a Chakra Sevak sees, all Dhams."}>
+        <select id={`${prefix}va`} name="viewAs" value={lvl} onChange={(e) => setLvl(e.target.value)} className="field-input" data-testid="view-as">
+          <option value="admin">🏆 Chakra Sevak view — all Dhams</option>
+          <option value="manager">🛕 Sector Sevak view — one Dham</option>
+          <option value="devotee">🙏 Devotee view — one devotee</option>
+        </select>
+      </Field>
+      {lvl === "manager" && (
+        <Field label="Dham" htmlFor={`${prefix}vd`} error={errors?.dhamId}>
+          <select id={`${prefix}vd`} name="dhamId" defaultValue={dhamId ?? ""} className="field-input" data-testid="view-dham">
+            <option value="">Choose a Dham…</option>
+            {dhams.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
+          </select>
+        </Field>
+      )}
+      {lvl === "devotee" && (
+        <Field label="Devotee to watch" htmlFor={`${prefix}vu`} error={errors?.viewUserId}>
+          <select id={`${prefix}vu`} name="viewUserId" defaultValue={viewUserId ?? ""} className="field-input" data-testid="view-user">
+            <option value="">Choose a devotee…</option>
+            {Object.entries(byDham).map(([dham, list]) => (
+              <optgroup key={dham} label={dham}>{list.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</optgroup>
+            ))}
+          </select>
+        </Field>
+      )}
+    </>
+  );
+}
+
 /** Today in IST as yyyy-mm-dd (for the date picker's minimum). */
 const today = () => new Date(Date.now() + 5.5 * 3600 * 1000).toISOString().slice(0, 10);
 
-export function PersonForm({ role, dhams, isAdmin }: { role: string; dhams: { id: number; name: string }[]; isAdmin: boolean }) {
+export function PersonForm({ role, dhams, isAdmin, devotees = [] }: { role: string; dhams: { id: number; name: string }[]; isAdmin: boolean; devotees?: DevoteeOpt[] }) {
   const [r, setR] = useState(role);
   // Suggest a password only in the browser (a random value during server render would not match)
   const [pw, setPw] = useState("");
@@ -48,6 +88,7 @@ export function PersonForm({ role, dhams, isAdmin }: { role: string; dhams: { id
           <Field label="Mobile number" htmlFor="phone" error={s.fieldErrors?.phone} help="They will log in with this number.">
             <MobileInput id="phone" name="phone" placeholder="10-digit number" autoComplete="off" />
           </Field>
+          {isAdmin && r === "viewer" && <ViewerFields prefix="n-" dhams={dhams} devotees={devotees} errors={s.fieldErrors} />}
           {isAdmin && r === "viewer" && (
             <Field label="Access until" htmlFor="accessUntil" error={s.fieldErrors?.accessUntil} help="Last day they can log in. After this day the app logs them out automatically. You can extend it any time.">
               <input id="accessUntil" name="accessUntil" type="date" min={today()} className="field-input" data-testid="access-until" />
@@ -105,12 +146,14 @@ export function ResetPasswordForm({ id }: { id: string }) {
 
 export function EditPersonForm({
   p,
+  devotees = [],
   dhams,
   isAdmin,
 }: {
-  p: { id: string; name: string; phone: string | null; email: string; role: string; dhamId: number | null; accessUntil?: string | null };
+  p: { id: string; name: string; phone: string | null; email: string; role: string; dhamId: number | null; accessUntil?: string | null; viewAs?: string | null; viewUserId?: string | null };
   dhams: { id: number; name: string }[];
   isAdmin: boolean;
+  devotees?: DevoteeOpt[];
 }) {
   const [r, setR] = useState(p.role);
   return (
@@ -138,6 +181,11 @@ export function EditPersonForm({
                   <option value="viewer">Darshan Sevak (view only)</option>
                 </select>
               </Field>
+              {r === "viewer" && (
+                <div className="sm:col-span-2 grid gap-3 sm:grid-cols-2">
+                  <ViewerFields prefix={`e${p.id}-`} dhams={dhams} devotees={devotees} viewAs={p.viewAs} dhamId={p.dhamId} viewUserId={p.viewUserId} errors={s.fieldErrors} />
+                </div>
+              )}
               {r === "viewer" && (
                 <Field label="Access until" htmlFor={`au-${p.id}`} error={s.fieldErrors?.accessUntil}>
                   <input id={`au-${p.id}`} name="accessUntil" type="date" defaultValue={p.accessUntil ?? ""} className="field-input" />

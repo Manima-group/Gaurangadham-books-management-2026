@@ -196,6 +196,8 @@ const PersonSchema = z
     name: s(2, "Please enter the full name."),
     role: z.enum(["manager", "devotee", "admin", "contact", "viewer"]),
     accessUntil: z.string().optional(),
+    viewAs: z.enum(["admin", "manager", "devotee"]).optional(),
+    viewUserId: z.string().optional(),
     phone: z
       .string()
       .trim()
@@ -211,11 +213,30 @@ const PersonSchema = z
     dhamId: z.coerce.number().int().optional(),
     password: z.string().min(6, "Password must have at least 6 characters."),
   })
-  .refine((v) => v.role === "admin" || v.role === "viewer" || (v.dhamId && v.dhamId > 0), { path: ["dhamId"], message: "Please choose the Dham." })
+  .refine((v) => !needsDham(v.role, v.viewAs) || (v.dhamId && v.dhamId > 0), { path: ["dhamId"], message: "Please choose the Dham." })
+  .refine((v) => v.role !== "viewer" || v.viewAs !== "devotee" || !!v.viewUserId, { path: ["viewUserId"], message: "Please choose the devotee to watch." })
   .refine((v) => v.role !== "viewer" || (!!v.accessUntil && /^\d{4}-\d{2}-\d{2}$/.test(v.accessUntil) && v.accessUntil >= todayIST()), { path: ["accessUntil"], message: "Please choose the last day of access (today or later)." });
 
 /** No Dham for a Chakra Sevak or a Darshan Sevak — they see all Dhams. */
 const allDhamRole = (r: string) => r === "admin" || r === "viewer";
+/** A Dham is chosen for everyone except a Chakra Sevak and a Darshan Sevak with Chakra or Devotee view. */
+function needsDham(role: string, viewAs?: string | null) {
+  if (role === "admin") return false;
+  if (role === "viewer") return viewAs === "manager";
+  return true;
+}
+/** Darshan Sevak fields to save: level, Dham (Sector view only), watched devotee (Devotee view only — must be an active devotee). */
+async function viewerFields(role: string, viewAs: string | undefined, dhamId: number | null | undefined, viewUserId: string | undefined) {
+  if (role !== "viewer") return { ok: true as const, set: { viewAs: null, viewUserId: null } };
+  const level = (viewAs ?? "admin") as "admin" | "manager" | "devotee";
+  if (level === "devotee") {
+    const [w] = viewUserId ? await db.select({ role: schema.user.role, isActive: schema.user.isActive }).from(schema.user).where(eq(schema.user.id, viewUserId)) : [];
+    if (!w || w.role !== "devotee" || !w.isActive) return { ok: false as const, error: "Please choose an active devotee to watch." };
+    return { ok: true as const, set: { viewAs: level, viewUserId: viewUserId!, dhamId: null } };
+  }
+  if (level === "manager") return { ok: true as const, set: { viewAs: level, viewUserId: null, dhamId: dhamId ?? null } };
+  return { ok: true as const, set: { viewAs: level, viewUserId: null, dhamId: null } };
+}
 
 export async function addPerson(_: ActionState, fd: FormData): Promise<ActionState> {
   const u = await requireUser("admin", "manager");
@@ -234,6 +255,8 @@ export async function addPerson(_: ActionState, fd: FormData): Promise<ActionSta
   const [emailDup] = await db.select().from(schema.user).where(eq(schema.user.email, email));
   if (emailDup) return fail("This email is already registered.", `It belongs to ${emailDup.name}.`, { email: "Already registered" });
 
+  const vf = await viewerFields(d.role, d.viewAs, d.dhamId, d.viewUserId);
+  if (!vf.ok) return fail(vf.error, undefined, { viewUserId: vf.error });
   const id = randomUUID();
   const password = await hashPassword(d.password);
   try {
@@ -247,6 +270,7 @@ export async function addPerson(_: ActionState, fd: FormData): Promise<ActionSta
         phone: d.phone,
         dhamId: allDhamRole(d.role) ? null : d.dhamId!,
         accessUntil: d.role === "viewer" ? d.accessUntil! : null,
+        ...vf.set,
         // A Sector Sevak added by a Sector Sevak (or ticked) is a Co-Sevak. A Chakra Sevak is always just Chakra Sevak.
         isCoSevak: d.role === "manager" && (u.role === "manager" || fd.get("coSevak") === "on"),
         addedBy: u.id,
@@ -336,7 +360,7 @@ export async function toggleDrive(fd: FormData) {
 export async function markAllRead() {
   const u = await requireSignedIn();
   allowSelfWrite(); // own notifications / password / tour only
-  await db.update(schema.notification).set({ isRead: true }).where(eq(schema.notification.userId, u.id));
+  await db.update(schema.notification).set({ isRead: true }).where(eq(schema.notification.userId, u.selfId));
   revalidatePath("/", "layout");
 }
 
@@ -418,6 +442,8 @@ const EditPerson = z.object({
   dhamId: z.coerce.number().int().optional(),
   role: z.enum(["manager", "devotee", "admin", "contact", "viewer"]).optional(),
   accessUntil: z.string().optional(),
+  viewAs: z.enum(["admin", "manager", "devotee"]).optional(),
+  viewUserId: z.string().optional(),
 });
 
 export async function updatePerson(_: ActionState, fd: FormData): Promise<ActionState> {
@@ -434,13 +460,16 @@ export async function updatePerson(_: ActionState, fd: FormData): Promise<Action
   const [dupE] = await db.select().from(schema.user).where(and(eq(schema.user.email, email), ne(schema.user.id, d.id)));
   if (dupE) return fail("This email belongs to someone else.", undefined, { email: "Already registered" });
   const role = u.role === "admin" && d.role ? d.role : cur.role;
-  const dhamId = allDhamRole(role) ? null : u.role === "admin" && d.dhamId ? d.dhamId : cur.dhamId;
-  if (!allDhamRole(role) && !dhamId) return fail("Please choose the Dham.", undefined, { dhamId: "Please choose the Dham." });
+  const level = role === "viewer" ? (u.role === "admin" && d.viewAs ? d.viewAs : (cur.viewAs ?? "admin")) : null;
+  const dhamId = !needsDham(role, level) ? null : u.role === "admin" && d.dhamId ? d.dhamId : cur.dhamId;
+  if (needsDham(role, level) && !dhamId) return fail("Please choose the Dham.", undefined, { dhamId: "Please choose the Dham." });
+  const vf = await viewerFields(role, level ?? undefined, dhamId, d.viewUserId || cur.viewUserId || undefined);
+  if (!vf.ok) return fail(vf.error, undefined, { viewUserId: vf.error });
   if (cur.id === u.id && role !== cur.role) return fail("You can't change your own role.");
   const accessUntil = role === "viewer" ? (d.accessUntil || cur.accessUntil) : null;
   if (role === "viewer" && (!accessUntil || !/^\d{4}-\d{2}-\d{2}$/.test(accessUntil)))
     return fail("Please choose the last day of access.", undefined, { accessUntil: "Choose a date" });
-  await db.update(schema.user).set({ name: d.name, phone: d.phone, email, role, dhamId, accessUntil, ...(allDhamRole(role) ? { isCoSevak: false } : {}), ...(role === "viewer" ? { isCentralStoreSevak: false, canSeeAvailability: false } : {}), updatedAt: new Date() }).where(eq(schema.user.id, d.id));
+  await db.update(schema.user).set({ name: d.name, phone: d.phone, email, role, dhamId, accessUntil, ...vf.set, ...(allDhamRole(role) ? { isCoSevak: false } : {}), ...(role === "viewer" ? { isCentralStoreSevak: false, canSeeAvailability: false } : {}), updatedAt: new Date() }).where(eq(schema.user.id, d.id));
   await logActivity(u.id, `${u.name} updated the details of ${d.name}`, { dhamId });
   revalidatePath("/people");
   return ok("Changes saved.", d.phone !== cur.phone ? `${d.name} now logs in with ${d.phone}.` : undefined);
@@ -486,7 +515,7 @@ export async function updateDrive(_: ActionState, fd: FormData): Promise<ActionS
 export async function deleteNotification(_: ActionState, fd: FormData): Promise<ActionState> {
   const u = await requireSignedIn();
   allowSelfWrite(); // own notifications / password / tour only
-  await db.delete(schema.notification).where(and(eq(schema.notification.id, Number(fd.get("id"))), eq(schema.notification.userId, u.id)));
+  await db.delete(schema.notification).where(and(eq(schema.notification.id, Number(fd.get("id"))), eq(schema.notification.userId, u.selfId)));
   revalidatePath("/", "layout");
   return ok("Deleted.");
 }
@@ -494,7 +523,7 @@ export async function deleteNotification(_: ActionState, fd: FormData): Promise<
 export async function clearNotifications(_: ActionState): Promise<ActionState> {
   const u = await requireSignedIn();
   allowSelfWrite(); // own notifications / password / tour only
-  await db.delete(schema.notification).where(eq(schema.notification.userId, u.id));
+  await db.delete(schema.notification).where(eq(schema.notification.userId, u.selfId));
   revalidatePath("/", "layout");
   return ok("All notifications cleared.");
 }

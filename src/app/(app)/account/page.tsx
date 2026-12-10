@@ -13,11 +13,11 @@ export default async function AccountPage() {
       <div className="grid gap-4 lg:grid-cols-2">
         <Card title="My details">
           <dl className="space-y-2 text-sm">
-            <div><dt className="text-ink-500">Name</dt><dd className="font-semibold">{u.name}</dd></div>
-            <div><dt className="text-ink-500">Role</dt><dd className="font-semibold">{roleLabel(u)}{u.isCoSevak ? " · 🛠 Co-Sevak" : ""}</dd></div>
+            <div><dt className="text-ink-500">Name</dt><dd className="font-semibold">{u.selfName}</dd></div>
+            <div><dt className="text-ink-500">Role</dt><dd className="font-semibold" data-testid="acct-role">{u.readOnly ? `Darshan Sevak (view only) · ${u.viewAs === "manager" ? "Sector Sevak view" : u.viewAs === "devotee" ? `Devotee view — watching ${u.name}` : "Chakra Sevak view"}` : roleLabel(u)}{u.isCoSevak ? " · 🛠 Co-Sevak" : ""}</dd></div>
             <div><dt className="text-ink-500">Dham</dt><dd className="font-semibold">{u.dhamName ?? (u.role === "admin" ? "All Dhams" : "—")}</dd></div>
-            <div><dt className="text-ink-500">Mobile number (for login)</dt><dd className="font-semibold">{u.phone ?? "—"}</dd></div>
-            {u.role === "devotee" && (
+            <div><dt className="text-ink-500">Mobile number (for login)</dt><dd className="font-semibold">{u.selfPhone ?? "—"}</dd></div>
+            {u.role === "devotee" && !u.readOnly && (
               <>
                 <div><dt className="text-ink-500">Registration</dt><dd className="font-semibold" data-testid="acct-approval">{APPROVAL_LABEL[u.approvalStatus]?.label}</dd></div>
                 <div><dt className="text-ink-500">Book Distribution</dt><dd className="font-semibold" data-testid="acct-distribution">{u.canDistribute ? "Enabled" : "Disabled"}</dd></div>
@@ -25,7 +25,7 @@ export default async function AccountPage() {
               </>
             )}
           </dl>
-          <p className="mt-3 text-xs text-ink-500">To change these details, contact your {u.role === "devotee" ? "Sector Sevak" : "Chakra Sevak"}.</p>
+          <p className="mt-3 text-xs text-ink-500">To change these details, contact your {u.role === "devotee" && !u.readOnly ? "Sector Sevak" : "Chakra Sevak"}.</p>
           <div className="mt-4 flex flex-wrap gap-2">
             <Link href="/welcome?again=1" className="btn-secondary btn-sm">🧭 Show the guided tour again</Link>
             <a href="/dashboard?intro=1" className="btn-secondary btn-sm">🎬 Play the intro again</a>
