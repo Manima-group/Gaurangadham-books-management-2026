@@ -16,9 +16,11 @@ export function ReadOnlyGuard() {
   useEffect(() => {
     if (SELF_PAGES.some((p) => path === p || path.startsWith(p + "/"))) return;
     // A filter / search form is GET with a real page address (or role="search"). Every other form saves something.
+    // Read attributes, not f.method / f.action: a field named "method" or "action" (e.g. cash/UPI) hides those properties.
     const isFilter = (f: HTMLFormElement) => {
       const a = f.getAttribute("action");
-      return f.method.toLowerCase() === "get" && ((a != null && a !== "" && !a.startsWith("javascript:")) || f.getAttribute("role") === "search");
+      const m = (f.getAttribute("method") ?? "get").toLowerCase();
+      return m === "get" && ((a != null && a !== "" && !a.startsWith("javascript:")) || f.getAttribute("role") === "search");
     };
     const saves = (f: HTMLFormElement) => !isFilter(f) && !f.closest("[data-allow-ro]");
     const lock = () => {
