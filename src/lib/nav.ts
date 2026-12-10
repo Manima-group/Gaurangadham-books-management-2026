@@ -28,6 +28,7 @@ export const NAV: Record<Role, NavItem[]> = {
     { href: "/people", label: "Sevaks & Devotees", icon: "👥", group: "Setup" },
     { href: "/people/requests", label: "Registration Requests", icon: "📝", group: "Setup" },
     { href: "/dham-settings", label: "Dham Settings", icon: "⚙️", group: "Setup" },
+    { href: "/whatsapp-report", label: "WhatsApp Daily Report", icon: "📲", group: "Setup" },
     { href: "/sankalp", label: "Sankalp", icon: "🏆", group: "Daily work" },
     { href: "/dhams", label: "Manage Dhams", icon: "🗺️", group: "Setup" },
     { href: "/drives", label: "Distribution Drives", icon: "🚩", group: "Setup" },

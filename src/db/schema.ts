@@ -1003,3 +1003,45 @@ export const lostCharge = pgTable(
   },
   (t) => [index("lost_charge_devotee_idx").on(t.devoteeId), index("lost_charge_dham_idx").on(t.dhamId)],
 );
+
+/* ------------------------------------------------------------------ */
+/* Daily WhatsApp sales report (Meta WhatsApp Cloud API)               */
+/* ------------------------------------------------------------------ */
+
+/** One row (id = 1): when and how the daily WhatsApp report is sent. Set by a Chakra Sevak. */
+export const whatsappSettings = pgTable("whatsapp_settings", {
+  id: integer("id").primaryKey().default(1),
+  isEnabled: boolean("is_enabled").notNull().default(false),
+  /** IST, "HH:MM". */
+  sendTime: text("send_time").notNull().default("08:00"),
+  /** Which day the report covers. */
+  reportDay: text("report_day", { enum: ["yesterday", "today"] }).notNull().default("yesterday"),
+  /** Shown at the top of every message ({{1}}), since the sending number is shared by several apps. */
+  appName: text("app_name").notNull().default("Gaurangadham Grantha Seva"),
+  /** Names of the Meta-approved templates and their language code. */
+  dhamTemplate: text("dham_template").notNull().default("dham_daily_sales"),
+  allTemplate: text("all_template").notNull().default("all_dhams_daily_sales"),
+  templateLang: text("template_lang").notNull().default("en"),
+  /** IST day of the last automatic send: makes the daily send happen once even if triggered many times. */
+  lastSentFor: date("last_sent_for"),
+  lastRunAt: timestamp("last_run_at"),
+  lastRunResult: text("last_run_result"),
+  updatedBy: text("updated_by"),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+/** A Sevak who gets the daily report. Sector Sevak: own Dham. Chakra Sevak: all Dhams. Number = user.phone. */
+export const whatsappRecipient = pgTable(
+  "whatsapp_recipient",
+  {
+    id: serial("id").primaryKey(),
+    userId: text("user_id").notNull(),
+    isActive: boolean("is_active").notNull().default(true),
+    lastSentAt: timestamp("last_sent_at"),
+    /** "ok" or the error of the last try. */
+    lastResult: text("last_result"),
+    addedBy: text("added_by").notNull(),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("wa_recipient_user_uq").on(t.userId)],
+);
