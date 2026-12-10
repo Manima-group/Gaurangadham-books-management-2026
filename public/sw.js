@@ -118,3 +118,44 @@ self.addEventListener("message", (event) => {
   }
   if (msg.type === "forget") event.waitUntil(caches.delete(PAGES));
 });
+
+/* ---------------- Pop-up notifications (Web Push) ---------------- */
+
+self.addEventListener("push", (event) => {
+  let d = {};
+  try {
+    d = event.data ? event.data.json() : {};
+  } catch {
+    d = { title: event.data ? event.data.text() : "" };
+  }
+  const title = d.title || "Grantha Seva";
+  const url = typeof d.url === "string" && d.url.startsWith("/") ? d.url : "/notifications";
+  event.waitUntil(
+    self.registration.showNotification(title, {
+      body: d.body || "",
+      icon: "/icons/icon-192.png",
+      badge: "/icons/icon-192.png",
+      data: { url },
+      tag: url + "|" + title, // the same update twice shows once
+    }),
+  );
+});
+
+/* Tap on a pop-up: open (or switch to) the app on the right page. */
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const url = new URL((event.notification.data && event.notification.data.url) || "/notifications", self.location.origin).href;
+  event.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(async (list) => {
+      for (const c of list) {
+        if (new URL(c.url).origin !== self.location.origin) continue;
+        try {
+          await c.focus();
+          if ("navigate" in c) return c.navigate(url);
+          return;
+        } catch {}
+      }
+      return self.clients.openWindow(url);
+    }),
+  );
+});

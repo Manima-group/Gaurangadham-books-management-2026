@@ -399,6 +399,22 @@ export const notification = pgTable(
   (t) => [index("notif_user_idx").on(t.userId, t.isRead)],
 );
 
+/** Phones/browsers that turned on pop-up notifications (Web Push). One row per phone. */
+export const pushSubscription = pgTable(
+  "push_subscription",
+  {
+    id: serial("id").primaryKey(),
+    userId: text("user_id").notNull(),
+    endpoint: text("endpoint").notNull(),
+    p256dh: text("p256dh").notNull(),
+    auth: text("auth").notNull(),
+    device: text("device"),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+    lastUsedAt: timestamp("last_used_at"),
+  },
+  (t) => [uniqueIndex("push_sub_endpoint_uq").on(t.endpoint), index("push_sub_user_idx").on(t.userId)],
+);
+
 export const activityLog = pgTable(
   "activity_log",
   {
