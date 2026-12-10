@@ -7,6 +7,8 @@ import { toPaise } from "./format";
  * Required: Book Name, Language, Price (₹). Optional: Book Code, Size (Big/Small),
  * Copies Received (added to the Central Store), Cover Image URL.
  * A row whose Book Code (or, without a code, whose name + language) already exists updates that book.
+ * A row with neither, whose name looks like a book already in the app, waits for the person to choose
+ * "update that book" or "add as new" in the preview, so a renamed book is never added twice by mistake.
  */
 export const COLUMNS = [
   { key: "title", header: "Book Name", required: true, example: "Bhagavad Gita As It Is", help: "Full name of the book." },
@@ -44,7 +46,8 @@ export function parseSource(v: string | undefined): "temple_store" | "external_c
 export const MAX_ROWS = 1000;
 export const MAX_BYTES = 2 * 1024 * 1024;
 
-export type RawRow = { row: number } & Partial<Record<Key, string>>;
+/** `pick` is the person's choice in the preview for a row that looks like an existing book: a book id, or "new". */
+export type RawRow = { row: number; pick?: string } & Partial<Record<Key, string>>;
 
 const clean = (v: unknown): string => {
   if (v == null) return "";
@@ -124,12 +127,18 @@ export async function readBookFile(name: string, buf: Buffer): Promise<RawRow[]>
 }
 
 export type Existing = { id: number; sku: string; title: string; language: string; pricePaise: number; size: "big" | "small" };
+export type Suggestion = { id: number; title: string; language: string; sku: string; pricePaise: number; score: number };
 export type PreviewRow = {
   row: number;
-  action: "new" | "update" | "error";
+  /** choose = looks like an existing book; the person must pick "update" or "add as new" before importing. */
+  action: "new" | "update" | "choose" | "error";
   title: string; language: string; sku: string; size: "big" | "small"; pricePaise: number; qty: number; coverUrl: string | null;
   source: "temple_store" | "external_central" | null;
-  bookId?: number; oldPricePaise?: number; codeMade?: boolean;
+  bookId?: number; oldPricePaise?: number; oldTitle?: string; codeMade?: boolean;
+  /** Closest existing books in the same language, best first (only for rows without a code or exact name match). */
+  suggestions?: Suggestion[];
+  /** Every book in the same language, for the "update which book?" list. */
+  sameLanguage?: Suggestion[];
   errors: string[];
 };
 
@@ -139,6 +148,36 @@ const initials = (t: string) => {
   const code = words.length === 1 ? words[0].slice(0, 3) : words.map((w) => w[0]).join("");
   return code.toUpperCase().slice(0, 4) || "BK";
 };
+
+const LANG_WORDS = new Set(["telugu", "tel", "english", "eng", "hindi", "hin", "t", "e", "h", "te", "en", "hi", "marathi", "bengali", "tamil", "odia", "kannada"]);
+const STOP = new Set(["as", "it", "is", "of", "the", "and", "a", "an", "sri", "sree", "shri", "srila", "edition", "book"]);
+const ABBR: Record<string, string> = { bg: "bhagavad gita", sb: "srimad bhagavatam" };
+/** A rough sound-alike form of one word: Bhagavatham ≈ Bhagavatam, Mahabhaarat ≈ Mahabharata, Ramayan ≈ Ramayana. */
+const skeleton = (w: string) => w.replace(/h/g, "").replace(/(.)\1+/g, "$1").replace(/[aeiou]+$/g, "").replace(/aa/g, "a") || w;
+/** Words of a book name for matching: English part only (before " / "), no language tags, no filler words. */
+export function nameWords(title: string): string[] {
+  const english = title.split(/\s+\/\s+/)[0].toLowerCase().replace(/[^a-z0-9 ]+/g, " ");
+  const words = english.split(/\s+/).filter(Boolean).flatMap((w) => (ABBR[w] ?? w).split(" "));
+  return [...new Set(words.filter((w) => !LANG_WORDS.has(w) && !STOP.has(w)).map((w) => (/^\d+$/.test(w) ? String(Number(w)) : skeleton(w))))];
+}
+const bigrams = (s: string) => { const o = new Map<string, number>(); for (let i = 0; i < s.length - 1; i++) o.set(s.slice(i, i + 2), (o.get(s.slice(i, i + 2)) ?? 0) + 1); return o; };
+function dice(a: string, b: string) {
+  if (a === b) return 1;
+  if (a.length < 2 || b.length < 2) return 0;
+  const A = bigrams(a), B = bigrams(b);
+  let both = 0; A.forEach((n, k) => { both += Math.min(n, B.get(k) ?? 0); });
+  return (2 * both) / (a.length - 1 + b.length - 1);
+}
+/** 0…1: how alike two book names are (word overlap, with near-spellings counted). */
+export function nameScore(a: string, b: string): number {
+  const A = nameWords(a), B = nameWords(b);
+  if (!A.length || !B.length) return 0;
+  let hit = 0;
+  for (const w of A) if (B.some((x) => x === w || (w.length >= 4 && x.length >= 4 && dice(w, x) >= 0.75))) hit++;
+  return hit / (A.length + B.length - hit);
+}
+const sameLang = (a: string, b: string) => a.trim().toLowerCase().replace(/[^a-z]/g, "").slice(0, 3) === b.trim().toLowerCase().replace(/[^a-z]/g, "").slice(0, 3);
+export const SUGGEST_AT = 0.5;
 
 /** Check every row against the rules and the books already in the app. Nothing is saved here. */
 export function checkRows(raw: RawRow[], existing: Existing[]): PreviewRow[] {
@@ -176,7 +215,20 @@ export function checkRows(raw: RawRow[], existing: Existing[]): PreviewRow[] {
     let sku = (r.sku ?? "").trim().toUpperCase().replace(/\s+/g, "-");
     if (sku && (sku.length < 2 || sku.length > 30)) errors.push("Book Code must be 2–30 characters");
     const nameKey = `${title.toLowerCase()}|${language.toLowerCase()}`;
-    const match = (sku && bySku.get(sku)) || (!sku ? byName.get(nameKey) : undefined);
+    let match = (sku && bySku.get(sku)) || (!sku ? byName.get(nameKey) : undefined);
+    // No code and no exact name: look for books with a similar name in the same language.
+    let suggestions: Suggestion[] | undefined, sameLanguage: Suggestion[] | undefined, mustChoose = false;
+    if (!sku && !match && title && language) {
+      sameLanguage = existing.filter((b) => sameLang(b.language, language))
+        .map((b) => ({ id: b.id, title: b.title, language: b.language, sku: b.sku, pricePaise: b.pricePaise, score: nameScore(title, b.title) }))
+        .sort((x, y) => y.score - x.score || x.title.localeCompare(y.title));
+      suggestions = sameLanguage.filter((b) => b.score >= SUGGEST_AT).slice(0, 3);
+      const pick = (r.pick ?? "").trim();
+      if (pick && pick !== "new") {
+        match = existing.find((b) => String(b.id) === pick);
+        if (!match) errors.push("The book you chose to update no longer exists — choose again");
+      } else if (!pick && suggestions.length) mustChoose = true;
+    }
     let codeMade = false;
     if (!sku && match) sku = match.sku;
     if (!sku && title && language) {
@@ -196,52 +248,88 @@ export function checkRows(raw: RawRow[], existing: Existing[]): PreviewRow[] {
 
     out.push({
       row: r.row,
-      action: errors.length ? "error" : match ? "update" : "new",
+      action: errors.length ? "error" : match ? "update" : mustChoose ? "choose" : "new",
       title, language, sku, size: size as "big" | "small", pricePaise: Number.isFinite(pricePaise) ? pricePaise : 0, qty: Number.isInteger(qty) ? qty : 0, coverUrl,
       source: source === "bad" ? null : source,
-      bookId: match?.id, oldPricePaise: match?.pricePaise, codeMade, errors,
+      bookId: match?.id, oldPricePaise: match?.pricePaise, oldTitle: match && match.title !== title ? match.title : undefined, codeMade, errors,
+      suggestions, sameLanguage,
     });
   }
   return out;
 }
 
-/** The sample file people download, fill in and upload. */
-export async function sampleWorkbook() {
+type SheetRow = { title: string; language: string; price: number | string; sku: string; size: string; qty: number | string; source: string; coverUrl: string };
+
+/** One workbook layout for both the sample file and "Download books for editing". */
+async function buildWorkbook(rows: SheetRow[], lockCodes: boolean, notes: string[]) {
   const wb = new ExcelJS.Workbook();
   wb.creator = "Gaurangadham Grantha Seva";
   const ws = wb.addWorksheet("Books", { views: [{ state: "frozen", ySplit: 1 }] });
-  ws.columns = COLUMNS.map((c) => ({ header: c.required ? `${c.header} *` : c.header, key: c.key, width: c.key === "title" ? 36 : c.key === "coverUrl" ? 34 : 18 }));
+  ws.columns = COLUMNS.map((c) => ({ header: c.required ? `${c.header} *` : c.header, key: c.key, width: c.key === "title" ? 48 : c.key === "coverUrl" ? 34 : 18 }));
   const head = ws.getRow(1);
   head.height = 22;
   head.eachCell((cell, n) => {
-    const req = COLUMNS[n - 1].required;
+    const col = COLUMNS[n - 1];
     cell.font = { bold: true, color: { argb: "FFFFFFFF" } };
-    cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: req ? "FFD95512" : "FF1D3772" } };
+    cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: col.required ? "FFD95512" : "FF1D3772" } };
     cell.alignment = { vertical: "middle" };
-    cell.note = `${req ? "Required. " : "Optional. "}${COLUMNS[n - 1].help}`;
+    cell.note = col.key === "sku" && lockCodes
+      ? "Locked for books already in the app: the code is how the import knows which book to update. For a NEW book, use an empty row and type a code or leave it empty."
+      : `${col.required ? "Required. " : "Optional. "}${col.help}`;
   });
-  const examples = [
+  rows.forEach((e) => ws.addRow(e));
+  ws.getColumn("price").numFmt = "#,##0.00";
+  ws.getColumn("qty").numFmt = "0";
+  const last = Math.max(500, rows.length + 300);
+  for (let r = 2; r <= last; r++) ws.getCell(`E${r}`).dataValidation = { type: "list", allowBlank: true, formulae: ['"Big,Small"'], showErrorMessage: true, errorTitle: "Size", error: "Choose Big or Small" };
+  for (let r = 2; r <= last; r++) ws.getCell(`G${r}`).dataValidation = { type: "list", allowBlank: true, formulae: ['"Temple Store,External Central"'], showErrorMessage: true, errorTitle: "Stock Source", error: "Choose Temple Store or External Central" };
+  if (lockCodes) {
+    // Everything can be edited except the headings and the codes of books already in the app.
+    for (let r = 2; r <= last; r++) for (let c = 1; c <= COLUMNS.length; c++) {
+      const cell = ws.getCell(r, c);
+      const locked = c === 4 && r <= rows.length + 1;
+      cell.protection = { locked };
+      if (locked) cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFEDEDED" } };
+    }
+    await ws.protect("", { selectLockedCells: true, selectUnlockedCells: true, formatColumns: true, formatRows: true, insertRows: true, autoFilter: true });
+  }
+  const help = wb.addWorksheet("How to fill");
+  help.columns = [{ header: "Column", key: "c", width: 22 }, { header: "Required?", key: "r", width: 12 }, { header: "What to type", key: "h", width: 90 }];
+  help.getRow(1).font = { bold: true };
+  COLUMNS.forEach((c) => help.addRow({ c: c.header, r: c.required ? "Yes" : "No", h: c.help }));
+  help.addRow({});
+  for (const line of notes) help.addRow({ c: "•", h: line });
+  return Buffer.from(await wb.xlsx.writeBuffer());
+}
+
+/** The sample file people download, fill in and upload. */
+export async function sampleWorkbook() {
+  return buildWorkbook([
     { title: "Bhagavad Gita As It Is", language: "English", price: 350, sku: "BG-EN", size: "Big", qty: 50, source: "Temple Store", coverUrl: "" },
     { title: "Bhagavad Gita As It Is", language: "Telugu", price: 300, sku: "BG-TE", size: "Big", qty: 40, source: "External Central", coverUrl: "" },
     { title: "Sri Isopanisad", language: "Hindi", price: 60, sku: "", size: "Small", qty: 100, source: "Temple Store", coverUrl: "" },
     { title: "The Science of Self-Realization", language: "English", price: 180, sku: "", size: "Small", qty: "", source: "", coverUrl: "" },
-  ];
-  examples.forEach((e) => ws.addRow(e));
-  ws.getColumn("price").numFmt = "#,##0.00";
-  ws.getColumn("qty").numFmt = "0";
-  for (let r = 2; r <= 500; r++) ws.getCell(`E${r}`).dataValidation = { type: "list", allowBlank: true, formulae: ['"Big,Small"'], showErrorMessage: true, errorTitle: "Size", error: "Choose Big or Small" };
-  for (let r = 2; r <= 500; r++) ws.getCell(`G${r}`).dataValidation = { type: "list", allowBlank: true, formulae: ['"Temple Store,External Central"'], showErrorMessage: true, errorTitle: "Stock Source", error: "Choose Temple Store or External Central" };
-  const help = wb.addWorksheet("How to fill");
-  help.columns = [{ header: "Column", key: "c", width: 22 }, { header: "Required?", key: "r", width: 12 }, { header: "What to type", key: "h", width: 80 }];
-  help.getRow(1).font = { bold: true };
-  COLUMNS.forEach((c) => help.addRow({ c: c.header, r: c.required ? "Yes" : "No", h: c.help }));
-  help.addRow({});
-  for (const line of [
+  ], false, [
     "One row per book. Keep the headings in row 1 exactly as they are.",
     "Same book in two languages = two rows (e.g. Bhagavad Gita English and Bhagavad Gita Telugu).",
     "A row with a Book Code that already exists UPDATES that book (name, language, size, price) and adds its copies.",
+    "To change books that are already in the app, use “Download books for editing” on the Books page instead: it has every book with its code.",
     "Delete the example rows before importing, or change them to your books.",
     "After uploading you will see a preview; nothing is saved until you press Confirm import.",
-  ]) help.addRow({ c: "•", h: line });
-  return Buffer.from(await wb.xlsx.writeBuffer());
+  ]);
+}
+
+/** Every book in the app in the import layout, Book Codes filled in and locked: edit names and prices, then import it back. */
+export async function currentBooksWorkbook(books: { sku: string; title: string; language: string; pricePaise: number; size: "big" | "small"; coverUrl: string | null }[]) {
+  const sorted = [...books].sort((a, b) => a.title.localeCompare(b.title) || a.language.localeCompare(b.language));
+  return buildWorkbook(sorted.map((b) => ({
+    title: b.title, language: b.language, price: b.pricePaise / 100, sku: b.sku, size: b.size === "big" ? "Big" : "Small", qty: "", source: "", coverUrl: b.coverUrl ?? "",
+  })), true, [
+    "These are the books in the app now. Change a name, language, price, size or cover and import this file: that book is UPDATED (same code, same stock).",
+    "The grey Book Code cells are locked on purpose: the code is how the import knows which book each row is.",
+    "To add a NEW book, fill an empty row at the bottom. Leave its Book Code empty to get one made for you.",
+    "Copies Received is empty for every book. Type a number only for copies that have just arrived (and choose the Stock Source).",
+    "Removing a row here does not delete the book from the app.",
+    "After uploading you will see a preview with every price change; nothing is saved until you press Confirm import.",
+  ]);
 }

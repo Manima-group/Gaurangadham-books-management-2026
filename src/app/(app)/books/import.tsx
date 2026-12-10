@@ -18,14 +18,16 @@ export function BookImport({ columns }: { columns: readonly Col[] }) {
   const setError = (m: string | null) => { if (m) toast({ tone: "error", title: m }); };
   const [done, setDone] = useState<Extract<ImportResult, { ok: true }> | null>(null);
   const [pending, start] = useTransition();
+  /** Row number → the person's choice for a book that looks like one already in the app: a book id, or "new". */
+  const [picks, setPicks] = useState<Record<number, string>>({});
   const fileRef = useRef<HTMLInputElement>(null);
 
-  const reset = () => { setPreview(null); setError(null); setDone(null); if (fileRef.current) fileRef.current.value = ""; };
+  const reset = () => { setPreview(null); setPicks({}); setError(null); setDone(null); if (fileRef.current) fileRef.current.value = ""; };
 
   function check(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const fd = new FormData(e.currentTarget);
-    setError(null); setDone(null); setPreview(null);
+    setError(null); setDone(null); setPreview(null); setPicks({});
     start(async () => {
       try {
         const r = await previewBookImport(fd);
@@ -39,12 +41,12 @@ export function BookImport({ columns }: { columns: readonly Col[] }) {
   function confirm() {
     if (!preview) return;
     const fd = new FormData();
-    fd.set("rows", JSON.stringify(preview.raw));
+    fd.set("rows", JSON.stringify(preview.raw.map((r) => (picks[r.row] ? { ...r, pick: picks[r.row] } : r))));
     fd.set("file", preview.file);
     start(async () => {
       try {
         const r = await importBooks(fd);
-        if (r.ok) { setDone(r); setPreview(null); if (fileRef.current) fileRef.current.value = ""; }
+        if (r.ok) { setDone(r); setPreview(null); setPicks({}); if (fileRef.current) fileRef.current.value = ""; }
         else { setError(r.error); if (r.rows) setPreview({ ...preview, rows: r.rows }); }
       } catch {
         setError("The import could not be sent. Nothing was changed — please try again.");
@@ -52,8 +54,17 @@ export function BookImport({ columns }: { columns: readonly Col[] }) {
     });
   }
 
-  const rows = preview?.rows ?? [];
+  // Apply the person's choices to the rows the server checked (the server checks them again on Confirm).
+  const rows: PreviewRow[] = (preview?.rows ?? []).map((r) => {
+    const p = picks[r.row];
+    if (!p || !r.sameLanguage || r.action === "error") return r;
+    if (p === "new") return { ...r, action: "new", bookId: undefined, oldTitle: undefined, oldPricePaise: undefined };
+    const b = r.sameLanguage.find((x) => String(x.id) === p);
+    return b ? { ...r, action: "update", bookId: b.id, sku: b.sku, codeMade: false, oldTitle: b.title !== r.title ? b.title : undefined, oldPricePaise: b.pricePaise } : r;
+  });
   const count = (a: PreviewRow["action"]) => rows.filter((r) => r.action === a).length;
+  const toChoose = count("choose");
+  const twice = new Set(rows.filter((r) => r.action === "update" && r.bookId != null).map((r) => r.bookId).filter((id, i, a) => a.indexOf(id) !== i));
   const errors = count("error");
   const copies = rows.filter((r) => r.action !== "error").reduce((a, r) => a + r.qty, 0);
 
@@ -71,8 +82,12 @@ export function BookImport({ columns }: { columns: readonly Col[] }) {
             ))}
           </ul>
           <p className="mt-2 text-xs text-ink-500"><b className="text-brand-700">*</b> required. Book Code is made automatically if empty. Copies Received are added to the Central Store.</p>
+          <p className="mt-1 text-xs text-ink-500">To rename books or change prices, use <b>Download books for editing</b>: it keeps each book&apos;s code, so the same book is updated.</p>
         </div>
-        <a href="/api/books/template" download="books-import-sample.xlsx" className="btn-secondary btn-sm justify-self-start whitespace-nowrap" data-testid="sample">⬇ Download sample Excel</a>
+        <div className="flex flex-wrap gap-2 justify-self-start md:flex-col">
+          <a href="/api/books/current" download className="btn-primary btn-sm whitespace-nowrap" data-testid="download-current" title="Every book in the app with its Book Code. Change names or prices and import it back: the same books are updated, never added twice.">⬇ Download books for editing</a>
+          <a href="/api/books/template" download="books-import-sample.xlsx" className="btn-secondary btn-sm whitespace-nowrap" data-testid="sample">⬇ Download sample Excel</a>
+        </div>
       </div>
 
       <details className="rounded-xl border border-stone-200 bg-stone-50/60 [&_summary::-webkit-details-marker]:hidden">
@@ -111,6 +126,7 @@ export function BookImport({ columns }: { columns: readonly Col[] }) {
           <div className="flex flex-wrap gap-2 text-sm">
             <span className="rounded-full bg-emerald-50 px-2.5 py-1 font-semibold text-emerald-800 ring-1 ring-emerald-200">🆕 {count("new")} new</span>
             <span className="rounded-full bg-blue-50 px-2.5 py-1 font-semibold text-blue-800 ring-1 ring-blue-200">✏️ {count("update")} update</span>
+            {toChoose > 0 && <span className="rounded-full bg-amber-50 px-2.5 py-1 font-semibold text-amber-900 ring-1 ring-amber-200">❓ {toChoose} to choose</span>}
             {errors > 0 && <span className="rounded-full bg-red-50 px-2.5 py-1 font-semibold text-red-800 ring-1 ring-red-200">⛔ {errors} with problems</span>}
             {copies > 0 && <span className="rounded-full bg-stone-100 px-2.5 py-1 font-semibold text-ink-700 ring-1 ring-stone-200">📦 {copies.toLocaleString("en-IN")} copies to Central Store</span>}
           </div>
@@ -119,14 +135,36 @@ export function BookImport({ columns }: { columns: readonly Col[] }) {
               <thead className="sticky top-0"><tr><th>Row</th><th>Status</th><th>Book</th><th>Code</th><th>Size</th><th className="text-right">Price</th><th className="text-right">Copies</th><th>Source</th></tr></thead>
               <tbody>
                 {rows.map((r) => (
-                  <tr key={r.row} className={r.action === "error" ? "bg-red-50/60" : ""}>
+                  <tr key={r.row} className={r.action === "error" ? "bg-red-50/60" : r.action === "choose" ? "bg-amber-50/70" : ""}>
                     <td className="tabular-nums text-ink-500">{r.row}</td>
-                    <td>{r.action === "new" ? <span className="font-semibold text-emerald-700">New</span> : r.action === "update" ? <span className="font-semibold text-blue-700">Update</span> : <span className="font-semibold text-red-700">Problem</span>}</td>
+                    <td>{r.action === "new" ? <span className="font-semibold text-emerald-700">New</span> : r.action === "update" ? <span className="font-semibold text-blue-700">Update</span> : r.action === "choose" ? <span className="font-semibold text-amber-800">Choose</span> : <span className="font-semibold text-red-700">Problem</span>}</td>
                     <td>
                       <span className="font-semibold text-ink-900">{r.title || "—"}</span> <span className="text-ink-500">· {r.language || "—"}</span>
+                      {r.oldTitle && <span className="block text-xs text-ink-500">Renamed from “{r.oldTitle}”</span>}
+                      {r.bookId != null && twice.has(r.bookId) && <span className="block text-xs font-semibold text-red-700">⚠ Another row also updates this book</span>}
                       {r.errors.map((e) => <span key={e} className="block text-xs font-semibold text-red-700">⚠ {e}</span>)}
+                      {r.sameLanguage && r.action !== "error" && (
+                        <label className="mt-1.5 block text-xs font-semibold text-ink-700">
+                          {preview!.rows.find((x) => x.row === r.row)?.action === "choose" ? "This looks like a book already in the app. Is it the same book?" : "New book, or the same as one already in the app?"}
+                          <select value={picks[r.row] ?? ""} onChange={(e) => setPicks((p) => ({ ...p, [r.row]: e.target.value }))}
+                            className={`field-input mt-1 min-h-10 py-1.5 text-sm ${r.action === "choose" ? "ring-2 ring-amber-400" : ""}`} data-testid={`pick-${r.row}`}>
+                            <option value="">{r.suggestions?.length ? "— Choose —" : "Add as a new book"}</option>
+                            {r.suggestions && r.suggestions.length > 0 && (
+                              <optgroup label="Looks like">
+                                {r.suggestions.map((b) => <option key={b.id} value={b.id}>Update “{b.title}” ({b.sku})</option>)}
+                              </optgroup>
+                            )}
+                            {r.suggestions && r.suggestions.length > 0 && <option value="new">Add as a new book</option>}
+                            {r.sameLanguage.length > (r.suggestions?.length ?? 0) && (
+                              <optgroup label={`Other ${r.language} books`}>
+                                {r.sameLanguage.filter((b) => !r.suggestions?.some((x) => x.id === b.id)).map((b) => <option key={b.id} value={b.id}>Update “{b.title}” ({b.sku})</option>)}
+                              </optgroup>
+                            )}
+                          </select>
+                        </label>
+                      )}
                     </td>
-                    <td className="whitespace-nowrap">{r.sku || "—"}{r.codeMade && <span className="block text-[11px] text-ink-500">made for you</span>}</td>
+                    <td className="whitespace-nowrap">{r.action === "choose" ? "—" : <>{r.sku || "—"}{r.codeMade && <span className="block text-[11px] text-ink-500">made for you</span>}</>}</td>
                     <td>{r.size === "big" ? "Big" : "Small"}</td>
                     <td className="whitespace-nowrap text-right tabular-nums">
                       {r.action === "update" && r.oldPricePaise !== r.pricePaise && r.oldPricePaise != null ? <><span className="text-ink-400 line-through">{rupees(r.oldPricePaise)}</span> → </> : null}
@@ -139,9 +177,13 @@ export function BookImport({ columns }: { columns: readonly Col[] }) {
               </tbody>
             </table>
           </div>
-          {errors > 0 ? (
+          {errors > 0 || toChoose > 0 || twice.size > 0 ? (
             <p className="rounded-xl bg-amber-50 px-3 py-2.5 text-sm text-amber-900 ring-1 ring-amber-200">
-              Fix the rows marked <b>Problem</b> in your Excel file, save it, and press <b>Check file</b> again. Nothing has been saved.
+              {errors > 0
+                ? <>Fix the rows marked <b>Problem</b> in your Excel file, save it, and press <b>Check file</b> again. Nothing has been saved.</>
+                : twice.size > 0
+                  ? <>Two rows update the same book. Change one of them, then confirm. Nothing has been saved.</>
+                  : <>For each row marked <b>Choose</b>, pick the book it updates or <b>Add as a new book</b>. Then you can confirm. Nothing has been saved.</>}
             </p>
           ) : (
             <div className="flex flex-wrap gap-2">
