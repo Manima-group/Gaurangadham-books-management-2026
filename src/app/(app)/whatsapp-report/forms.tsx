@@ -1,92 +1,198 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, useTransition } from "react";
 import {
   addWhatsappRecipient, removeWhatsappRecipient, saveWhatsappSettings, sendWhatsappTest, setWhatsappRecipient, updateWhatsappRecipient,
 } from "@/app/actions/whatsapp-report";
+import type { ActionState } from "@/lib/action";
 import { ActionForm, SubmitButton } from "@/components/client";
-import { DeleteButton } from "@/components/delete";
+import { toast } from "@/components/toast";
 import { Field } from "@/components/ui";
 
 type Dham = { id: number; name: string };
 export type Pickable = { id: string; name: string; role: string; dham: string | null; dhamId: number | null; phone: string };
+export type Row = Pickable & { on: boolean; report: "dham" | "all"; reportDhamId: number | null; lastSentAt: string | null; lastResult: string | null; personActive: boolean };
+type Act = (s: ActionState, fd: FormData) => Promise<ActionState>;
 
-const REPORTS = [
-  { v: "dham", label: "One Dham (dham_daily_sales)" },
-  { v: "all", label: "All Dhams (all_dhams_daily_sales)" },
-];
+/** Runs a server action from a click (no form), shows its result as a toast, and reports pending. */
+function useRun() {
+  const [pending, start] = useTransition();
+  const run = (action: Act, values: Record<string, string>, after?: (ok: boolean) => void) =>
+    start(async () => {
+      const fd = new FormData();
+      for (const [k, v] of Object.entries(values)) fd.set(k, v);
+      let res: ActionState;
+      try {
+        res = await action({ status: "idle" } as ActionState, fd);
+      } catch {
+        res = { status: "error", message: "Something went wrong. Please try again." } as ActionState;
+      }
+      if (res.message) toast({ tone: res.status === "success" ? "success" : "error", title: res.message, detail: res.detail });
+      after?.(res.status === "success");
+    });
+  return { run, pending };
+}
 
-/** Add any person from the people list, choosing their report (template) and, for one Dham, which Dham. */
-export function AddRecipientForm({ people, dhams }: { people: Pickable[]; dhams: Dham[] }) {
+const initials = (n: string) => n.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join("");
+
+function Avatar({ name, muted }: { name: string; muted?: boolean }) {
+  return (
+    <span aria-hidden className={`grid h-9 w-9 shrink-0 place-items-center rounded-full text-xs font-bold ${muted ? "bg-stone-100 text-ink-500" : "bg-brand-50 text-brand-700 ring-1 ring-brand-100"}`}>
+      {initials(name)}
+    </span>
+  );
+}
+
+/** Two-way choice shown as joined buttons; the chosen one uses the app's selected look. */
+function Segmented<T extends string>({ value, options, onChange, label, size = "md", disabled }: {
+  value: T; options: { v: T; label: string }[]; onChange: (v: T) => void; label: string; size?: "sm" | "md"; disabled?: boolean;
+}) {
+  return (
+    <div role="radiogroup" aria-label={label} className="inline-flex rounded-full bg-stone-100 p-1 ring-1 ring-stone-200">
+      {options.map((o) => (
+        <button key={o.v} type="button" role="radio" aria-checked={value === o.v} disabled={disabled} onClick={() => value !== o.v && onChange(o.v)}
+          className={`rounded-full font-semibold transition disabled:opacity-60 ${size === "sm" ? "min-h-8 px-3 text-xs" : "min-h-9 px-4 text-sm"} ${
+            value === o.v ? "sel-chip" : "text-ink-700 hover:bg-white"}`}>
+          {o.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** ON/OFF switch. */
+function Switch({ on, onChange, label, disabled }: { on: boolean; onChange: (on: boolean) => void; label: string; disabled?: boolean }) {
+  return (
+    <button type="button" role="switch" aria-checked={on} aria-label={label} disabled={disabled} onClick={() => onChange(!on)}
+      className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand-200 disabled:opacity-60 ${on ? "bg-emerald-500" : "bg-stone-300"}`}>
+      <span className={`inline-block h-5 w-5 rounded-full bg-white shadow transition ${on ? "translate-x-[22px]" : "translate-x-0.5"}`} />
+    </button>
+  );
+}
+
+const REPORT_OPTS = [{ v: "dham" as const, label: "One Dham" }, { v: "all" as const, label: "All Dhams" }];
+
+/**
+ * Add a person: choose the report first (One Dham / All Dhams, and which Dham), then search and tap Add
+ * on the person's row. One search box, results right under it.
+ */
+export function AddPeople({ people, dhams }: { people: Pickable[]; dhams: Dham[] }) {
   const [q, setQ] = useState("");
-  const [userId, setUserId] = useState("");
-  const [report, setReport] = useState("dham");
-  const [dhamId, setDhamId] = useState("");
+  const [report, setReport] = useState<"dham" | "all">("dham");
+  const [dham, setDham] = useState<string>("own"); // "own" = each person's own Dham
+  const [adding, setAdding] = useState<string | null>(null);
+  const { run, pending } = useRun();
   const shown = useMemo(() => {
     const t = q.trim().toLowerCase();
-    return t ? people.filter((p) => `${p.name} ${p.phone} ${p.dham ?? ""} ${p.role}`.toLowerCase().includes(t)) : people;
+    const list = t ? people.filter((p) => `${p.name} ${p.phone} ${p.dham ?? ""} ${p.role}`.toLowerCase().includes(t)) : people;
+    return list.slice(0, 50);
   }, [q, people]);
-  const pick = (id: string) => {
-    setUserId(id);
-    const p = people.find((x) => x.id === id);
-    if (p?.dhamId) setDhamId(String(p.dhamId));
+  const add = (p: Pickable) => {
+    const dhamId = report === "all" ? "" : dham === "own" ? String(p.dhamId ?? "") : dham;
+    if (report === "dham" && !dhamId) {
+      toast({ tone: "error", title: `${p.name} has no Dham of their own.`, detail: "Choose a Dham above, or pick All Dhams." });
+      return;
+    }
+    setAdding(p.id);
+    run(addWhatsappRecipient, { userId: p.id, report, dhamId }, () => setAdding(null));
+  };
+  const dhamName = (p: Pickable) => (dham === "own" ? p.dham : dhams.find((d) => String(d.id) === dham)?.name);
+  return (
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        <span className="text-sm font-semibold text-ink-700">They get</span>
+        <Segmented label="Report" value={report} options={REPORT_OPTS} onChange={setReport} />
+        {report === "dham" && (
+          <select value={dham} onChange={(e) => setDham(e.target.value)} aria-label="Which Dham" className="rounded-full border border-stone-300 bg-white font-medium text-ink-800 shadow-sm focus:border-brand-400 focus:outline-none focus:ring-4 focus:ring-brand-100 disabled:opacity-60 min-h-10 px-3.5 text-sm md:text-sm!" data-testid="wa-add-dham">
+            <option value="own">Their own Dham</option>
+            {dhams.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
+          </select>
+        )}
+      </div>
+      <div className="relative">
+        <span aria-hidden className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-400">🔍</span>
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search by name, phone or Dham" aria-label="Search people"
+          className="field-input pl-10" data-testid="wa-find" autoComplete="off" />
+      </div>
+      <div className="max-h-80 overflow-y-auto rounded-xl ring-1 ring-stone-200" data-testid="wa-results">
+        {shown.length === 0 ? (
+          <p className="px-4 py-6 text-center text-sm text-ink-500">{people.length ? `No one matches “${q}”.` : "Everyone with a phone number is already in the list."}</p>
+        ) : (
+          <ul className="divide-y divide-stone-100">
+            {shown.map((p) => (
+              <li key={p.id} className="flex items-center gap-3 px-3 py-2.5 hover:bg-stone-50">
+                <Avatar name={p.name} />
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-semibold text-ink-900">{p.name}</p>
+                  <p className="truncate text-xs text-ink-500">{p.role}{p.dham ? ` · ${p.dham}` : ""} · {p.phone}</p>
+                </div>
+                <span className="hidden text-xs text-ink-500 sm:block">{report === "all" ? "All Dhams" : dhamName(p) ?? "—"}</span>
+                <button type="button" onClick={() => add(p)} disabled={pending} className="btn-secondary btn-sm shrink-0" data-testid={`wa-add-${p.id}`}>
+                  {adding === p.id && pending ? "Adding…" : "+ Add"}
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+      <p className="text-xs text-ink-500">
+        {q ? `${shown.length} match${shown.length === 1 ? "" : "es"}` : `${people.length} ${people.length === 1 ? "person" : "people"}`} with a phone number, not yet in the list{shown.length === 50 ? " (first 50 shown, search to narrow)" : ""}.
+      </p>
+    </div>
+  );
+}
+
+/** One person in the list: report and Dham save as soon as they change; ON/OFF switch; test; remove with a confirm. */
+export function RecipientRow({ r, dhams, connected }: { r: Row; dhams: Dham[]; connected: boolean }) {
+  const { run, pending } = useRun();
+  const [confirming, setConfirming] = useState(false);
+  const save = (report: "dham" | "all", dhamId: number | null) => {
+    if (report === "dham" && !dhamId) { toast({ tone: "error", title: "Choose the Dham for this person." }); return; }
+    run(updateWhatsappRecipient, { userId: r.id, report, dhamId: dhamId ? String(dhamId) : "" });
   };
   return (
-    <ActionForm action={addWhatsappRecipient}>
-      {(st) => (
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Find a person" htmlFor="waFind" help={`${shown.length} of ${people.length} people with a phone number`}>
-            <input id="waFind" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Name, phone or Dham" className="field-input" data-testid="wa-find" />
-          </Field>
-          <Field label="Person" htmlFor="waUser" error={st.fieldErrors?.userId}>
-            <select id="waUser" name="userId" value={userId} onChange={(e) => pick(e.target.value)} className="field-input" data-testid="wa-user">
-              <option value="">Choose…</option>
-              {shown.map((p) => <option key={p.id} value={p.id}>{p.name} · {p.role}{p.dham ? ` · ${p.dham}` : ""} · {p.phone}</option>)}
-            </select>
-          </Field>
-          <Field label="Report (template)" htmlFor="waReport">
-            <select id="waReport" name="report" value={report} onChange={(e) => setReport(e.target.value)} className="field-input" data-testid="wa-report">
-              {REPORTS.map((r) => <option key={r.v} value={r.v}>{r.label}</option>)}
-            </select>
-          </Field>
-          {report === "dham" && (
-            <Field label="Which Dham" htmlFor="waDham">
-              <select id="waDham" name="dhamId" value={dhamId} onChange={(e) => setDhamId(e.target.value)} className="field-input" data-testid="wa-dham">
-                <option value="">Choose…</option>
-                {dhams.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
-              </select>
-            </Field>
-          )}
-          <div className="sm:col-span-2"><SubmitButton pending="Adding…">Add to WhatsApp report</SubmitButton></div>
+    <li className={`grid gap-3 px-3 py-3 md:grid-cols-[minmax(0,1fr)_auto_auto] md:items-center ${r.on ? "" : "bg-stone-50/60"}`} data-testid="wa-row">
+      <div className="flex min-w-0 items-center gap-3">
+        <Avatar name={r.name} muted={!r.on} />
+        <div className="min-w-0">
+          <p className="truncate text-sm font-semibold text-ink-900">{r.name}{!r.personActive && <span className="ml-1 text-xs font-normal text-red-700">(inactive)</span>}</p>
+          <p className="truncate text-xs text-ink-500">{r.role}{r.dham ? ` · ${r.dham}` : ""} · {r.phone}</p>
+          {r.lastSentAt && <p className="text-[11px] text-ink-500">Last sent {r.lastSentAt}</p>}
+          {r.on && r.lastResult && r.lastResult !== "ok" && <p className="text-[11px] text-red-700">{r.lastResult}</p>}
         </div>
-      )}
-    </ActionForm>
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <Segmented size="sm" label={`Report for ${r.name}`} value={r.report} options={REPORT_OPTS} disabled={pending}
+          onChange={(v) => save(v, v === "all" ? null : r.reportDhamId ?? r.dhamId)} />
+        {r.report === "dham" && (
+          <select value={r.reportDhamId ?? ""} disabled={pending} onChange={(e) => save("dham", Number(e.target.value) || null)} aria-label={`Dham for ${r.name}`}
+            className={`rounded-full border border-stone-300 bg-white font-medium text-ink-800 shadow-sm focus:border-brand-400 focus:outline-none focus:ring-4 focus:ring-brand-100 disabled:opacity-60 min-h-8 px-3 text-xs md:text-xs! ${r.reportDhamId ? "" : "border-red-400"}`}>
+            {!r.reportDhamId && <option value="">Choose Dham…</option>}
+            {dhams.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
+          </select>
+        )}
+      </div>
+      <div className="flex items-center gap-2 md:justify-end">
+        <Switch on={r.on} disabled={pending} label={`Daily report for ${r.name}`} onChange={(on) => run(setWhatsappRecipient, { userId: r.id, value: on ? "on" : "off" })} />
+        <span className={`w-7 text-xs font-semibold ${r.on ? "text-emerald-700" : "text-ink-500"}`}>{r.on ? "ON" : "OFF"}</span>
+        {r.on && connected && (
+          <button type="button" disabled={pending} onClick={() => run(sendWhatsappTest, { userId: r.id })} className="btn-secondary btn-sm" title="Send the report to this person now">
+            Send test
+          </button>
+        )}
+        {confirming ? (
+          <span className="flex items-center gap-1.5 rounded-full bg-red-50 py-1 pl-3 pr-1 ring-1 ring-red-200">
+            <span className="text-xs font-semibold text-red-900">Remove?</span>
+            <button type="button" disabled={pending} onClick={() => run(removeWhatsappRecipient, { id: r.id }, () => setConfirming(false))} className="rounded-full bg-red-600 px-3 py-1 text-xs font-semibold text-white hover:bg-red-700">Yes</button>
+            <button type="button" onClick={() => setConfirming(false)} className="rounded-full px-2 py-1 text-xs font-semibold text-ink-700 hover:bg-white">No</button>
+          </span>
+        ) : (
+          <button type="button" onClick={() => setConfirming(true)} aria-label={`Remove ${r.name}`} title="Remove from the list"
+            className="grid h-9 w-9 place-items-center rounded-full text-ink-500 transition hover:bg-red-50 hover:text-red-700">🗑</button>
+        )}
+      </div>
+    </li>
   );
-}
-
-/** Change a person's report and Dham in the list. */
-export function ChoiceForm({ userId, report, dhamId, dhams }: { userId: string; report: "dham" | "all"; dhamId: number | null; dhams: Dham[] }) {
-  const [r, setR] = useState<string>(report);
-  return (
-    <ActionForm action={updateWhatsappRecipient} className="flex flex-wrap items-center gap-2" resetOnSuccess={false}>
-      <input type="hidden" name="userId" value={userId} />
-      <select name="report" value={r} onChange={(e) => setR(e.target.value)} className="field-input w-auto py-1.5 text-sm" aria-label="Report">
-        <option value="dham">One Dham</option>
-        <option value="all">All Dhams</option>
-      </select>
-      {r === "dham" && (
-        <select name="dhamId" defaultValue={dhamId ?? ""} className="field-input w-auto py-1.5 text-sm" aria-label="Dham">
-          <option value="">Choose Dham…</option>
-          {dhams.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
-        </select>
-      )}
-      <SubmitButton size="sm" variant="secondary" pending="…">Save</SubmitButton>
-    </ActionForm>
-  );
-}
-
-export function RemoveRecipient({ userId, name }: { userId: string; name: string }) {
-  return <DeleteButton action={removeWhatsappRecipient} id={userId} label="Remove" confirm={`Remove ${name} from the WhatsApp report?`} />;
 }
 
 type S = { isEnabled: boolean; appName: string; sendTime: string; reportDay: string; dhamTemplate: string; allTemplate: string; templateLang: string };
@@ -126,25 +232,6 @@ export function SettingsForm({ s }: { s: S }) {
           <div className="sm:col-span-2"><SubmitButton pending="Saving…">Save settings</SubmitButton></div>
         </div>
       )}
-    </ActionForm>
-  );
-}
-
-export function RecipientForm({ userId, on }: { userId: string; on: boolean }) {
-  return (
-    <ActionForm action={setWhatsappRecipient} className="inline">
-      <input type="hidden" name="userId" value={userId} />
-      <input type="hidden" name="value" value={on ? "off" : "on"} />
-      <SubmitButton size="sm" variant={on ? "secondary" : "primary"} pending="…">{on ? "Turn OFF" : "Turn ON"}</SubmitButton>
-    </ActionForm>
-  );
-}
-
-export function TestForm({ userId }: { userId: string }) {
-  return (
-    <ActionForm action={sendWhatsappTest} className="inline" resetOnSuccess={false}>
-      <input type="hidden" name="userId" value={userId} />
-      <SubmitButton size="sm" variant="success" pending="Sending…">Send test now</SubmitButton>
     </ActionForm>
   );
 }
