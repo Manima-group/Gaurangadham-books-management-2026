@@ -8,6 +8,7 @@ export const ROLE_LABEL = {
   manager: "Sector Sevak",
   devotee: "Devotee",
   contact: "Contact Collection Sevak",
+  viewer: "Darshan Sevak",
 } as const;
 export type Role = keyof typeof ROLE_LABEL;
 /** Role title for one person: the main login shows as "Admin". */

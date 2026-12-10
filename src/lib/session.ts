@@ -6,6 +6,8 @@ import { eq } from "drizzle-orm";
 import { auth } from "./auth";
 import { db, schema } from "@/db";
 import type { Role } from "./terms";
+import { todayIST } from "./format";
+import { accessEnded as endedOn } from "./access";
 
 export type AppUser = {
   id: string;
@@ -29,13 +31,48 @@ export type AppUser = {
   isCentral: boolean;
   /** The main login, shown as "Admin". */
   isMainAdmin: boolean;
+  /** Darshan Sevak: opens every screen a Chakra Sevak opens, but every save is refused on the server. */
+  readOnly: boolean;
+  /** Darshan Sevak: last day of access (IST), or null. */
+  accessUntil: string | null;
 };
+
+export const READ_ONLY_MESSAGE = "You have view-only access (Darshan Sevak). Nothing can be changed.";
+
+/** Darshan Sevak access has ended (after the access-until day, IST). */
+export const accessEnded = (accessUntil: string | null | undefined) => endedOn(accessUntil, todayIST());
+
+/** Per request: set only by the few actions that change the person's own things (password, notifications, tour). */
+const selfOnly = cache(() => ({ on: false }));
+
+/** Call inside an action that only changes the signed-in person's own notifications, password or onboarding. */
+export function allowSelfWrite() {
+  selfOnly().on = true;
+}
+
+/**
+ * Server lock for Darshan Sevak: any save through a role guard is refused. Page views (GET) pass.
+ * A save is any server action — sent with JavaScript (Next-Action header) or as a plain form POST.
+ * The middleware stamps every request with its method (x-gb-method), overwriting anything the browser sent.
+ */
+async function assertWritable(u: AppUser) {
+  if (!u.readOnly || selfOnly().on) return;
+  const h = await headers();
+  const method = h.get("x-gb-method");
+  const ct = h.get("content-type") ?? "";
+  const isSave =
+    !!h.get("next-action") ||
+    (method != null ? method !== "GET" && method !== "HEAD" : ct.includes("multipart/form-data") || ct.includes("application/x-www-form-urlencoded"));
+  if (isSave) throw new Error(READ_ONLY_MESSAGE);
+}
 
 export const getUser = cache(async (): Promise<AppUser | null> => {
   const s = await auth.api.getSession({ headers: await headers() });
   if (!s) return null;
   const [u] = await db.select().from(schema.user).where(eq(schema.user.id, s.user.id));
   if (!u || !u.isActive) return null;
+  const viewer = u.role === "viewer";
+  if (viewer && (u.approvalStatus !== "approved" || accessEnded(u.accessUntil))) return null; // access ended → treated as logged out
   let dhamName: string | null = null;
   if (u.dhamId) {
     const [d] = await db.select().from(schema.dham).where(eq(schema.dham.id, u.dhamId));
@@ -45,19 +82,22 @@ export const getUser = cache(async (): Promise<AppUser | null> => {
     id: u.id,
     name: u.name,
     email: u.email,
-    role: u.role,
-    dhamId: u.dhamId,
+    // A Darshan Sevak sees every screen as a Chakra Sevak does; readOnly blocks every save.
+    role: viewer ? "admin" : u.role,
+    dhamId: viewer ? null : u.dhamId,
     phone: u.phone,
     onboarded: u.onboarded,
     dhamName,
     isCoSevak: u.isCoSevak,
     // Book Availability stays its own grant (Chakra Sevak gives it). For a devotee it works only while Book Distribution is on too.
-    canSeeAvailability: u.approvalStatus === "approved" && (u.role === "admin" || (u.role === "manager" && u.canSeeAvailability) || (u.role === "devotee" && u.canSeeAvailability && u.canDistributeBooks)),
+    canSeeAvailability: u.approvalStatus === "approved" && (u.role === "admin" || viewer || (u.role === "manager" && u.canSeeAvailability) || (u.role === "devotee" && u.canSeeAvailability && u.canDistributeBooks)),
     approvalStatus: u.approvalStatus,
     canDistribute: u.approvalStatus === "approved" && (u.role !== "devotee" || u.canDistributeBooks),
-    canViewDhamSales: u.approvalStatus === "approved" && (u.role === "admin" || u.role === "manager" || (u.role === "devotee" && u.canViewDhamSales)),
-    isCentral: u.approvalStatus === "approved" && (u.role === "admin" || u.isCentralStoreSevak),
+    canViewDhamSales: u.approvalStatus === "approved" && (u.role === "admin" || viewer || u.role === "manager" || (u.role === "devotee" && u.canViewDhamSales)),
+    isCentral: u.approvalStatus === "approved" && (u.role === "admin" || viewer || u.isCentralStoreSevak),
     isMainAdmin: u.role === "admin" && u.isMainAdmin,
+    readOnly: viewer,
+    accessUntil: u.accessUntil ?? null,
   };
 });
 
@@ -81,6 +121,7 @@ export async function requireApproved(...roles: Role[]): Promise<AppUser> {
   if (!u) redirect("/login");
   if (u.approvalStatus !== "approved") redirect("/dashboard");
   if (roles.length ? !roles.includes(u.role) : u.role === "contact") redirect("/dashboard?denied=1");
+  await assertWritable(u);
   return u;
 }
 
@@ -107,6 +148,7 @@ export async function requireOutreach(...roles: Role[]): Promise<AppUser> {
   const pendingDevotee = u.approvalStatus === "pending" && u.role === "devotee";
   if (u.approvalStatus !== "approved" && !pendingDevotee) redirect("/dashboard");
   if (!roles.includes(u.role)) redirect("/dashboard?denied=1");
+  await assertWritable(u);
   return u;
 }
 
@@ -115,5 +157,6 @@ export async function requireCentral(): Promise<AppUser> {
   const u = await getUser();
   if (!u) redirect("/login");
   if (!u.isCentral) redirect("/dashboard?denied=1");
+  await assertWritable(u);
   return u;
 }

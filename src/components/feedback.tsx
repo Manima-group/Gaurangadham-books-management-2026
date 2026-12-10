@@ -45,7 +45,7 @@ export function FeedbackHost({ due, loginCount, reviewUrl = null }: { due: boole
 /** Log-out button: if feedback is still due, the popup comes first. */
 export function LogoutButton({ feedbackDue }: { feedbackDue: boolean }) {
   return (
-    <form action={logoutAction}>
+    <form action={logoutAction} data-allow-ro>
       <button
         onClick={(e) => {
           if (!feedbackDue) return;

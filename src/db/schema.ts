@@ -33,7 +33,7 @@ export const user = pgTable("user", {
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
   // App fields
-  role: text("role", { enum: ["admin", "manager", "devotee", "contact"] }).notNull().default("devotee"), // contact = Contact Collection Sevak
+  role: text("role", { enum: ["admin", "manager", "devotee", "contact", "viewer"] }).notNull().default("devotee"), // contact = Contact Collection Sevak · viewer = Darshan Sevak (sees all, changes nothing)
   dhamId: integer("dham_id"),
   phone: text("phone").unique(),
   isActive: boolean("is_active").notNull().default(true),
@@ -57,6 +57,8 @@ export const user = pgTable("user", {
   /** App feedback: logins counted so the ask starts from the 2nd login; set once feedback is given (never asked again). */
   loginCount: integer("login_count").notNull().default(0),
   feedbackAt: timestamp("feedback_at"),
+  /** Darshan Sevak: view access ends after this day (IST). Null = no end date. */
+  accessUntil: date("access_until"),
   /** Central Store Sevak: receives into and sends from the Central Store. Given by a Chakra Sevak. */
   isCentralStoreSevak: boolean("is_central_store_sevak").notNull().default(false),
   /** The one main login: shown as "Admin". Other Chakra Sevaks can't edit, deactivate or delete it. */

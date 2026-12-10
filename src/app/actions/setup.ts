@@ -6,12 +6,13 @@ import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { db, schema } from "@/db";
 import { fail, fromZod, ok, type ActionState } from "@/lib/action";
-import { requireUser, requireSignedIn } from "@/lib/session";
+import { allowSelfWrite, requireUser, requireSignedIn } from "@/lib/session";
 import { logActivity, notify } from "@/lib/activity";
 import { hashPassword } from "@/lib/auth";
 import { inr, toPaise } from "@/lib/format";
 import { APP_NAME } from "@/lib/brand";
 import { normalizeMobile } from "@/lib/outreach";
+import { todayIST } from "@/lib/format";
 
 const s = (min = 1, msg = "This field is required.") => z.string().trim().min(min, msg);
 const opt = z
@@ -193,7 +194,8 @@ function managerMayManage(u: { role: string; id: string; dhamId: number | null }
 const PersonSchema = z
   .object({
     name: s(2, "Please enter the full name."),
-    role: z.enum(["manager", "devotee", "admin", "contact"]),
+    role: z.enum(["manager", "devotee", "admin", "contact", "viewer"]),
+    accessUntil: z.string().optional(),
     phone: z
       .string()
       .trim()
@@ -209,7 +211,11 @@ const PersonSchema = z
     dhamId: z.coerce.number().int().optional(),
     password: z.string().min(6, "Password must have at least 6 characters."),
   })
-  .refine((v) => v.role === "admin" || (v.dhamId && v.dhamId > 0), { path: ["dhamId"], message: "Please choose the Dham." });
+  .refine((v) => v.role === "admin" || v.role === "viewer" || (v.dhamId && v.dhamId > 0), { path: ["dhamId"], message: "Please choose the Dham." })
+  .refine((v) => v.role !== "viewer" || (!!v.accessUntil && /^\d{4}-\d{2}-\d{2}$/.test(v.accessUntil) && v.accessUntil >= todayIST()), { path: ["accessUntil"], message: "Please choose the last day of access (today or later)." });
+
+/** No Dham for a Chakra Sevak or a Darshan Sevak — they see all Dhams. */
+const allDhamRole = (r: string) => r === "admin" || r === "viewer";
 
 export async function addPerson(_: ActionState, fd: FormData): Promise<ActionState> {
   const u = await requireUser("admin", "manager");
@@ -239,7 +245,8 @@ export async function addPerson(_: ActionState, fd: FormData): Promise<ActionSta
         emailVerified: true,
         role: d.role,
         phone: d.phone,
-        dhamId: d.role === "admin" ? null : d.dhamId!,
+        dhamId: allDhamRole(d.role) ? null : d.dhamId!,
+        accessUntil: d.role === "viewer" ? d.accessUntil! : null,
         // A Sector Sevak added by a Sector Sevak (or ticked) is a Co-Sevak. A Chakra Sevak is always just Chakra Sevak.
         isCoSevak: d.role === "manager" && (u.role === "manager" || fd.get("coSevak") === "on"),
         addedBy: u.id,
@@ -253,9 +260,9 @@ export async function addPerson(_: ActionState, fd: FormData): Promise<ActionSta
     throw e;
   }
   const coSevak = d.role === "manager" && (u.role === "manager" || fd.get("coSevak") === "on");
-  const roleWord = (d.role === "manager" ? "Sector Sevak" : d.role === "admin" ? "Chakra Sevak" : d.role === "contact" ? "Contact Collection Sevak" : "Devotee") + (coSevak ? " (Co-Sevak)" : "");
+  const roleWord = (d.role === "manager" ? "Sector Sevak" : d.role === "admin" ? "Chakra Sevak" : d.role === "contact" ? "Contact Collection Sevak" : d.role === "viewer" ? `Darshan Sevak (view only, until ${d.accessUntil})` : "Devotee") + (coSevak ? " (Co-Sevak)" : "");
   await logActivity(u.id, `${u.name} added ${d.name} as ${roleWord}`, { dhamId: d.dhamId ?? null, entity: "user", entityId: id });
-  await notify([id], `Welcome to ${APP_NAME} 🙏`, "Your account is ready. Take the short tour to get started.", "/welcome");
+  if (d.role !== "viewer") await notify([id], `Welcome to ${APP_NAME} 🙏`, "Your account is ready. Take the short tour to get started.", "/welcome"); // Darshan Sevak: no alerts
   revalidatePath("/people");
   return ok(
     `${d.name} has been added as ${roleWord}.`,
@@ -328,6 +335,7 @@ export async function toggleDrive(fd: FormData) {
 
 export async function markAllRead() {
   const u = await requireSignedIn();
+  allowSelfWrite(); // own notifications / password / tour only
   await db.update(schema.notification).set({ isRead: true }).where(eq(schema.notification.userId, u.id));
   revalidatePath("/", "layout");
 }
@@ -408,7 +416,8 @@ const EditPerson = z.object({
     .transform((v) => (v ? v : null))
     .refine((v) => !v || z.string().email().safeParse(v).success, "Please enter a valid email or leave it empty."),
   dhamId: z.coerce.number().int().optional(),
-  role: z.enum(["manager", "devotee", "admin", "contact"]).optional(),
+  role: z.enum(["manager", "devotee", "admin", "contact", "viewer"]).optional(),
+  accessUntil: z.string().optional(),
 });
 
 export async function updatePerson(_: ActionState, fd: FormData): Promise<ActionState> {
@@ -425,10 +434,13 @@ export async function updatePerson(_: ActionState, fd: FormData): Promise<Action
   const [dupE] = await db.select().from(schema.user).where(and(eq(schema.user.email, email), ne(schema.user.id, d.id)));
   if (dupE) return fail("This email belongs to someone else.", undefined, { email: "Already registered" });
   const role = u.role === "admin" && d.role ? d.role : cur.role;
-  const dhamId = role === "admin" ? null : u.role === "admin" && d.dhamId ? d.dhamId : cur.dhamId;
-  if (role !== "admin" && !dhamId) return fail("Please choose the Dham.", undefined, { dhamId: "Please choose the Dham." });
+  const dhamId = allDhamRole(role) ? null : u.role === "admin" && d.dhamId ? d.dhamId : cur.dhamId;
+  if (!allDhamRole(role) && !dhamId) return fail("Please choose the Dham.", undefined, { dhamId: "Please choose the Dham." });
   if (cur.id === u.id && role !== cur.role) return fail("You can't change your own role.");
-  await db.update(schema.user).set({ name: d.name, phone: d.phone, email, role, dhamId, ...(role === "admin" ? { isCoSevak: false } : {}), updatedAt: new Date() }).where(eq(schema.user.id, d.id));
+  const accessUntil = role === "viewer" ? (d.accessUntil || cur.accessUntil) : null;
+  if (role === "viewer" && (!accessUntil || !/^\d{4}-\d{2}-\d{2}$/.test(accessUntil)))
+    return fail("Please choose the last day of access.", undefined, { accessUntil: "Choose a date" });
+  await db.update(schema.user).set({ name: d.name, phone: d.phone, email, role, dhamId, accessUntil, ...(allDhamRole(role) ? { isCoSevak: false } : {}), ...(role === "viewer" ? { isCentralStoreSevak: false, canSeeAvailability: false } : {}), updatedAt: new Date() }).where(eq(schema.user.id, d.id));
   await logActivity(u.id, `${u.name} updated the details of ${d.name}`, { dhamId });
   revalidatePath("/people");
   return ok("Changes saved.", d.phone !== cur.phone ? `${d.name} now logs in with ${d.phone}.` : undefined);
@@ -473,6 +485,7 @@ export async function updateDrive(_: ActionState, fd: FormData): Promise<ActionS
 
 export async function deleteNotification(_: ActionState, fd: FormData): Promise<ActionState> {
   const u = await requireSignedIn();
+  allowSelfWrite(); // own notifications / password / tour only
   await db.delete(schema.notification).where(and(eq(schema.notification.id, Number(fd.get("id"))), eq(schema.notification.userId, u.id)));
   revalidatePath("/", "layout");
   return ok("Deleted.");
@@ -480,6 +493,7 @@ export async function deleteNotification(_: ActionState, fd: FormData): Promise<
 
 export async function clearNotifications(_: ActionState): Promise<ActionState> {
   const u = await requireSignedIn();
+  allowSelfWrite(); // own notifications / password / tour only
   await db.delete(schema.notification).where(eq(schema.notification.userId, u.id));
   revalidatePath("/", "layout");
   return ok("All notifications cleared.");

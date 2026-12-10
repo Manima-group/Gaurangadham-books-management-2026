@@ -7,6 +7,7 @@ export type NavItem = { href: string; label: string; icon: string; mobile?: bool
  * Same destinations and the same per-role access as before — only the order and grouping.
  */
 export const NAV: Record<Role, NavItem[]> = {
+  viewer: [], // Darshan Sevak: signed in as role "admin" with readOnly, so the Chakra Sevak menu is used
   admin: [
     { href: "/dashboard", label: "Home", icon: "🏠", mobile: true },
     { href: "/dham", label: "Dhams & Devotees", short: "Dhams", icon: "🛕", mobile: true },
