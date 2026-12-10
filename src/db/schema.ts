@@ -627,7 +627,7 @@ export const accessAudit = pgTable(
     id: serial("id").primaryKey(),
     userId: text("user_id").notNull(),
     actorId: text("actor_id").notNull(),
-    permission: text("permission", { enum: ["approval", "book_distribution", "dham_sales_view", "central_store"] }).notNull(),
+    permission: text("permission", { enum: ["approval", "book_distribution", "dham_sales_view", "central_store", "role"] }).notNull(),
     oldValue: text("old_value"),
     newValue: text("new_value").notNull(),
     reason: text("reason"),

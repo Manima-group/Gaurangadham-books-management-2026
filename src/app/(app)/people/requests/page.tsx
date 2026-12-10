@@ -8,9 +8,10 @@ import { Badge, Card, EmptyState, PageHeader } from "@/components/ui";
 import { ReviewForm } from "../access-forms";
 import { NewDevoteeAccessCard, QrModeCard } from "../qr-mode";
 import { newDevoteeDefaults, qrNeedsApproval } from "@/lib/registration";
+import { ROLE_LABEL, type Role } from "@/lib/terms";
 
 const fmt = (d: Date) => new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" }).format(d);
-const PERM = { approval: "Registration", book_distribution: "Book Distribution", dham_sales_view: "Dham Sales View", central_store: "Central Store Sevak" } as const;
+const PERM = { approval: "Registration", book_distribution: "Book Distribution", dham_sales_view: "Dham Sales View", central_store: "Central Store Sevak", role: "Role" } as const;
 
 export default async function RequestsPage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
   const u = await requireUser("manager", "admin");
@@ -69,7 +70,7 @@ export default async function RequestsPage({ searchParams }: { searchParams: Pro
             <ul className="space-y-2 text-sm" data-testid="access-audit">
               {recent.map(({ a, who, whom }) => (
                 <li key={a.id} className="rounded-lg bg-stone-50 px-3 py-2">
-                  <p><b>{whom}</b> · {PERM[a.permission]}: {a.oldValue ?? "—"} → <Badge tone={a.newValue === "on" || a.newValue === "approved" ? "green" : "gray"}>{a.newValue}</Badge></p>
+                  <p><b>{whom}</b> · {PERM[a.permission]}: {a.permission === "role" ? ROLE_LABEL[a.oldValue as Role] ?? a.oldValue ?? "—" : a.oldValue ?? "—"} → <Badge tone={a.newValue === "on" || a.newValue === "approved" ? "green" : a.permission === "role" ? "purple" : "gray"}>{a.permission === "role" ? ROLE_LABEL[a.newValue as Role] ?? a.newValue : a.newValue}</Badge></p>
                   <p className="text-xs text-ink-500">by {who ?? "—"} · {fmt(a.createdAt)}{a.reason ? ` · “${a.reason}”` : ""}</p>
                 </li>
               ))}
