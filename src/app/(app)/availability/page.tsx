@@ -1,8 +1,8 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/session";
-import { availability, availabilityScope } from "@/lib/availability";
-import { num } from "@/lib/format";
+import { availability, availabilityScope, onTheWay, type Consignment } from "@/lib/availability";
+import { fmtDate, num } from "@/lib/format";
 import { SIZE_LABEL } from "@/lib/terms";
 import { Badge, Card, EmptyState, PageHeader, StatCard } from "@/components/ui";
 import { TabLinks, withQuery } from "@/components/tabs";
@@ -29,6 +29,14 @@ export default async function AvailabilityPage({ searchParams }: { searchParams:
   const shelf = books.reduce((a, b) => a + b.shelf, 0);
   const withDev = books.reduce((a, b) => a + b.withDevotees, 0);
   const transit = books.reduce((a, b) => a + b.inTransit, 0);
+  const tk = (k: "dham" | "central" | "returns") => books.reduce((a, b) => a + b.transit[k], 0);
+  const transitHint = [
+    tk("central") && `${num(tk("central"))} from Central`,
+    tk("dham") && `${num(tk("dham"))} between Dhams`,
+    tk("returns") && `${num(tk("returns"))} back to Central`,
+  ].filter(Boolean).join(" · ") || "Sent, not yet received";
+  const showTransit = all && !dhamFilter;
+  const ways = showTransit && transit > 0 ? await onTheWay() : [];
   const base = "/availability";
   const state = { view, dham: sp.dham, q: sp.q, show: sp.show };
   const scopeName = dhamFilter ? dhamName.get(dhamFilter) : all ? "all Dhams" : u.dhamName;
@@ -46,8 +54,8 @@ export default async function AvailabilityPage({ searchParams }: { searchParams:
         <StatCard label="On Dham shelves" value={num(shelf)} tone="blue" icon="📦" href={withQuery(base, { ...state, show: "shelf" })} hint="Tap to see only these" />
         <StatCard label="With devotees" value={num(withDev)} tone="purple" icon="🙋" href={withQuery(base, { ...state, show: "devotees" })} hint="Tap to see only these" />
         <StatCard label="Book titles available" value={num(books.length)} tone="green" icon="📚" href={withQuery(base, { ...state, show: undefined })} />
-        {all && !dhamFilter ? (
-          <StatCard label="On the way between Dhams" value={num(transit)} tone="amber" icon="🚚" href="/transfers?status=sent" hint="Sent, not yet received" />
+        {showTransit ? (
+          <StatCard label="On the way" value={num(transit)} tone="amber" icon="🚚" href="#on-the-way" hint={transitHint} />
         ) : (
           <StatCard label="Dhams shown" value={num(dhams.length)} tone="gray" icon="🛕" />
         )}
@@ -159,6 +167,40 @@ export default async function AvailabilityPage({ searchParams }: { searchParams:
           })}
         </div>
       )}
+
+      {ways.length > 0 && <OnTheWay ways={ways} dhamName={dhamName} />}
     </>
+  );
+}
+
+const WAY: Record<Consignment["kind"], { label: string; who: (to: string, from: string) => string; tone: "amber" | "blue" | "purple" }> = {
+  central: { label: "Central → Dham", tone: "amber", who: (to) => `${to}'s Sector Sevak confirms it in “Books from Central”.` },
+  dham: { label: "Dham → Dham", tone: "blue", who: (to) => `${to} confirms it on the Books Transfer.` },
+  returns: { label: "Return to Central", tone: "purple", who: (_to, from) => `The Central Store confirms it in “End of Drive” returns (from ${from}).` },
+};
+
+/** Where every "on the way" copy is: one row per consignment, with who has to confirm it. */
+function OnTheWay({ ways, dhamName }: { ways: Consignment[]; dhamName: Map<number, string> }) {
+  const n = (id: number | null) => (id == null ? "Central" : dhamName.get(id) ?? "Dham");
+  return (
+    <div id="on-the-way" className="mt-4 scroll-mt-20">
+      <Card title={`On the way right now (${num(ways.length)})`} subtitle="Sent but not yet confirmed. These copies count nowhere until the receiver confirms what arrived.">
+        <ul className="divide-y divide-stone-100" data-testid="on-the-way">
+          {ways.map((w) => (
+            <li key={w.holder}>
+              <Link href={w.href} className="flex items-center justify-between gap-3 py-2.5 hover:bg-stone-50">
+                <div className="min-w-0">
+                  <p className="font-semibold text-ink-900">
+                    {w.ref} · {n(w.fromDhamId)} → {n(w.toDhamId)} <Badge tone={WAY[w.kind].tone}>{WAY[w.kind].label}</Badge>
+                  </p>
+                  <p className="text-xs text-ink-500">{w.sentAt ? `Sent ${fmtDate(w.sentAt)}. ` : ""}{WAY[w.kind].who(n(w.toDhamId), n(w.fromDhamId))}</p>
+                </div>
+                <span className="font-display text-lg font-bold tabular-nums text-amber-700">{num(w.qty)}</span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </Card>
+    </div>
   );
 }
