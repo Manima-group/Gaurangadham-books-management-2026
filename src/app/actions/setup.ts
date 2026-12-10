@@ -14,6 +14,10 @@ import { inr, toPaise } from "@/lib/format";
 import { APP_NAME } from "@/lib/brand";
 import { normalizeMobile } from "@/lib/outreach";
 import { todayIST } from "@/lib/format";
+import { ROLE_LABEL } from "@/lib/terms";
+import { moneySummary } from "@/lib/stats";
+import { holderStock } from "@/lib/stock";
+import { roleChangeBlock } from "@/lib/role-change";
 
 const s = (min = 1, msg = "This field is required.") => z.string().trim().min(min, msg);
 const opt = z
@@ -217,6 +221,19 @@ const PersonSchema = z
   .refine((v) => !needsDham(v.role, v.viewAs) || (v.dhamId && v.dhamId > 0), { path: ["dhamId"], message: "Please choose the Dham." })
   .refine((v) => v.role !== "viewer" || v.viewAs !== "devotee" || !!v.viewUserId, { path: ["viewUserId"], message: "Please choose the devotee to watch." })
   .refine((v) => v.role !== "viewer" || (!!v.accessUntil && /^\d{4}-\d{2}-\d{2}$/.test(v.accessUntil) && v.accessUntil >= todayIST()), { path: ["accessUntil"], message: "Please choose the last day of access (today or later)." });
+
+/** What a person still holds: books in hand, money not handed over, open book transfers. */
+async function holdingsOf(id: string) {
+  const holder = `devotee:${id}` as const;
+  const [stock, money, [t]] = await Promise.all([
+    holderStock(holder),
+    moneySummary({ devoteeId: id }),
+    db.execute(sql`select count(*)::int as n from dham_transfer
+      where status not in ('received','completed','declined','cancelled')
+        and (from_holder = ${holder} or to_holder = ${holder} or sender_id = ${id})`) as unknown as Promise<{ n: number }[]>,
+  ]);
+  return { books: [...stock.values()].reduce((a, q) => a + Math.max(q, 0), 0), moneyPaise: money.pendingMoney, openTransfers: Number(t?.n ?? 0) };
+}
 
 /** No Dham for a Chakra Sevak or a Darshan Sevak — they see all Dhams. */
 const allDhamRole = (r: string) => r === "admin" || r === "viewer";
@@ -471,10 +488,19 @@ export async function updatePerson(_: ActionState, fd: FormData): Promise<Action
   const vf = await viewerFields(role, level ?? undefined, dhamId, d.viewUserId || cur.viewUserId || undefined);
   if (!vf.ok) return fail(vf.error, undefined, { viewUserId: vf.error });
   if (cur.id === u.id && role !== cur.role) return fail("You can't change your own role.");
+  // Safety: someone who still holds books, money or an open transfer can't move to a role that can't hold them.
+  if (role !== cur.role) {
+    const block = roleChangeBlock(cur.name, cur.role, role, await holdingsOf(cur.id));
+    if (block) return fail(block.title, block.detail, { role: "Clear books and money first" });
+  }
   const accessUntil = role === "viewer" ? (d.accessUntil || cur.accessUntil) : null;
   if (role === "viewer" && (!accessUntil || !/^\d{4}-\d{2}-\d{2}$/.test(accessUntil)))
     return fail("Please choose the last day of access.", undefined, { accessUntil: "Choose a date" });
   await db.update(schema.user).set({ name: d.name, phone: d.phone, email, role, dhamId, accessUntil, ...vf.set, ...(allDhamRole(role) ? { isCoSevak: false } : {}), ...(role === "viewer" ? { isCentralStoreSevak: false, canSeeAvailability: false } : {}), updatedAt: new Date() }).where(eq(schema.user.id, d.id));
+  if (role !== cur.role) {
+    await db.insert(schema.accessAudit).values({ userId: d.id, actorId: u.id, permission: "role", oldValue: cur.role, newValue: role, reason: null });
+    await logActivity(u.id, `${u.name} changed the role of ${d.name} from ${ROLE_LABEL[cur.role]} to ${ROLE_LABEL[role]}`, { dhamId, entity: "user", entityId: d.id });
+  }
   await logActivity(u.id, `${u.name} updated the details of ${d.name}`, { dhamId });
   revalidatePath("/people");
   return ok("Changes saved.", d.phone !== cur.phone ? `${d.name} now logs in with ${d.phone}.` : undefined);

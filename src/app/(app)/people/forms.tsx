@@ -172,7 +172,7 @@ export function EditPersonForm({
           </Field>
           {isAdmin && (
             <div className="grid gap-3 sm:grid-cols-2">
-              <Field label="Role" htmlFor={`r-${p.id}`}>
+              <Field label="Role" htmlFor={`r-${p.id}`} error={s.fieldErrors?.role} help={(p.role === "devotee" || p.role === "manager") && r !== "devotee" && r !== "manager" ? "Their books, money and open transfers must be cleared first — this role can't hold books." : undefined}>
                 <select id={`r-${p.id}`} name="role" value={r} onChange={(e) => setR(e.target.value)} className="field-input">
                   <option value="devotee">Devotee</option>
                   <option value="manager">Sector Sevak</option>
