@@ -36,10 +36,10 @@ export default async function DhamDetail({ params, searchParams }: { params: Pro
         doHere={tab === "devotees" ? "Search or sort the list, then tap a devotee to see their books, sales and history." : "Book-wise stock of this Dham: what came in, what is on the shelf, with devotees and sold."}
       />
       <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <StatCard label="On the Dham shelf" value={num(dham.available)} tone="blue" href={`/availability?dham=${id}&show=shelf&view=dham`} hint="Tap: book names & counts" />
-        <StatCard label="With devotees now" value={num(dham.withDevotees)} tone="purple" href={`/availability?dham=${id}&show=devotees`} hint="Tap: who has which book" />
+        <StatCard label="On the Dham shelf" value={num(dham.available)} tone="blue" href={`/availability?dham=${id}&view=book&show=shelf#books`} hint="Tap: book names & counts" />
+        <StatCard label="With devotees now" value={num(dham.withDevotees)} tone="purple" href={`/availability?dham=${id}&view=book&show=devotees#books`} hint="Tap: who has which book" />
         <StatCard label="Sold (approved)" value={num(dham.sold)} tone="green" hint={inr(dham.amount)} href={`/distribution/${id}`} />
-        <StatCard label="Received by Dham" value={num(dham.received)} href={`/stock/history?dham=${id}`} hint={`Given to devotees ${num(dham.allocated)}`} />
+        <StatCard label="Received by Dham" value={num(dham.received)} href={`/stock/history?dham=${id}&kind=arrivals`} hint={`Given to devotees ${num(dham.allocated)}`} />
       </div>
       <TabLinks
         label="Dham sections"

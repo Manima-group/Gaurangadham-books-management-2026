@@ -77,8 +77,8 @@ export async function ManagerDashboard({ user }: { user: AppUser }) {
       <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatCard icon="🤲" label="Distributed today" value={num(mine?.today.total ?? 0)} tone="purple" href={`/distribution/${dhamId}`} hint={`${mine?.today.people ?? 0} of ${mine?.devotees ?? devotees.length} devotees · ${inr(mine?.today.amount ?? 0)}`} />
         <StatCard icon="📝" label="Reports waiting for my review" value={num(o.reportsAwaiting)} tone={o.reportsAwaiting ? "red" : "gray"} href="/reports?status=submitted" hint={o.reportsAwaiting ? "Tap to review" : "All caught up 🙏"} />
-        <StatCard icon="⏳" label="Money yet to submit" value={inr(o.pendingMoney)} tone={o.pendingMoney ? "amber" : "green"} href="/pending" />
-        <StatCard icon="🙋" label="Not reported today" value={`${missing.length} of ${devotees.length}`} tone={missing.length ? "amber" : "green"} href="/pending" />
+        <StatCard icon="⏳" label="Money yet to submit" value={inr(o.pendingMoney)} tone={o.pendingMoney ? "amber" : "green"} href="/pending#money" hint="Tap: who still has money" />
+        <StatCard icon="🙋" label="Not reported today" value={`${missing.length} of ${devotees.length}`} tone={missing.length ? "amber" : "green"} href="/pending#not-reported" hint="Tap: who to call" />
       </div>
 
       <div className="grid gap-5 lg:grid-cols-5">
@@ -153,10 +153,10 @@ export async function ManagerDashboard({ user }: { user: AppUser }) {
         <Section icon="📊" title="All numbers" hint="Books available, assigned and sold · money collected and submitted">
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             <StatCard icon="📦" label="Books available in my Dham" value={num(o.available)} tone="blue" href="/stock" hint={`${num(inStore)} in store · ${num(withDevotees)} with devotees`} />
-            <StatCard icon="🤲" label="Books assigned to devotees" value={num(o.distributed)} tone="purple" href="/stock#devotees" hint="Given out so far (less returns)" />
+            <StatCard icon="🤲" label="Books assigned to devotees" value={num(o.distributed)} tone="purple" href="/stock/history?kind=assign_devotee" hint="Given out so far (less returns)" />
             <StatCard icon="📖" label="Books sold" value={num(o.soldApproved)} tone="green" href="/reports?status=approved" hint={o.soldPending ? `+ ${num(o.soldPending)} waiting for your review` : "From approved reports"} />
-            <StatCard icon="🪙" label="Money collected" value={inr(o.collected)} tone="green" href="/money" />
-            <StatCard icon="🏦" label="Money submitted by devotees" value={inr(o.submitted)} tone="blue" href="/money" hint={unconfirmed ? `${unconfirmed} to confirm as received` : "All confirmed"} />
+            <StatCard icon="🪙" label="Money collected" value={inr(o.collected)} tone="green" href="/money#balances" />
+            <StatCard icon="🏦" label="Money submitted by devotees" value={inr(o.submitted)} tone="blue" href={unconfirmed ? "/money?status=submitted#submissions" : "/money#submissions"} hint={unconfirmed ? `${unconfirmed} to confirm as received` : "All confirmed"} />
           </div>
         </Section>
 

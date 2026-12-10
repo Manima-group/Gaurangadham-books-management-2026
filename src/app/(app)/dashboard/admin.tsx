@@ -56,8 +56,8 @@ export async function AdminDashboard() {
 
       <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatCard icon="🤲" label="Distributed today" value={num(todayTotal.qty)} tone="purple" href="/distribution" hint={`${inr(todayTotal.amt)} · all Dhams`} />
-        <StatCard icon="📦" label="Books available" value={num(o.available)} tone="blue" href="/stock" hint={`${num(total(central))} in Central Store, rest at Dhams & with devotees`} />
-        <StatCard icon="⏳" label="Money yet to submit" value={inr(o.pendingMoney)} tone={o.pendingMoney > 0 ? "amber" : "green"} href="/money" hint="Collected but not yet handed over" />
+        <StatCard icon="📦" label="Books available" value={num(o.available)} tone="blue" href="/stock#central" hint={`${num(total(central))} in Central Store, rest at Dhams, with devotees or on the way`} />
+        <StatCard icon="⏳" label="Money yet to submit" value={inr(o.pendingMoney)} tone={o.pendingMoney > 0 ? "amber" : "green"} href="/money#balances" hint="Collected but not yet handed over" />
         <StatCard icon="📝" label="Reports waiting for review" value={num(o.reportsAwaiting)} tone={o.reportsAwaiting ? "red" : "gray"} href="/reports?status=submitted" hint={o.reportsAwaiting ? "Tap to review" : "All caught up"} />
       </div>
 
@@ -86,10 +86,10 @@ export async function AdminDashboard() {
         <Section icon="📊" title="All numbers" hint="Dhams, books distributed and sold, money collected and submitted">
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             <StatCard icon="🛕" label="Active Dhams" value={num(active)} href="/dhams" hint="Dhams currently distributing" />
-            <StatCard icon="🤲" label="Books distributed" value={num(o.distributed)} tone="purple" href="/stock/history" hint="Given to devotees so far" />
-            <StatCard icon="📖" label="Books sold" value={num(o.soldApproved)} tone="green" href="/monitor" hint={o.soldPending ? `+ ${num(o.soldPending)} in reports being reviewed` : "From approved reports"} />
-            <StatCard icon="🪙" label="Money collected" value={inr(o.collected)} tone="green" href="/money" hint="As reported by devotees" />
-            <StatCard icon="🏦" label="Money submitted" value={inr(o.submitted)} tone="blue" href="/money" hint={`${inr(o.receivedConfirmed)} confirmed by Sector Sevaks`} />
+            <StatCard icon="🤲" label="Books distributed" value={num(o.distributed)} tone="purple" href="/stock/history?kind=assign_devotee" hint="Given to devotees so far" />
+            <StatCard icon="📖" label="Books sold" value={num(o.soldApproved)} tone="green" href="/distribution" hint={o.soldPending ? `+ ${num(o.soldPending)} in reports being reviewed` : "From approved reports"} />
+            <StatCard icon="🪙" label="Money collected" value={inr(o.collected)} tone="green" href="/money#balances" hint="As reported by devotees" />
+            <StatCard icon="🏦" label="Money submitted" value={inr(o.submitted)} tone="blue" href="/money#submissions" hint={`${inr(o.receivedConfirmed)} confirmed by Sector Sevaks`} />
           </div>
         </Section>
         <Section icon="⚡" title="All quick actions" hint="Add Dhams, books, people, drives and more">

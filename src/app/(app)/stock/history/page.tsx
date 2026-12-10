@@ -1,5 +1,5 @@
 import { Paged, PagedTable } from "@/components/paged";
-import { and, desc, eq, gte, lte, type SQL } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, like, lte, type SQL } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { requireUser } from "@/lib/session";
 import { allBooks, allDhams } from "@/lib/lookups";
@@ -24,7 +24,9 @@ export default async function HistoryPage({ searchParams }: { searchParams: Prom
   if (u.role === "manager") conds.push(eq(sm.dhamId, u.dhamId!));
   else if (sp.dham) conds.push(eq(sm.dhamId, Number(sp.dham)));
   if (sp.book) conds.push(eq(sm.bookId, Number(sp.book)));
-  if (sp.kind) conds.push(eq(sm.kind, sp.kind as "sold"));
+  // "arrivals": every copy that reached a Dham shelf (sent by Chakra Sevak, from Central, transfers, returns from devotees).
+  if (sp.kind === "arrivals") conds.push(inArray(sm.kind, ["received", "assign_dham", "transfer_in", "transfer_return"]), like(sm.toHolder, "dham:%"));
+  else if (sp.kind) conds.push(eq(sm.kind, sp.kind as "sold"));
   if (sp.from) conds.push(gte(sm.movementDate, sp.from));
   if (sp.to) conds.push(lte(sm.movementDate, sp.to));
 
@@ -71,6 +73,7 @@ export default async function HistoryPage({ searchParams }: { searchParams: Prom
                 What happened
                 <select name="kind" defaultValue={sp.kind ?? ""} className="field-input py-2.5 text-sm font-normal">
                   <option value="">All types</option>
+                  <option value="arrivals">Arrived at a Dham (all kinds)</option>
                   {Object.entries(MOVEMENT_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
                 </select>
               </label>

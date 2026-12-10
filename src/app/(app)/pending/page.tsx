@@ -45,7 +45,7 @@ export default async function PendingPage({ searchParams }: { searchParams: Prom
         dham={sp.dham}
       />
       <div className="grid gap-4 lg:grid-cols-2">
-        <Card title={`Report not submitted — ${fmtDate(date)}`} subtitle={`${notSent.length} of ${devotees.length} devotees`}>
+        <Card id="not-reported" title={`Report not submitted — ${fmtDate(date)}`} subtitle={`${notSent.length} of ${devotees.length} devotees`}>
           {devotees.length === 0 ? (
             <EmptyState icon="🙋" title="No devotees yet." />
           ) : notSent.length === 0 ? (
@@ -72,7 +72,7 @@ export default async function PendingPage({ searchParams }: { searchParams: Prom
             </div>
           )}
         </Card>
-        <Card title="Money yet to submit" subtitle="Devotees who have collected money but not handed all of it over">
+        <Card id="money" title="Money yet to submit" subtitle="Devotees who have collected money but not handed all of it over">
           {owing.length === 0 ? (
             <p className="py-3 text-sm text-ink-500">✅ No money is pending.</p>
           ) : (

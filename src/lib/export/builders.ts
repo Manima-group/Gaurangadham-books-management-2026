@@ -7,6 +7,7 @@ import { bookWise, devoteeWise, dhamWise, PERIOD_LABEL, type Period } from "@/li
 import { computeClosing } from "@/lib/closing";
 import { devoteeBalances } from "@/lib/balances";
 import { H, holderStock, scopeStock, devoteeStocksForDham } from "@/lib/stock";
+import { transitByBook } from "@/lib/availability";
 import { todayIST } from "@/lib/format";
 import type { ReportSpec } from "./render";
 import { extraMoney } from "@/lib/extra-money";
@@ -253,11 +254,11 @@ export async function stockExport(u: AppUser): Promise<ReportSpec> {
   const books = await db.select().from(schema.book).orderBy(asc(schema.book.title), asc(schema.book.language));
   if (u.role === "admin") {
     const dhams = await db.select().from(schema.dham).orderBy(asc(schema.dham.name));
-    const [central, org, ...per] = await Promise.all([holderStock(H.central), scopeStock(null), ...dhams.map((d) => scopeStock(d.id))]);
+    const [central, org, transit, ...per] = await Promise.all([holderStock(H.central), scopeStock(null), transitByBook(), ...dhams.map((d) => scopeStock(d.id))]);
     const rows = books
       .filter((b) => (org.get(b.id) ?? 0) !== 0)
       .map((b) => {
-        const r: Record<string, unknown> = { title: b.title, language: b.language, size: b.size === "big" ? "Big" : "Small", central: central.get(b.id) ?? 0, total: org.get(b.id) ?? 0, value: (org.get(b.id) ?? 0) * b.pricePaise };
+        const r: Record<string, unknown> = { title: b.title, language: b.language, size: b.size === "big" ? "Big" : "Small", central: central.get(b.id) ?? 0, transit: transit.get(b.id) ?? 0, total: org.get(b.id) ?? 0, value: (org.get(b.id) ?? 0) * b.pricePaise };
         dhams.forEach((d, i) => (r[`d${d.id}`] = per[i].get(b.id) ?? 0));
         return r;
       });
@@ -268,18 +269,19 @@ export async function stockExport(u: AppUser): Promise<ReportSpec> {
       sections: [
         {
           name: "Stock by location",
-          note: "Each Dham column = books in the Dham store + books with its devotees (not yet sold).",
+          note: "Each Dham column = books in the Dham store + books with its devotees (not yet sold). On the way = sent but not yet confirmed by the receiver. Total = Central + Dhams + On the way.",
           columns: [
             { header: "Book", key: "title" },
             { header: "Language", key: "language" },
             { header: "Size", key: "size" },
             { header: "Central Store", key: "central", kind: "int" },
             ...dhams.map((d) => ({ header: d.name, key: `d${d.id}`, kind: "int" as const })),
+            { header: "On the way", key: "transit", kind: "int" },
             { header: "Total", key: "total", kind: "int" },
             { header: "Value", key: "value", kind: "money" },
           ],
           rows,
-          totals: ["central", ...dhams.map((d) => `d${d.id}`), "total", "value"],
+          totals: ["central", ...dhams.map((d) => `d${d.id}`), "transit", "total", "value"],
         },
       ],
     };
