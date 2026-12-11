@@ -1,5 +1,5 @@
 import "server-only";
-import { inArray } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { allHoldings } from "./stock";
 import { ref as refT, reservations } from "./transfers";
@@ -101,11 +101,12 @@ export async function transitByBook(): Promise<Map<number, number>> {
   return m;
 }
 
-export async function availability(dhamIds: number[] | null) {
+/** `bookId`: only that one book (the per-book page), so the whole ledger is not added up for one line. */
+export async function availability(dhamIds: number[] | null, bookId?: number) {
   const [raw, res, books, dhams] = await Promise.all([
-    allHoldings(),
+    allHoldings(db, bookId),
     reservations(),
-    db.select().from(schema.book),
+    bookId == null ? db.select().from(schema.book) : db.select().from(schema.book).where(eq(schema.book.id, bookId)),
     db.select().from(schema.dham),
   ]);
   // Copies approved for a Books Transfer are reserved: shown as not available.

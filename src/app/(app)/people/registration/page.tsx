@@ -1,7 +1,7 @@
 import { Paged } from "@/components/paged";
 import { requireUser } from "@/lib/session";
 import { activeDhams } from "@/lib/lookups";
-import { baseUrl, inviteLink, invitesFor, qrDataUrl, qrNeedsApproval } from "@/lib/registration";
+import { baseUrl, inviteLink, invitesFor, qrNeedsApproval } from "@/lib/registration";
 import { QrModeCard } from "../qr-mode";
 import { revokeInvite } from "@/app/actions/registration";
 import { Card, EmptyState, PageHeader } from "@/components/ui";
@@ -14,7 +14,8 @@ export default async function RegistrationPage() {
   const u = await requireUser("manager", "admin");
   const isAdmin = u.role === "admin";
   const [invites, dhams, base, needsApproval] = await Promise.all([invitesFor(u), activeDhams(), baseUrl(), qrNeedsApproval()]);
-  const rows = await Promise.all(invites.map(async ({ inv, dham }) => { const link = inviteLink(base, inv.token); return { inv, dham, link, qr: await qrDataUrl(link) }; }));
+  // QR pictures are drawn by /api/register/qr/<id>/image only for the rows on screen, so the page opens at once.
+  const rows = invites.map(({ inv, dham }) => ({ inv, dham, link: inviteLink(base, inv.token), qr: `/api/register/qr/${inv.id}/image` }));
   return (
     <>
       <PageHeader
@@ -38,7 +39,7 @@ export default async function RegistrationPage() {
               {rows.map(({ inv, dham, link, qr }) => (
                 <li key={inv.id} className="flex flex-col gap-3 rounded-xl p-3 ring-1 ring-stone-200 sm:flex-row" data-testid="invite-row">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={qr} alt={`Registration QR for ${dham}`} width={140} height={140} className="h-36 w-36 shrink-0 rounded-lg ring-1 ring-stone-200" />
+                  <img src={qr} alt={`Registration QR for ${dham}`} width={140} height={140} loading="lazy" decoding="async" className="h-36 w-36 shrink-0 rounded-lg bg-stone-50 ring-1 ring-stone-200" data-testid="invite-qr" />
                   <div className="min-w-0 flex-1 space-y-2">
                     <p className="font-semibold text-ink-900">{dham}</p>
                     <p className="text-sm text-ink-500">Works until {fmt(inv.expiresAt)}</p>

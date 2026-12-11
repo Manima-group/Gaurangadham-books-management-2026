@@ -34,7 +34,19 @@ export default async function NewTransferPage({ searchParams }: { searchParams: 
       </>
     );
 
-  const all = await sources();
+  // Everything this page needs is read at the same time (it used to wait for one answer before asking the next).
+  const isDevotee = u.role === "devotee";
+  const [all, dhams, people] = await Promise.all([
+    sources(),
+    isDevotee ? [] : db.select({ id: schema.dham.id, name: schema.dham.name }).from(schema.dham)
+      .where(u.role === "admin" ? eq(schema.dham.isActive, true) : eq(schema.dham.id, u.dhamId ?? -1)).orderBy(schema.dham.name),
+    isDevotee ? [] : db.select({ id: schema.user.id, name: schema.user.name, dhamId: schema.user.dhamId }).from(schema.user)
+      .where(and(eq(schema.user.isActive, true), inArray(schema.user.role, ["devotee"]),
+        // only devotees who may receive books (approved, Book Distribution on)
+        eq(schema.user.approvalStatus, "approved"), eq(schema.user.canDistributeBooks, true),
+        u.role === "admin" ? undefined : eq(schema.user.dhamId, u.dhamId ?? -1)))
+      .orderBy(schema.user.name),
+  ]);
   const visible = all.filter((s) => {
     if (u.role === "admin" || s.kind === "dham") return true;
     if (u.role === "manager") return u.canSeeAvailability || s.dhamId === u.dhamId;
@@ -43,16 +55,8 @@ export default async function NewTransferPage({ searchParams }: { searchParams: 
 
   let dests: { holder: string; label: string }[] | undefined;
   let defaultDest: string | undefined;
-  if (u.role === "devotee") defaultDest = `devotee:${u.id}`;
+  if (isDevotee) defaultDest = `devotee:${u.id}`;
   else {
-    const dhams = await db.select({ id: schema.dham.id, name: schema.dham.name }).from(schema.dham)
-      .where(u.role === "admin" ? eq(schema.dham.isActive, true) : eq(schema.dham.id, u.dhamId ?? -1)).orderBy(schema.dham.name);
-    const people = await db.select({ id: schema.user.id, name: schema.user.name, dhamId: schema.user.dhamId }).from(schema.user)
-      .where(and(eq(schema.user.isActive, true), inArray(schema.user.role, ["devotee"]),
-        // only devotees who may receive books (approved, Book Distribution on)
-        eq(schema.user.approvalStatus, "approved"), eq(schema.user.canDistributeBooks, true),
-        u.role === "admin" ? undefined : eq(schema.user.dhamId, u.dhamId ?? -1)))
-      .orderBy(schema.user.name);
     const dn = new Map(dhams.map((d) => [d.id, d.name]));
     dests = [
       ...dhams.map((d) => ({ holder: `dham:${d.id}`, label: `🛕 ${d.name} — shelf` })),

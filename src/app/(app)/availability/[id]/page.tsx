@@ -1,4 +1,3 @@
-import { Paged } from "@/components/paged";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { requireUser } from "@/lib/session";
@@ -6,6 +5,7 @@ import { availability, availabilityScope } from "@/lib/availability";
 import { num } from "@/lib/format";
 import { SIZE_LABEL } from "@/lib/terms";
 import { Card, EmptyState, PageHeader, StatCard } from "@/components/ui";
+import { DevoteeList } from "./devotee-list";
 
 /** One book: how many on each Dham shelf, and which devotees hold it — with mobile numbers to contact. */
 export default async function AvailabilityBookPage({
@@ -23,10 +23,8 @@ export default async function AvailabilityBookPage({
   const bookId = Number(id);
   if (!Number.isInteger(bookId)) notFound();
   const dhamFilter = scope.dhamIds == null && sp.dham ? Number(sp.dham) : null;
-  const { books, dhamName } = await availability(dhamFilter ? [dhamFilter] : scope.dhamIds);
+  const { books, dhamName } = await availability(dhamFilter ? [dhamFilter] : scope.dhamIds, bookId);
   const b = books.find((x) => x.id === bookId);
-  const tel = (p: string) => p.replace(/\D/g, "");
-  const wa = (p: string) => { const d = tel(p); return d.length === 10 ? `91${d}` : d; };
 
   return (
     <>
@@ -70,27 +68,7 @@ export default async function AvailabilityBookPage({
               {b.devotees.length === 0 ? (
                 <p className="text-sm text-ink-500">No devotee is holding this book now.</p>
               ) : (
-                <Paged as="ul" className="divide-y divide-stone-100" testId="avail-devotees" pageSize={10} label="devotees">
-                  {b.devotees.map((d) => (
-                    <li key={d.id} className="flex flex-wrap items-center justify-between gap-2 py-3">
-                      <div>
-                        <p className="font-semibold text-ink-900">{d.name}</p>
-                        <p className="text-sm text-ink-500">
-                          {dhamName.get(d.dhamId)}{d.phone ? <> · <span className="tabular-nums">{d.phone}</span></> : " · no mobile saved"}
-                        </p>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <span className="rounded-lg bg-stone-100 px-2.5 py-1 font-display text-lg font-bold tabular-nums">{num(d.qty)}</span>
-                        {d.phone && (
-                          <>
-                            <a href={`tel:${tel(d.phone)}`} className="btn-secondary btn-sm" aria-label={`Call ${d.name}`}>📞 Call</a>
-                            <a href={`https://wa.me/${wa(d.phone)}`} target="_blank" rel="noopener noreferrer" className="btn-secondary btn-sm" aria-label={`WhatsApp ${d.name}`}>💬 WhatsApp</a>
-                          </>
-                        )}
-                      </div>
-                    </li>
-                  ))}
-                </Paged>
+                <DevoteeList rows={b.devotees.map((d) => ({ id: d.id, name: d.name, dham: dhamName.get(d.dhamId) ?? "", phone: d.phone, qty: d.qty }))} />
               )}
             </Card>
           </div>

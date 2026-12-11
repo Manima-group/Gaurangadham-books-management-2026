@@ -62,7 +62,8 @@ export async function invitesFor(u: AppUser) {
     .orderBy(desc(schema.registrationInvite.createdAt));
 }
 
-export const qrDataUrl = (link: string) => QRCode.toDataURL(link, { margin: 1, width: 360, errorCorrectionLevel: "M", color: { dark: "#0f1d3a", light: "#ffffff" } });
+/** The smaller QR shown on the Registration QR page (same look as before, now served as a picture). */
+export const qrPreviewPng = (link: string) => QRCode.toBuffer(link, { margin: 1, width: 360, errorCorrectionLevel: "M", color: { dark: "#0f1d3a", light: "#ffffff" } });
 export const qrPng = (link: string) => QRCode.toBuffer(link, { margin: 1, width: 900, errorCorrectionLevel: "M", color: { dark: "#0f1d3a", light: "#ffffff" } });
 
 /** May this Sevak review / change access of this person? Sector Sevak: devotees of their own Dham. Chakra Sevak: any devotee. */

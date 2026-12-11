@@ -24,6 +24,10 @@ export function RequestForm({
   const [min, setMin] = useState("");
   const [dest, setDest] = useState(defaultDest ?? "");
   const [pick, setPick] = useState<string>("");
+  // Show the list a few at a time ("Show more"), so a long list of devotees doesn't slow the page or each key press.
+  const STEP = 12;
+  const [limit, setLimit] = useState(STEP);
+  const more = (f: (v: string) => void) => (v: string) => { f(v); setLimit(STEP); };
   const match = (b: Book) => !q.trim() || `${b.title} ${b.language}`.toLowerCase().includes(q.trim().toLowerCase());
   const dhams = useMemo(() => [...new Map(sources.map((s) => [s.dhamId, s.dhamName])).entries()], [sources]);
   const list = sources.filter(
@@ -34,6 +38,9 @@ export function RequestForm({
       s.books.some((b) => match(b) && b.qty >= (Number(min) || 1)),
   );
   const chosen = sources.find((s) => s.holder === pick);
+  // The picked one always stays in view, even if it is further down the list.
+  const shownList = list.slice(0, limit);
+  if (chosen && list.includes(chosen) && !shownList.includes(chosen)) shownList.push(chosen);
   const showBooks = chosen ? chosen.books.filter((b) => match(b) || !q.trim()) : [];
 
   return (
@@ -56,11 +63,11 @@ export function RequestForm({
             <div className="grid gap-2 sm:grid-cols-4">
               <label className="text-xs font-semibold text-ink-600 sm:col-span-2">
                 Book name or language
-                <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="e.g. Bhagavad Gita" className="field-input mt-1" data-testid="book-search" />
+                <input value={q} onChange={(e) => more(setQ)(e.target.value)} placeholder="e.g. Bhagavad Gita" className="field-input mt-1" data-testid="book-search" />
               </label>
               <label className="text-xs font-semibold text-ink-600">
                 Dham
-                <select value={dham} onChange={(e) => setDham(e.target.value)} className="field-input mt-1" data-testid="dham-filter">
+                <select value={dham} onChange={(e) => more(setDham)(e.target.value)} className="field-input mt-1" data-testid="dham-filter">
                   <option value="">All Dhams</option>
                   {dhams.map(([id, n]) => <option key={id} value={id}>{n}</option>)}
                 </select>
@@ -68,7 +75,7 @@ export function RequestForm({
               <div className="grid grid-cols-2 gap-2">
                 <label className="text-xs font-semibold text-ink-600">
                   From
-                  <select value={kind} onChange={(e) => setKind(e.target.value)} className="field-input mt-1">
+                  <select value={kind} onChange={(e) => more(setKind)(e.target.value)} className="field-input mt-1">
                     <option value="">All</option>
                     <option value="dham">Shelves</option>
                     <option value="devotee">Devotees</option>
@@ -76,7 +83,7 @@ export function RequestForm({
                 </label>
                 <label className="text-xs font-semibold text-ink-600">
                   At least
-                  <input value={min} onChange={(e) => setMin(e.target.value.replace(/\D/g, ""))} inputMode="numeric" placeholder="1" className="field-input mt-1" />
+                  <input value={min} onChange={(e) => more(setMin)(e.target.value.replace(/\D/g, ""))} inputMode="numeric" placeholder="1" className="field-input mt-1" />
                 </label>
               </div>
             </div>
@@ -88,8 +95,9 @@ export function RequestForm({
             {list.length === 0 ? (
               <p className="rounded-xl bg-stone-50 p-3 text-sm text-ink-600">Nobody has free copies matching this search.</p>
             ) : (
-              <ul className="scroll-panel scroll-panel-sm space-y-2 pr-1" data-testid="sources">
-                {list.map((src) => {
+              <>
+              <ul className="space-y-2" data-testid="sources">
+                {shownList.map((src) => {
                   const hits = src.books.filter(match);
                   return (
                     <li key={src.holder}>
@@ -112,6 +120,12 @@ export function RequestForm({
                   );
                 })}
               </ul>
+              {list.length > shownList.length && (
+                <button type="button" onClick={() => setLimit((l) => l + STEP)} className="w-full cursor-pointer rounded-xl py-2.5 text-sm font-semibold text-brand-700 ring-1 ring-stone-200 hover:bg-stone-50" data-testid="sources-more">
+                  Show {Math.min(STEP, list.length - shownList.length)} more ({shownList.length} of {list.length} shown)
+                </button>
+              )}
+              </>
             )}
           </fieldset>
 
