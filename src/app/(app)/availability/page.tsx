@@ -19,7 +19,7 @@ export default async function AvailabilityPage({ searchParams }: { searchParams:
   const sp = await searchParams;
   const all = scope.dhamIds == null;
   const dhamFilter = all && sp.dham ? Number(sp.dham) : null;
-  const { books, dhams, dhamName } = await availability(dhamFilter ? [dhamFilter] : scope.dhamIds);
+  const { books, dhams, allDhams, dhamName } = await availability(dhamFilter ? [dhamFilter] : scope.dhamIds);
   const view = sp.view === "dham" ? "dham" : "book";
   const show = sp.show === "shelf" || sp.show === "devotees" || sp.show === "titles" ? sp.show : "all";
   const q = (sp.q ?? "").trim().toLowerCase();
@@ -82,7 +82,7 @@ export default async function AvailabilityPage({ searchParams }: { searchParams:
             Dham
             <select name="dham" defaultValue={sp.dham ?? ""} className="field-input mt-1 py-2">
               <option value="">All Dhams</option>
-              {dhams.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
+              {allDhams.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
             </select>
           </label>
         )}
