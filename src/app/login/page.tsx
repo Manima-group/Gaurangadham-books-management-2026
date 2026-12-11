@@ -1,4 +1,6 @@
 import { redirect } from "next/navigation";
+import { cookies } from "next/headers";
+import { auth } from "@/lib/auth";
 import { getUser } from "@/lib/session";
 import { APP_NAME, APP_TAGLINE, MANIMA_LOGO, MANIMA_LOGO_LIGHT_SVG, MANIMA_NAME, MANIMA_URL } from "@/lib/brand";
 import { BrandMark } from "@/components/brandmark";
@@ -14,8 +16,9 @@ const POINTS = [
 ];
 
 export default async function LoginPage() {
-  const u = await getUser();
-  if (u) redirect("/dashboard");
+  // Only look up a session when there is a login cookie (right after log out there is none, so the page needs no database).
+  const hasCookie = (await cookies()).has((await auth.$context).authCookies.sessionToken.name);
+  if (hasCookie && (await getUser())) redirect("/dashboard");
   return (
     <main className="grid min-h-dvh lg:grid-cols-[1.05fr_1fr]">
       <ForgetSavedPages />

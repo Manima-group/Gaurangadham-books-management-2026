@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { Fragment, useState } from "react";
 import { finishOnboarding } from "@/app/actions/auth";
+import { PendingButton } from "@/components/client";
 
 export type TourStep = {
   icon: string;
@@ -69,7 +70,7 @@ export function Tour({ steps, roleTitle }: { steps: TourStep[]; roleTitle: strin
         )}
         {last ? (
           <form action={finishOnboarding}>
-            <button className="btn-primary w-full">Start using the app →</button>
+            <PendingButton pending="Opening the app…" className="btn-primary w-full">Start using the app →</PendingButton>
           </form>
         ) : (
           <button type="button" className="btn-primary" onClick={() => setI(i + 1)}>
@@ -79,7 +80,7 @@ export function Tour({ steps, roleTitle }: { steps: TourStep[]; roleTitle: strin
       </div>
       {!last && (
         <form action={finishOnboarding} className="mt-3 text-center">
-          <button className="tap text-sm text-ink-500 underline hover:text-ink-900">Skip the tour</button>
+          <PendingButton className="tap text-sm text-ink-500 underline hover:text-ink-900">Skip the tour</PendingButton>
         </form>
       )}
     </div>

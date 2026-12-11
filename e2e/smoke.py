@@ -8,6 +8,7 @@ What it checks, for Chakra Sevak, Sector Sevak, Devotee and Contact Collection S
   * nothing makes the page scroll sideways on a phone, and no text is cut off with "…"
   * a list's pager is only shown when its list is (no dead second pager on desktop)
   * the guided tour shows "Where to tap" for the role
+  * Log out (from the menu) reaches the login page and closes the session
 and that the numbers agree between pages (a tile and the page it opens must show the same number).
 
 Exit code 0 = all good; 1 = problems (listed at the end).
@@ -139,7 +140,24 @@ def check_role(browser, who, phone, password):
                 fail(f"{tag} {path}: text cut with …: {lay['cut']}")
             if lay["deadPager"]:
                 fail(f"{tag} {path}: a pager is shown for a hidden list")
+        check_logout(pg, tag, vp is PHONE)
         ctx.close()
+
+
+def check_logout(pg, tag, phone):
+    """Log out from the menu: the button shows it is working, the login page opens, and the old pages are closed."""
+    try:
+        pg.goto(BASE + "/dashboard", wait_until="networkidle")
+        if phone:
+            pg.get_by_role("button", name=re.compile("menu", re.I)).first.click()
+        btn = pg.locator("[data-testid=logout]:visible").first
+        btn.click()
+        pg.wait_for_url("**/login", timeout=20000)
+        pg.goto(BASE + "/dashboard")
+        if not pg.url.endswith("/login"):
+            fail(f"{tag} after log out, /dashboard still opens")
+    except Exception as e:  # noqa: BLE001
+        fail(f"{tag} log out did not reach the login page: {str(e).splitlines()[0]}")
 
 
 def check_numbers(browser):

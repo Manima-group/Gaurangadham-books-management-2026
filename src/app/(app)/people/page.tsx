@@ -16,6 +16,7 @@ import { CoSevakLimitCard } from "./qr-mode";
 import { DeleteButton } from "@/components/delete";
 import { deletePerson } from "@/app/actions/setup";
 import { fmtDate, todayIST } from "@/lib/format";
+import { PendingButton } from "@/components/client";
 
 export default async function PeoplePage({ searchParams }: { searchParams: Promise<{ role?: string; dham?: string }> }) {
   const u = await requireUser("admin", "manager");
@@ -64,8 +65,8 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
         {isAdmin && (role === "manager" || role === "devotee") && (
           <span className="ml-auto flex flex-wrap items-center gap-2 text-sm">
             <span className="font-semibold text-ink-700">Book Availability for all {label.toLowerCase()}:</span>
-            <form action={setAvailabilityForRole}><input type="hidden" name="role" value={role} /><input type="hidden" name="on" value="1" /><button className="btn-secondary btn-sm">Give access</button></form>
-            <form action={setAvailabilityForRole}><input type="hidden" name="role" value={role} /><input type="hidden" name="on" value="0" /><button className="btn-secondary btn-sm">Remove access</button></form>
+            <form action={setAvailabilityForRole}><input type="hidden" name="role" value={role} /><input type="hidden" name="on" value="1" /><PendingButton className="btn-secondary btn-sm">Give access</PendingButton></form>
+            <form action={setAvailabilityForRole}><input type="hidden" name="role" value={role} /><input type="hidden" name="on" value="0" /><PendingButton className="btn-secondary btn-sm">Remove access</PendingButton></form>
           </span>
         )}
       </div>
@@ -135,19 +136,19 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
                       {isAdmin && (p.role === "manager" || p.role === "devotee") && (
                         <form action={toggleAvailability}>
                           <input type="hidden" name="id" value={p.id} />
-                          <button className="btn-secondary btn-sm">{p.canSeeAvailability ? "Remove Availability" : "Allow Availability"}</button>
+                          <PendingButton className="btn-secondary btn-sm">{p.canSeeAvailability ? "Remove Availability" : "Allow Availability"}</PendingButton>
                         </form>
                       )}
                       {isAdmin && (p.role === "manager" || p.role === "devotee") && p.approvalStatus === "approved" && (
                         <form action={toggleCentral}>
                           <input type="hidden" name="id" value={p.id} />
-                          <button className="btn-secondary btn-sm" data-testid="toggle-central">{p.isCentralStoreSevak ? "Remove Central Store Sevak" : "Make Central Store Sevak"}</button>
+                          <PendingButton className="btn-secondary btn-sm" data-testid="toggle-central">{p.isCentralStoreSevak ? "Remove Central Store Sevak" : "Make Central Store Sevak"}</PendingButton>
                         </form>
                       )}
                       {p.id !== u.id && mayManage(p) && (
                         <form action={togglePerson}>
                           <input type="hidden" name="id" value={p.id} />
-                          <button className="btn-secondary btn-sm">{p.isActive ? "Mark as Inactive" : "Mark as Active"}</button>
+                          <PendingButton className="btn-secondary btn-sm">{p.isActive ? "Mark as Inactive" : "Mark as Active"}</PendingButton>
                         </form>
                       )}
                     </div>

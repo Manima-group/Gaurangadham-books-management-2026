@@ -13,6 +13,7 @@ import { BookImport } from "./import";
 import { COLUMNS } from "@/lib/book-import";
 import { DeleteButton } from "@/components/delete";
 import { deleteBook } from "@/app/actions/setup";
+import { PendingButton } from "@/components/client";
 
 export default async function BooksPage() {
   await requireUser("admin");
@@ -56,7 +57,7 @@ export default async function BooksPage() {
                     </div>
                     <form action={toggleBook} className="max-sm:ml-12">
                       <input type="hidden" name="id" value={b.id} />
-                      <button className="btn-secondary btn-sm">{b.isActive ? "Mark as Inactive" : "Mark as Active"}</button>
+                      <PendingButton className="btn-secondary btn-sm">{b.isActive ? "Mark as Inactive" : "Mark as Active"}</PendingButton>
                     </form>
                   </div>
                   <EditPanel label="Edit details" title={`Edit “${b.title}”`}>

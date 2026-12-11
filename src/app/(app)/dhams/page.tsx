@@ -9,6 +9,7 @@ import { Badge, Card, EmptyState, PageHeader } from "@/components/ui";
 import { DhamForm } from "./forms";
 import { DeleteButton } from "@/components/delete";
 import { deleteDham } from "@/app/actions/setup";
+import { PendingButton } from "@/components/client";
 
 export default async function DhamsPage() {
   await requireUser("admin");
@@ -40,7 +41,7 @@ export default async function DhamsPage() {
                       </div>
                       <form action={toggleDham}>
                         <input type="hidden" name="id" value={d.id} />
-                        <button className="btn-secondary btn-sm">{d.isActive ? "Mark as Inactive" : "Mark as Active"}</button>
+                        <PendingButton className="btn-secondary btn-sm">{d.isActive ? "Mark as Inactive" : "Mark as Active"}</PendingButton>
                       </form>
                     </div>
                     <EditPanel label="Edit details" title={`Edit “${d.name}”`}>

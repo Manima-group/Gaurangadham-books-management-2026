@@ -4,6 +4,7 @@ import { APPROVAL_LABEL, roleLabel } from "@/lib/terms";
 import { logoutAction } from "@/app/actions/auth";
 import { Card, PageHeader } from "@/components/ui";
 import { PasswordForm } from "./form";
+import { PendingButton } from "@/components/client";
 
 export default async function AccountPage() {
   const u = await requireSignedIn();
@@ -29,7 +30,7 @@ export default async function AccountPage() {
           <div className="mt-4 flex flex-wrap gap-2">
             <Link href="/welcome?again=1" className="btn-secondary btn-sm">🧭 Show the guided tour again</Link>
             <a href="/dashboard?intro=1" className="btn-secondary btn-sm">🎬 Play the intro again</a>
-            <form action={logoutAction}><button className="btn-secondary btn-sm text-red-700">Log out</button></form>
+            <form action={logoutAction}><PendingButton pending="Logging out…" className="btn-secondary btn-sm text-red-700">Log out</PendingButton></form>
           </div>
         </Card>
         <Card title="Change password"><PasswordForm /></Card>

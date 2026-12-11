@@ -6,6 +6,7 @@ import { QrModeCard } from "../qr-mode";
 import { revokeInvite } from "@/app/actions/registration";
 import { Card, EmptyState, PageHeader } from "@/components/ui";
 import { InviteForm } from "../access-forms";
+import { PendingButton } from "@/components/client";
 
 const fmt = (d: Date) => new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Kolkata" }).format(d);
 
@@ -46,7 +47,7 @@ export default async function RegistrationPage() {
                       <a href={`/api/register/qr/${inv.id}`} className="btn-primary btn-sm" data-testid="invite-pdf">Download QR as PDF</a>
                       <form action={revokeInvite}>
                         <input type="hidden" name="id" value={inv.id} />
-                        <button className="btn-secondary btn-sm" data-testid="invite-revoke">Turn off this QR</button>
+                        <PendingButton className="btn-secondary btn-sm" data-testid="invite-revoke">Turn off this QR</PendingButton>
                       </form>
                     </div>
                   </div>

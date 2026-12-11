@@ -10,6 +10,7 @@ import { Badge, Card, EmptyState, HelpTip, PageHeader } from "@/components/ui";
 import { DriveForm } from "./forms";
 import { DeleteButton } from "@/components/delete";
 import { deleteDrive } from "@/app/actions/setup";
+import { PendingButton } from "@/components/client";
 
 export default async function DrivesPage() {
   await requireUser("admin");
@@ -52,7 +53,7 @@ export default async function DrivesPage() {
                     </div>
                     <form action={toggleDrive}>
                       <input type="hidden" name="id" value={c.id} />
-                      <button className="btn-secondary btn-sm">{c.isActive ? "Mark as Inactive" : "Mark as Active"}</button>
+                      <PendingButton className="btn-secondary btn-sm">{c.isActive ? "Mark as Inactive" : "Mark as Active"}</PendingButton>
                     </form>
                   </div>
                   <EditPanel label="Edit · delete" title={`Edit “${c.name}”`}>
