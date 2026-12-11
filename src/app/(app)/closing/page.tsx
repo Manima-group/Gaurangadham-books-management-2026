@@ -6,7 +6,7 @@ import { db, schema } from "@/db";
 import { requireUser } from "@/lib/session";
 import { computeClosing } from "@/lib/closing";
 import { activeDhams } from "@/lib/lookups";
-import { addDays, fmtDate, fmtDateTime, inr, num, todayIST } from "@/lib/format";
+import { addDays, fmtDate, fmtDateTime, inr, num, todayIST, plural } from "@/lib/format";
 import { Alert, Badge, Card, HelpTip, PageHeader } from "@/components/ui";
 import { CloseDayForm } from "./form";
 import { DayPicker } from "@/components/daypicker";
@@ -66,7 +66,7 @@ export default async function ClosingPage({ searchParams }: { searchParams: Prom
           </dl>
           {f.book.pendingSold > 0 && <p className="mt-2 text-sm text-sky-800">{num(f.book.pendingSold)} more books are in reports still being reviewed.</p>}
         </Card>
-        <Card title="💰 Money Summary" subtitle={`${f.reports} report(s) from ${f.devotees} devotee(s)`}>
+        <Card title="💰 Money Summary" subtitle={`${plural(f.reports, "report")} from ${plural(f.devotees, "devotee")}`}>
           <dl className="divide-y divide-stone-100 text-[15px]">
             <Row k="Total sales value" v={inr(f.money.salesValue)} tip="Value of books in reports for this day (approved and being reviewed)." />
             <Row k="Total money collected" v={inr(f.money.collected)} />

@@ -1,3 +1,4 @@
+import { plural } from "@/lib/format";
 import "server-only";
 import { and, eq, inArray, ne, sql } from "drizzle-orm";
 import { lostChargedInDham, stallCollectedInDham } from "./stalls";
@@ -74,11 +75,11 @@ export async function computeClosing(dhamId: number, date: string) {
       });
   const waiting = reports.filter((r) => r.status === "submitted");
   if (waiting.length)
-    differences.push({ severity: "warn", text: `${waiting.length} report(s) for this day are still waiting for review — their books are not yet counted as sold.` });
+    differences.push({ severity: "warn", text: `${plural(waiting.length, "report")} for this day ${waiting.length === 1 ? "is" : "are"} still waiting for review — their books are not yet counted as sold.` });
   const changes = reports.filter((r) => r.status === "changes_required");
-  if (changes.length) differences.push({ severity: "warn", text: `${changes.length} report(s) were sent back for correction and are not yet re-submitted.` });
+  if (changes.length) differences.push({ severity: "warn", text: `${plural(changes.length, "report")} ${changes.length === 1 ? "was" : "were"} sent back for correction and ${changes.length === 1 ? "is" : "are"} not yet re-submitted.` });
   if (notReported.length)
-    differences.push({ severity: "info", text: `${notReported.length} devotee(s) have not submitted a report: ${notReported.map((d) => d.name).join(", ")}.` });
+    differences.push({ severity: "info", text: `${plural(notReported.length, "devotee")} ${notReported.length === 1 ? "has" : "have"} not submitted a report: ${notReported.map((d) => d.name).join(", ")}.` });
   if (Number(cum.unconfirmed))
     differences.push({ severity: "info", text: `${cum.unconfirmed} money submission(s) are not yet confirmed as received by the Sector Sevak.` });
 

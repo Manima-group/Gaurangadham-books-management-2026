@@ -65,3 +65,8 @@ export function timeAgo(v: Date | string) {
   const days = Math.floor(s / 86400);
   return days === 1 ? "yesterday" : `${days} days ago`;
 }
+
+/** "1 devotee" / "3 devotees" — never "devotee(s)". */
+export function plural(n: number, one: string, many = `${one}s`) {
+  return `${num(n)} ${n === 1 ? one : many}`;
+}

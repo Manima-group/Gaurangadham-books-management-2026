@@ -26,9 +26,13 @@ export function Tour({ steps, roleTitle }: { steps: TourStep[]; roleTitle: strin
         <p className="mx-auto mt-2 max-w-md text-ink-700">{s.body}</p>
       </div>
       <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-between">
-        <button type="button" className="btn-secondary" onClick={() => setI(Math.max(0, i - 1))} disabled={i === 0}>
-          ← Back
-        </button>
+        {i > 0 ? (
+          <button type="button" className="btn-secondary" onClick={() => setI(i - 1)}>
+            ← Back
+          </button>
+        ) : (
+          <span aria-hidden className="hidden sm:block" />
+        )}
         {last ? (
           <form action={finishOnboarding}>
             <button className="btn-primary w-full">Start using the app →</button>

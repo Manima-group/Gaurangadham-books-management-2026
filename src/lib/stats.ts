@@ -1,3 +1,4 @@
+import { plural } from "@/lib/format";
 import "server-only";
 import { sql, type SQL } from "drizzle-orm";
 import { lostChargedInDham, stallCollectedInDham } from "./stalls";
@@ -160,7 +161,7 @@ export async function dhamHealth(today: string) {
     if (x.awaiting > 0) reasons.push(`${x.awaiting} report${x.awaiting > 1 ? "s" : ""} waiting for review`);
     if (pending > 0) reasons.push("Money yet to submit");
     if (x.devotees > 0 && x.reported_today < x.devotees)
-      reasons.push(`${x.devotees - x.reported_today} devotee(s) have not reported today`);
+      reasons.push(`${plural(x.devotees - x.reported_today, "devotee")} ${x.devotees - x.reported_today === 1 ? "has" : "have"} not reported today`);
     return {
       id: x.id,
       name: x.name,

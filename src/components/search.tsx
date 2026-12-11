@@ -216,7 +216,7 @@ export function PersonPicker({
               </ul>
               {shown.length > visible.length && (
                 <button type="button" onClick={() => setLimit((l) => l + STEP)} className="w-full cursor-pointer border-t border-stone-100 py-2.5 text-sm font-semibold text-brand-700 hover:bg-stone-50">
-                  Show {Math.min(STEP, shown.length - visible.length)} more · {shown.length - visible.length} not shown
+                  Show {Math.min(STEP, shown.length - visible.length)} more ({visible.length} of {shown.length} shown)
                 </button>
               )}
             </div>

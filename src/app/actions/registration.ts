@@ -1,5 +1,6 @@
 "use server";
 
+import { plural } from "@/lib/format";
 import { randomUUID } from "node:crypto";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
@@ -217,8 +218,8 @@ export async function setAccess(_: ActionState, fd: FormData): Promise<ActionSta
     const parts = [
       Number(x.books) > 0 ? `${x.books} books in hand` : "",
       Number(x.money) > 0 ? `₹${(Number(x.money) / 100).toLocaleString("en-IN")} not handed over` : "",
-      Number(x.transfers) > 0 ? `${x.transfers} open transfer(s)` : "",
-      Number(x.stalls) > 0 ? `books on ${x.stalls} open stall(s)` : "",
+      Number(x.transfers) > 0 ? plural(Number(x.transfers), "open transfer") : "",
+      Number(x.stalls) > 0 ? `books on ${plural(Number(x.stalls), "open stall")}` : "",
     ].filter(Boolean);
     still = parts.join(", ");
   }
