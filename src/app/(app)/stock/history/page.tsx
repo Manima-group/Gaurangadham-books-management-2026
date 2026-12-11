@@ -13,7 +13,7 @@ import { undoMovement } from "@/app/actions/stock";
 const TONE: Record<string, "blue" | "purple" | "green" | "amber" | "red" | "gray"> = {
   received: "blue", assign_dham: "purple", assign_devotee: "purple", sold: "green", returned: "amber", damaged: "red", correction: "gray",
 };
-const PAGE = 50;
+const PAGE = 25;
 
 export default async function HistoryPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const u = await requireUser("admin", "manager");
@@ -31,7 +31,7 @@ export default async function HistoryPage({ searchParams }: { searchParams: Prom
   if (sp.to) conds.push(lte(sm.movementDate, sp.to));
 
   const where = conds.length ? and(...conds) : undefined;
-  const [rows, [agg], books, dhams, people] = await Promise.all([
+  const [rows, [agg], books, dhams] = await Promise.all([
     db.select().from(sm).where(where).orderBy(desc(sm.movementDate), desc(sm.id)).limit(PAGE + 1).offset((page - 1) * PAGE),
     // Totals for the whole filter (all pages), so a tile that opens this list can be checked against it.
     db
@@ -44,8 +44,12 @@ export default async function HistoryPage({ searchParams }: { searchParams: Prom
       .where(where),
     allBooks(),
     allDhams(),
-    db.select({ id: schema.user.id, name: schema.user.name }).from(schema.user),
   ]);
+  // Names only for the devotees on this page, not every person in the app.
+  const personIds = [...new Set(rows.flatMap((r) => [r.fromHolder, r.toHolder]).filter((h) => h.startsWith("devotee:")).map((h) => h.slice(8)))];
+  const people = personIds.length
+    ? await db.select({ id: schema.user.id, name: schema.user.name }).from(schema.user).where(inArray(schema.user.id, personIds))
+    : [];
   const bookName = new Map(books.map((b) => [b.id, `${b.title} (${b.language})`]));
   const name = new Map(people.map((p) => [p.id, p.name]));
   const dhamName = new Map(dhams.map((d) => [d.id, d.name]));

@@ -44,13 +44,13 @@ export async function holderStock(holder: Holder, exec: Exec = db): Promise<Map<
 }
 
 /** Every copy held on a Dham shelf, by a devotee, or on the way between Dhams (non-zero balances). */
-export async function allHoldings(exec: Exec = db) {
+export async function allHoldings(exec: Exec = db, bookId?: number) {
   const r = await rows<{ holder: string; dham_id: number | null; book_id: number; qty: number }>(
     sql`with ${DELTAS}
       select h as holder,
         case when h like 'dham:%' then substring(h from 6)::int else min(dham_id) filter (where delta > 0) end as dham_id,
         book_id, sum(delta)::int as qty from d
-      where h like 'dham:%' or h like 'devotee:%' or h like 'transit:%'
+      where (h like 'dham:%' or h like 'devotee:%' or h like 'transit:%')${bookId == null ? sql`` : sql` and book_id = ${bookId}`}
       group by h, book_id having sum(delta) <> 0`,
     exec,
   );
