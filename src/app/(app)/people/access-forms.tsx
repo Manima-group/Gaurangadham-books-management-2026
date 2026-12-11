@@ -5,16 +5,34 @@ import { createInvite, reviewRegistrations, setAccess } from "@/app/actions/regi
 import { ActionForm, SubmitButton } from "@/components/client";
 import { Field } from "@/components/ui";
 
-export function InviteForm({ dhams, isAdmin, ownDham }: { dhams: { id: number; name: string }[]; isAdmin: boolean; ownDham: string | null }) {
+/**
+ * Create a registration QR. Only one QR can be active per Dham, so a Dham that already has one
+ * can't be chosen, and the form says plainly to turn the old one off first.
+ */
+export function InviteForm({ dhams, isAdmin, ownDham, ownHasQr = false }: { dhams: { id: number; name: string; hasQr?: boolean }[]; isAdmin: boolean; ownDham: string | null; ownHasQr?: boolean }) {
+  const free = dhams.filter((d) => !d.hasQr);
+  const blocked = isAdmin ? free.length === 0 : ownHasQr;
+  if (blocked)
+    return (
+      <div className="space-y-2 rounded-xl bg-amber-50 p-3 text-sm text-amber-900 ring-1 ring-amber-200" data-testid="invite-blocked">
+        <p className="font-semibold">{isAdmin ? "Every Dham already has a registration QR." : `${ownDham ?? "Your Dham"} already has a registration QR.`}</p>
+        <p>Only one QR can be active for a Dham. Use the one shown here, or to make a new one, first press <b>Turn off this QR</b> on the old one. Then this form opens again.</p>
+      </div>
+    );
   return (
     <ActionForm action={createInvite}>
       {(s) => (
         <>
           {isAdmin ? (
-            <Field label="Dham" htmlFor="dhamId" error={s.fieldErrors?.dhamId}>
+            <Field
+              label="Dham"
+              htmlFor="dhamId"
+              error={s.fieldErrors?.dhamId}
+              help={free.length < dhams.length ? "A Dham that already has a QR can't be chosen. Turn its QR off first to make a new one." : undefined}
+            >
               <select id="dhamId" name="dhamId" className="field-input" defaultValue="">
                 <option value="" disabled>Choose a Dham…</option>
-                {dhams.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
+                {dhams.map((d) => <option key={d.id} value={d.id} disabled={d.hasQr}>{d.name}{d.hasQr ? " — already has a QR" : ""}</option>)}
               </select>
             </Field>
           ) : (
