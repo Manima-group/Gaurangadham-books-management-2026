@@ -37,7 +37,7 @@ export default async function SourcesPage({ searchParams }: { searchParams: Prom
   const dateF = sql`${from ? sql`and m.movement_date >= ${from}` : sql``} ${to ? sql`and m.movement_date <= ${to}` : sql``}`;
 
   const isSevak = u.role !== "admin";
-  const [balance, flows, leftRows, dmgRows, dhams] = await Promise.all([
+  const [balance, flows, leftRows, dmgRows, dhams, [anyUnknown]] = await Promise.all([
     rows<{ source: Source; place: string; qty: number }>(sql`
       select ${SRC} source,
         case when h.holder = 'central' then 'Central store' when h.holder like 'dham:%' then 'Dham store' when h.holder like 'devotee:%' then 'With devotees' else 'On the way' end
@@ -81,6 +81,8 @@ export default async function SourcesPage({ searchParams }: { searchParams: Prom
       where m.reversed_by is null and (m.to_holder like 'damaged%' or m.from_holder like 'damaged:%') ${srcF}
       group by 1, 2 having sum(m.qty) <> 0`),
     u.role === "admin" ? activeDhams() : Promise.resolve([]),
+    // Unfiltered: keeps "Unknown / legacy" in the Source dropdown after another source is chosen.
+    rows<{ yes: boolean }>(sql`select exists(select 1 from stock_movement m left join stock_lot l on l.id = m.lot_id where l.source is null and m.reversed_by is null) yes`),
   ]);
   const left = new Map(leftRows.map((r) => [`${r.source}:${r.bookId}`, Number(r.qty)]));
   const dmg = new Map(dmgRows.filter((r) => Number(r.qty) > 0).map((r) => [`${r.source}:${r.bookId}`, Number(r.qty)]));
@@ -106,7 +108,7 @@ export default async function SourcesPage({ searchParams }: { searchParams: Prom
         <FilterBar action="/stock/sources" values={sp} dhams={u.role === "admin" ? dhams.map((d) => ({ value: d.id, label: d.name })) : undefined}
           extra={<label className="flex flex-col gap-1 text-xs font-semibold text-ink-500">Source
             <select name="source" defaultValue={sp.source ?? ""} className="field-input py-2.5 text-sm font-normal">
-              <option value="">All sources</option>{SHOWN.map((k) => <option key={k} value={k}>{SOURCE_LABEL[k]}</option>)}
+              <option value="">All sources</option>{(hasUnknown || anyUnknown?.yes ? (["external_central", "temple_store", "unknown"] as Source[]) : SHOWN).map((k) => <option key={k} value={k}>{SOURCE_LABEL[k]}</option>)}
             </select></label>} />
       </div>
       <div className={`mb-4 grid gap-3 ${SHOWN.length === 3 ? "grid-cols-3" : "grid-cols-2"}`} data-testid="source-totals">

@@ -1,5 +1,5 @@
 import { Paged, PagedTable } from "@/components/paged";
-import { and, desc, eq, gte, inArray, like, lte, type SQL } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, like, lte, sql, type SQL } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { requireUser } from "@/lib/session";
 import { allBooks, allDhams } from "@/lib/lookups";
@@ -30,8 +30,18 @@ export default async function HistoryPage({ searchParams }: { searchParams: Prom
   if (sp.from) conds.push(gte(sm.movementDate, sp.from));
   if (sp.to) conds.push(lte(sm.movementDate, sp.to));
 
-  const [rows, books, dhams, people] = await Promise.all([
-    db.select().from(sm).where(conds.length ? and(...conds) : undefined).orderBy(desc(sm.movementDate), desc(sm.id)).limit(PAGE + 1).offset((page - 1) * PAGE),
+  const where = conds.length ? and(...conds) : undefined;
+  const [rows, [agg], books, dhams, people] = await Promise.all([
+    db.select().from(sm).where(where).orderBy(desc(sm.movementDate), desc(sm.id)).limit(PAGE + 1).offset((page - 1) * PAGE),
+    // Totals for the whole filter (all pages), so a tile that opens this list can be checked against it.
+    db
+      .select({
+        n: sql<number>`count(*)::int`,
+        // Undone entries and their corrections cancel out, exactly as on the dashboards.
+        qty: sql<number>`coalesce(sum(${sm.qty}) filter (where ${sm.reversedBy} is null and ${sm.kind} <> 'correction'),0)::int`,
+      })
+      .from(sm)
+      .where(where),
     allBooks(),
     allDhams(),
     db.select({ id: schema.user.id, name: schema.user.name }).from(schema.user),
@@ -82,6 +92,13 @@ export default async function HistoryPage({ searchParams }: { searchParams: Prom
         />
       </Card>
       <Card>
+        {rows.length > 0 && (
+          <p className="mb-3 text-sm text-ink-500" data-testid="history-total">
+            <span className="font-semibold text-ink-800">{num(Number(agg?.qty ?? 0))} copies</span> in {num(Number(agg?.n ?? 0))} {Number(agg?.n) === 1 ? "entry" : "entries"}
+            {sp.kind ? ` · ${sp.kind === "arrivals" ? "Arrived at a Dham" : MOVEMENT_LABEL[sp.kind as keyof typeof MOVEMENT_LABEL] ?? sp.kind}` : ""}
+            {Number(agg?.n) > PAGE ? ` · page ${page}` : ""}
+          </p>
+        )}
         {rows.length === 0 ? (
           <EmptyState icon="🕘" title="No book movements found.">Try removing some filters. Movements appear when books are received, assigned, sold or returned.</EmptyState>
         ) : (

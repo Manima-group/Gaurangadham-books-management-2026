@@ -155,6 +155,19 @@ export default async function AvailabilityPage({ searchParams }: { searchParams:
         </Paged>
       ) : (
         <div className="space-y-4">
+          {dhams.length > 1 && (() => {
+            const g = list.reduce(
+              (t, b) => { for (const d of dhams) { const v = b.byDham.get(d.id); if (v) { t.shelf += v.shelf; t.dev += v.withDevotees; } } return t; },
+              { shelf: 0, dev: 0 },
+            );
+            return (
+              <p className="rounded-xl bg-stone-100 px-4 py-2.5 text-sm text-ink-700" data-testid="dham-grand-total">
+                All {dhams.length} Dhams together:{" "}
+                <span className="font-bold tabular-nums text-ink-900">{num(show === "shelf" ? g.shelf : show === "devotees" ? g.dev : g.shelf + g.dev)}</span>{" "}
+                {show === "shelf" ? "books on the shelf" : show === "devotees" ? "books with devotees" : `books (${num(g.shelf)} on shelves + ${num(g.dev)} with devotees)`}
+              </p>
+            );
+          })()}
           {dhams.map((d) => {
             const rows = list.filter((b) => { const v = b.byDham.get(d.id); return v != null && count(v) > 0; });
             const sum = rows.reduce((a, b) => a + count(b.byDham.get(d.id)!), 0);

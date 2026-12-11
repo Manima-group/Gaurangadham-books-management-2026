@@ -72,7 +72,11 @@ export default async function PendingPage({ searchParams }: { searchParams: Prom
             </div>
           )}
         </Card>
-        <Card id="money" title="Money yet to submit" subtitle="Devotees who have collected money but not handed all of it over">
+        <Card
+          id="money"
+          title={owing.length ? `Money yet to submit — ${inr(owing.reduce((a, b) => a + b.pending, 0))}` : "Money yet to submit"}
+          subtitle={`${owing.length} ${owing.length === 1 ? "devotee has" : "devotees have"} collected money but not handed all of it over`}
+        >
           {owing.length === 0 ? (
             <p className="py-3 text-sm text-ink-500">✅ No money is pending.</p>
           ) : (

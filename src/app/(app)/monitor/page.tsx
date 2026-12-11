@@ -33,6 +33,13 @@ export default async function MonitorPage({ searchParams }: { searchParams: Prom
   ]);
   const todaySales = chart.at(-1);
   const filtered = Object.values(sp).some(Boolean);
+  // Tiles open the page that lists the same figure, with the same filters applied.
+  const q = (path: string, extra: Record<string, string | undefined> = {}, hash = "") => {
+    const p = new URLSearchParams();
+    for (const [k, v] of Object.entries({ dham: sp.dham, drive: sp.drive, devotee: sp.devotee, from: sp.from, to: sp.to, ...extra })) if (v) p.set(k, v);
+    const s = p.toString();
+    return `${path}${s ? `?${s}` : ""}${hash}`;
+  };
 
   return (
     <>
@@ -53,14 +60,14 @@ export default async function MonitorPage({ searchParams }: { searchParams: Prom
         {filtered && <p className="mt-3 text-sm text-ink-500">Showing filtered figures. Book stock always shows the current position.</p>}
       </Card>
       <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <StatCard label={`Sales on ${fmtDate(end)}`} value={inr(todaySales?.amount ?? 0)} tone="green" hint={`${num(todaySales?.qty ?? 0)} books`} href={`/reports?from=${end}&to=${end}`} />
-        <StatCard label="Books distributed" value={num(moves.assign_devotee - moves.returned)} tone="purple" hint="Given to devotees" href="/stock/history?kind=assign_devotee" />
-        <StatCard label="Books sold" value={num(money.soldApproved)} tone="green" href="/distribution" hint={money.soldPending ? `+ ${num(money.soldPending)} being reviewed` : undefined} />
+        <StatCard label={`Sales on ${fmtDate(end)}`} value={inr(todaySales?.amount ?? 0)} tone="green" hint={`${num(todaySales?.qty ?? 0)} books`} href={q("/reports", { from: end, to: end })} />
+        <StatCard label="Books distributed" value={num(moves.assign_devotee - moves.returned)} tone="purple" hint={moves.returned ? `Given ${num(moves.assign_devotee)} − returned ${num(moves.returned)}` : "Given to devotees"} href={q("/stock/history", { kind: "assign_devotee", drive: undefined, devotee: undefined })} />
+        <StatCard label="Books sold" value={num(money.soldApproved)} tone="green" href={q("/reports", { status: "approved" })} hint={money.soldPending ? `+ ${num(money.soldPending)} being reviewed` : undefined} />
         <StatCard label="Books available" value={num(total(stock))} tone="blue" href={f.dhamId ? `/availability?dham=${f.dhamId}&view=book#books` : "/stock#central"} hint={f.dhamId ? "Dham store + with devotees" : "Central + Dhams + on the way"} />
-        <StatCard label="Money collected" value={inr(money.collected)} tone="green" href="/money#balances" />
-        <StatCard label="Money submitted" value={inr(money.submitted)} tone="blue" href="/money#submissions" />
-        <StatCard label="Money yet to submit" value={inr(money.pendingMoney)} tone={money.pendingMoney ? "amber" : "green"} href="/pending#money" />
-        <StatCard label="Reports waiting for review" value={num(money.reportsAwaiting)} tone={money.reportsAwaiting ? "red" : "gray"} href="/reports?status=submitted" />
+        <StatCard label="Money collected" value={inr(money.collected)} tone="green" href={q("/money", { drive: undefined, devotee: undefined, from: undefined, to: undefined }, "#balances")} />
+        <StatCard label="Money submitted" value={inr(money.submitted)} tone="blue" href={q("/money", { drive: undefined, devotee: undefined, from: undefined, to: undefined }, "#submissions")} />
+        <StatCard label="Money yet to submit" value={inr(money.pendingMoney)} tone={money.pendingMoney ? "amber" : "green"} href={q("/pending", { drive: undefined, devotee: undefined, from: undefined, to: undefined }, "#money")} />
+        <StatCard label="Reports waiting for review" value={num(money.reportsAwaiting)} tone={money.reportsAwaiting ? "red" : "gray"} href={q("/reports", { status: "submitted", from: undefined, to: undefined })} />
       </div>
       <Card title={`Daily sales — last ${days} days`} className="mb-4">
         <BarChart data={chart.map((d) => ({ label: d.date.slice(8), value: d.amount, sub: `${d.qty} books` }))} format={(n) => inr(n)} />
