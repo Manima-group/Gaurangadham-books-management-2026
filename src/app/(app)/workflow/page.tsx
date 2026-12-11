@@ -5,7 +5,7 @@ import { requireUser } from "@/lib/session";
 import { setupProgress } from "@/lib/setup";
 import { H, holderStock, total } from "@/lib/stock";
 import { moneySummary } from "@/lib/stats";
-import { fmtDate, inr, num, todayIST } from "@/lib/format";
+import { fmtDate, inr, num, todayIST, plural } from "@/lib/format";
 import { Badge, PageHeader } from "@/components/ui";
 import type { Tone } from "@/lib/terms";
 
@@ -79,8 +79,8 @@ export default async function WorkflowPage() {
     {
       title: "Daily Sales Recorded", icon: "📝", who: "Devotees",
       status: devs.n === 0 ? NOT_STARTED : notReported ? ACTION : DONE,
-      pending: notReported ? `${notReported} of ${devs.n} devotees have not reported today` : "All devotees reported today",
-      last: rep.d, related: `${rep.today} report(s) today`, href: "/pending",
+      pending: notReported ? `${notReported} of ${plural(devs.n, "devotee")} ${notReported === 1 ? "has" : "have"} not reported today` : "All devotees reported today",
+      last: rep.d, related: `${plural(rep.today, "report")} today`, href: "/pending",
     },
     {
       title: "Money Collected", icon: "🪙", who: "Devotees",
@@ -97,7 +97,7 @@ export default async function WorkflowPage() {
     {
       title: "Sector Sevak Review", icon: "🔍", who: "Sector Sevak",
       status: money.reportsAwaiting ? ACTION : rev.d ? DONE : NOT_STARTED,
-      pending: money.reportsAwaiting ? `${money.reportsAwaiting} report(s) waiting for review` : "No reports waiting",
+      pending: money.reportsAwaiting ? `${plural(money.reportsAwaiting, "report")} waiting for review` : "No reports waiting",
       last: rev.d, related: `${money.reportsNeedChanges} sent back for correction`, href: "/reports?status=submitted",
     },
     {

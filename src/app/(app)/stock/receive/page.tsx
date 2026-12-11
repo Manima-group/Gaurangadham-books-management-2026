@@ -14,7 +14,7 @@ export default async function ReceivePage() {
     <>
       <PageHeader
         title="Receive Books"
-        crumbs={[{ label: "Home", href: "/dashboard" }, { label: "Book Stock", href: "/stock" }, { label: "Receive Books" }]}
+        crumbs={[{ label: "Home", href: "/dashboard" }, u.role === "devotee" ? { label: "Central Store", href: "/central" } : { label: "Book Stock", href: "/stock" }, { label: "Receive Books" }]}
         doHere="Record new books that have arrived: choose the book, enter the quantity and date, then confirm."
         next={u.role === "admin" ? "The books are added to stock immediately. Then send them to a Dham." : "The books are added to your Dham's stock immediately. Then assign them to devotees."}
       />
