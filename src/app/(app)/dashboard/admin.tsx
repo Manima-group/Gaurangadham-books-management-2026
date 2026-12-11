@@ -87,7 +87,7 @@ export async function AdminDashboard() {
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             <StatCard icon="🛕" label="Active Dhams" value={num(active)} href="/dhams" hint="Dhams currently distributing" />
             <StatCard icon="🤲" label="Books distributed" value={num(o.distributed)} tone="purple" href="/stock/history?kind=assign_devotee" hint="Given to devotees so far" />
-            <StatCard icon="📖" label="Books sold" value={num(o.soldApproved)} tone="green" href="/distribution" hint={o.soldPending ? `+ ${num(o.soldPending)} in reports being reviewed` : "From approved reports"} />
+            <StatCard icon="📖" label="Books sold" value={num(o.soldApproved)} tone="green" href="/reports?status=approved" hint={o.soldPending ? `+ ${num(o.soldPending)} in reports being reviewed` : "From approved reports"} />
             <StatCard icon="🪙" label="Money collected" value={inr(o.collected)} tone="green" href="/money#balances" hint="As reported by devotees" />
             <StatCard icon="🏦" label="Money submitted" value={inr(o.submitted)} tone="blue" href="/money#submissions" hint={`${inr(o.receivedConfirmed)} confirmed by Sector Sevaks`} />
           </div>

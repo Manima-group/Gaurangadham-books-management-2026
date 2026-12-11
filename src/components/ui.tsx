@@ -147,7 +147,7 @@ export function Card({
 }) {
   return (
     <section id={id} className={`min-w-0 scroll-mt-20 rounded-2xl border border-stone-200/80 bg-white p-4 shadow-card sm:p-5 ${className}`}>
-      {(title || actions) && (
+      {(title || subtitle || actions) && (
         <div className="mb-4 flex flex-wrap items-start justify-between gap-2">
           <div>
             {title && <h2 className="font-display text-base font-bold text-ink-900 sm:text-[17px]">{title}</h2>}
@@ -396,12 +396,18 @@ export function BarChart({
           </div>
         ))}
       </div>
+      {/* Many bars on a phone: label every few bars (and the last one) instead of cutting every label. */}
       <div className="mt-1.5 flex gap-1 sm:gap-1.5">
-        {data.map((d, i) => (
-          <span key={i} className="flex-1 truncate text-center text-[10px] text-ink-500">
-            {d.label}
-          </span>
-        ))}
+        {data.map((d, i) => {
+          const step = data.length > 21 ? 5 : data.length > 10 ? 3 : 1;
+          const keyLabel = i % step === 0 || i === data.length - 1;
+          return (
+            <span key={i} className={`relative flex-1 text-center text-[10px] text-ink-500 ${keyLabel ? "" : "max-sm:invisible"}`}>
+              <span className="whitespace-nowrap max-sm:absolute max-sm:left-1/2 max-sm:-translate-x-1/2">{d.label}</span>
+              <span className="invisible sm:hidden">.</span>
+            </span>
+          );
+        })}
       </div>
     </div>
   );

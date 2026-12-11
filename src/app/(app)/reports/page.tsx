@@ -1,6 +1,6 @@
 import { Paged, PagedTable } from "@/components/paged";
 import Link from "next/link";
-import { and, desc, eq, gte, lte, type SQL } from "drizzle-orm";
+import { and, desc, eq, gte, lte, ne, sql, type SQL } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { requireUser } from "@/lib/session";
 import { allCampaigns, allDevotees, allDhams, devoteesOf } from "@/lib/lookups";
@@ -23,7 +23,8 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
   if (sp.from) c.push(gte(r.reportDate, sp.from));
   if (sp.to) c.push(lte(r.reportDate, sp.to));
 
-  const [rows, dhams, drives, devotees] = await Promise.all([
+  const LIMIT = 200;
+  const [rows, [agg], dhams, drives, devotees] = await Promise.all([
     db
       .select({ r, name: schema.user.name, dham: schema.dham.name })
       .from(r)
@@ -31,17 +32,27 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
       .innerJoin(schema.dham, eq(schema.dham.id, r.dhamId))
       .where(and(...c))
       .orderBy(desc(r.reportDate), desc(r.submittedAt))
-      .limit(200),
+      .limit(LIMIT + 50),
+    // Totals over every matching report (not only the rows listed), so the summary always matches the dashboards.
+    db
+      .select({
+        n: sql<number>`count(*)::int`,
+        qty: sql<number>`coalesce(sum(${r.totalSold}),0)::int`,
+        sales: sql<number>`coalesce(sum(${r.salesPaise}),0)::bigint`,
+        coll: sql<number>`coalesce(sum(${r.collectedPaise}),0)::bigint`,
+      })
+      .from(r)
+      .where(and(...c, ne(r.status, "draft"))),
     u.role === "admin" ? allDhams() : Promise.resolve([]),
     allCampaigns(),
     u.role === "admin" ? allDevotees() : devoteesOf(u.dhamId!),
   ]);
-  const list = rows.filter((x) => x.r.status !== "draft");
+  const list = rows.filter((x) => x.r.status !== "draft").slice(0, LIMIT);
   const waiting = await db.$count(
     r,
     and(eq(r.status, "submitted"), ...(u.role === "manager" ? [eq(r.dhamId, u.dhamId!)] : sp.dham ? [eq(r.dhamId, Number(sp.dham))] : [])),
   );
-  const totals = list.reduce((a, x) => ({ qty: a.qty + x.r.totalSold, sales: a.sales + x.r.salesPaise, coll: a.coll + x.r.collectedPaise }), { qty: 0, sales: 0, coll: 0 });
+  const totals = { n: Number(agg?.n ?? 0), qty: Number(agg?.qty ?? 0), sales: Number(agg?.sales ?? 0), coll: Number(agg?.coll ?? 0) };
 
   return (
     <>
@@ -72,7 +83,14 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
           {sp.status === "submitted" ? "When devotees submit their daily sales, they will appear here and you'll get a notification." : "Try changing the filters."}
         </EmptyState>
       ) : (
-        <Card subtitle={`${list.length} reports · ${num(totals.qty)} books · sales ${inr(totals.sales)} · collected ${inr(totals.coll)}`}>
+        <Card
+          subtitle={
+            <>
+              <span className="font-semibold text-ink-800">{num(totals.n)} reports · {num(totals.qty)} books · sales {inr(totals.sales)} · collected {inr(totals.coll)}</span>
+              {totals.n > list.length && <span className="block">Listing the latest {num(list.length)}. Choose dates to see older reports.</span>}
+            </>
+          }
+        >
           <Paged as="ul" className="divide-y divide-stone-100 md:hidden" pageSize={10} label="reports">
             {list.map(({ r, name, dham }) => (
               <li key={r.id}>

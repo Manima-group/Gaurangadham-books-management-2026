@@ -39,6 +39,7 @@ export async function DevoteeProfile({
     { given: 0, sold: 0, returned: 0, damaged: 0, left: 0 },
   );
   const keep = { ret: sp.ret };
+  const self = base.startsWith("/my");
 
   return (
     <>
@@ -54,7 +55,17 @@ export async function DevoteeProfile({
         <StatCard label="Books received" value={num(tot.given)} href={`${withQuery(base, keep)}#books`} />
         <StatCard active={tab === "sales"} label="Sold (approved)" value={num(tot.sold)} tone="green" href={withQuery(base, { ...keep, tab: "sales" })} hint={amounts.pendingQty ? `+${num(amounts.pendingQty)} waiting approval` : undefined} />
         <StatCard active={tab === "history"} label="Returned" value={num(tot.returned)} href={withQuery(base, { ...keep, tab: "history" })} />
-        <StatCard label="Remaining with devotee" value={num(tot.left)} tone="purple" href={`${withQuery(base, keep)}#books`} hint={tot.damaged ? `incl. ${num(tot.damaged)} damaged` : undefined} />
+        <StatCard
+          label={self ? "Left with me" : "Remaining with devotee"}
+          value={num(tot.left)}
+          tone="purple"
+          href={`${withQuery(base, keep)}#books`}
+          hint={[
+            // Same number the devotee sees as "Left" on Home / My Books: copies not yet sold, counting sales still waiting approval.
+            amounts.pendingQty ? `${num(Math.max(tot.left - amounts.pendingQty, 0))} after the ${num(amounts.pendingQty)} waiting approval` : "",
+            tot.damaged ? `incl. ${num(tot.damaged)} damaged` : "",
+          ].filter(Boolean).join(" · ") || undefined}
+        />
         <StatCard label="Sales amount (approved)" value={inr(amounts.approved)} tone="blue" href={withQuery(base, { ...keep, tab: "sales" })} hint={amounts.pending ? `+${inr(amounts.pending)} waiting` : undefined} />
       </div>
 
@@ -83,7 +94,36 @@ function BooksTab({ books, amounts }: { books: Books; amounts: Map<number, { app
   const hasLost = books.some((b) => b.lost);
   return (
     <Card id="books" title="Book Inventory" subtitle="Remaining = received + received by transfer − sent by transfer − sold − returned − lost. Includes damaged copies (see Damaged). Current stock, not affected by any date filter.">
-      <div className="overflow-x-auto">
+      {/* Phones: one card per book, so Remaining is visible without scrolling sideways. */}
+      <ul className="divide-y divide-stone-100 md:hidden" data-testid="book-cards">
+        {books.map((b) => {
+          const a = amounts.get(b.id);
+          return (
+            <li key={b.id} className="flex items-start justify-between gap-3 py-3">
+              <div className="min-w-0">
+                <p className="font-medium text-ink-900">{b.title} <span className="text-ink-500">({b.language})</span></p>
+                <p className="mt-1 text-xs leading-relaxed text-ink-500">
+                  Received {num(b.given)}
+                  {b.transferIn ? ` · +${num(b.transferIn)} by transfer` : ""}
+                  {b.transferOut ? ` · −${num(b.transferOut)} sent` : ""}
+                  {" · "}Sold {num(b.sold)}
+                  {b.pendingSold ? <span className="text-amber-700"> (+{num(b.pendingSold)} waiting)</span> : null}
+                  {b.returned ? ` · Returned ${num(b.returned)}` : ""}
+                  {b.damaged ? <span className="font-semibold text-amber-700"> · Damaged {num(b.damaged)}</span> : null}
+                  {b.lost ? <span className="text-red-700"> · Lost (paid) {num(b.lost)}</span> : null}
+                  {" · "}{inr(a?.approved ?? 0)}
+                  {a?.pending ? <span className="text-amber-700"> (+{inr(a.pending)} waiting)</span> : null}
+                </p>
+              </div>
+              <div className="shrink-0 text-right">
+                <p className="font-display text-xl font-extrabold tabular-nums text-brand-700">{num(b.holding + b.damaged)}</p>
+                <p className="text-[11px] text-ink-500">remaining</p>
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+      <div className="hidden overflow-x-auto md:block">
         <table className="w-full min-w-[600px] text-sm">
           <thead className="text-left text-xs text-ink-500">
             <tr className="border-b border-stone-200">

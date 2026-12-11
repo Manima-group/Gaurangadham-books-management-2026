@@ -47,10 +47,15 @@ export function Paged({ as = "div", className = "", pageSize = 10, label = "item
   const s = usePages(children, pageSize, resetOn);
   const box = useRef<HTMLDivElement>(null);
   const Tag = as;
+  // "md:hidden" / "hidden md:block" on a list must hide its pager too: otherwise a desktop page shows
+  // the phone list's pager (which turns pages of a hidden list) next to the table's own pager.
+  const vis = /^(?:(?:sm|md|lg|xl):)?(?:hidden|block)$/;
+  const outer = className.split(/\s+/).filter((c) => vis.test(c)).join(" ");
+  const inner = className.split(/\s+/).filter((c) => c && !vis.test(c)).join(" ");
   return (
-    <div>
+    <div className={outer || undefined}>
       <div ref={box} className={height === "none" ? "" : `${panelClass(height)} -mx-1 px-1`}>
-        <Tag className={className} data-testid={testId}>{s.slice}</Tag>
+        <Tag className={inner} data-testid={testId}>{s.slice}</Tag>
       </div>
       <Pager {...s} label={label} box={box} />
     </div>
