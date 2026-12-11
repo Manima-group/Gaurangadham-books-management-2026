@@ -290,12 +290,19 @@ input, select, textarea { font-size: 16px; }
   .fb-check { animation: none; stroke-dashoffset: 0; }
 }
 
-/* Card-style links (tiles, rows, list items) react to hover and press, so it is clear they open something */
+/* Card-style links (tiles, rows, list items) react to hover and press, so it is clear they open something.
+   Stretched links (an ::after overlay that covers the whole card) are left out: a filter on the link
+   would make the overlay shrink to the link itself, the pointer would fall off it, the hover would end
+   and the overlay would grow back, so the cursor flickered between hand and arrow and clicks missed.
+   Their card reacts instead (see .card-link below). */
 @media (hover: hover) {
-  main a[href][class*="rounded"]:not([class*="btn"]):hover { filter: brightness(0.985); }
+  main a[href][class*="rounded"]:not([class*="btn"]):not([class*="after:absolute"]):hover { filter: brightness(0.985); }
 }
-main a[href][class*="rounded"]:not([class*="btn"]) { transition-property: color, background-color, border-color, outline-color, text-decoration-color, opacity, box-shadow, transform, translate, scale, filter; transition-duration: 150ms; }
-main a[href][class*="rounded"]:not([class*="btn"]):active { filter: brightness(0.96); }
+main a[href][class*="rounded"]:not([class*="btn"]):not([class*="after:absolute"]) { transition-property: color, background-color, border-color, outline-color, text-decoration-color, opacity, box-shadow, transform, translate, scale, filter; transition-duration: 150ms; }
+main a[href][class*="rounded"]:not([class*="btn"]):not([class*="after:absolute"]):active { filter: brightness(0.96); }
+/* A card whose whole area is one stretched link: hand cursor everywhere, press feedback on the card */
+.card-link { cursor: pointer; transition: background-color 150ms, box-shadow 150ms; }
+.card-link:has(> a[class*="after:absolute"]:active) { background-color: #fafaf9; }
 
 /* Slim, quiet scrollbars for the few areas that scroll on their own (menu, wide tables) */
 @media (hover: hover) {

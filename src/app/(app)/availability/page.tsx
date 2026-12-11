@@ -113,7 +113,7 @@ export default async function AvailabilityPage({ searchParams }: { searchParams:
       ) : view === "book" ? (
         <Paged as="ul" className="grid gap-3 md:grid-cols-2" pageSize={12} label="books">
           {list.map((b) => (
-            <li key={b.id} className="relative rounded-2xl border border-stone-200/70 bg-white p-4 shadow-card hover:ring-2 hover:ring-brand-300">
+            <li key={b.id} className="card-link relative rounded-2xl border border-stone-200/70 bg-white p-4 shadow-card hover:ring-2 hover:ring-brand-300">
               <Link href={withQuery(`/availability/${b.id}`, { dham: dhamFilter ? String(dhamFilter) : undefined })} className="block after:absolute after:inset-0 after:rounded-2xl" data-testid="avail-book">
                 <div className="flex items-start justify-between gap-2">
                   <div>
