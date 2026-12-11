@@ -5,6 +5,7 @@ import { cancelCentralRequest } from "@/app/actions/central";
 import { fmtDateTime } from "@/lib/format";
 import { Badge, Card, EmptyState, PageHeader } from "@/components/ui";
 import { ReceiveCentralForm, RequestForm } from "../forms";
+import { PendingButton } from "@/components/client";
 
 const REQ = { requested: ["Waiting", "amber"], partly_sent: ["Partly sent", "blue"], sent: ["Sent", "green"], declined: ["Declined", "red"], cancelled: ["Cancelled", "gray"] } as const;
 
@@ -39,7 +40,7 @@ export default async function RequestFromCentralPage() {
                 <li key={x.r.id} className="rounded-lg bg-stone-50 px-3 py-2">
                   <p><b>{refR(x.r.id)}</b> <Badge tone={REQ[x.r.status][1]}>{REQ[x.r.status][0]}</Badge></p>
                   <p className="text-xs text-ink-500">{x.lines.map((l) => `${l.qty_requested} × ${l.title}`).join(", ")}{x.r.declineReason ? ` · “${x.r.declineReason}”` : ""}</p>
-                  {x.r.status === "requested" && <form action={cancelCentralRequest}><input type="hidden" name="id" value={x.r.id} /><button className="text-xs font-semibold text-red-700">Cancel request</button></form>}
+                  {x.r.status === "requested" && <form action={cancelCentralRequest}><input type="hidden" name="id" value={x.r.id} /><PendingButton className="text-xs font-semibold text-red-700">Cancel request</PendingButton></form>}
                 </li>
               ))}
             </Paged>

@@ -8,6 +8,7 @@ import { Card, EmptyState, PageHeader } from "@/components/ui";
 import { ClearAll, NotifDelete, NotifOpen } from "./buttons";
 import { PushCard } from "@/components/push";
 import { pushPublicKey } from "@/lib/push";
+import { PendingButton } from "@/components/client";
 
 export default async function NotificationsPage() {
   const u = await requireSignedIn();
@@ -22,7 +23,7 @@ export default async function NotificationsPage() {
         actions={
           rows.length ? (
             <>
-              {unread > 0 && <form action={markAllRead}><button className="btn-secondary btn-sm w-full">Mark all as read</button></form>}
+              {unread > 0 && <form action={markAllRead}><PendingButton className="btn-secondary btn-sm w-full">Mark all as read</PendingButton></form>}
               <ClearAll />
             </>
           ) : undefined

@@ -7,6 +7,7 @@ import { toast } from "./toast";
 import { logoutAction } from "@/app/actions/auth";
 import { FEEDBACK_TAGS, MANIMA_INSTA, MANIMA_PHONE, MANIMA_TEL, RATING_WORD } from "@/lib/feedback";
 import { MANIMA_NAME, MANIMA_SITE, MANIMA_URL } from "@/lib/brand";
+import { PendingButton } from "./client";
 
 const EVENT = "gb:feedback-logout";
 
@@ -47,7 +48,9 @@ export function FeedbackHost({ due, loginCount, reviewUrl = null }: { due: boole
 export function LogoutButton({ feedbackDue }: { feedbackDue: boolean }) {
   return (
     <form action={logoutAction} data-allow-ro>
-      <button
+      <PendingButton
+        pending="Logging out…"
+        data-testid="logout"
         onClick={(e) => {
           if (!feedbackDue) return;
           e.preventDefault();
@@ -56,7 +59,7 @@ export function LogoutButton({ feedbackDue }: { feedbackDue: boolean }) {
         className="w-full rounded-xl px-3 py-2 text-left text-sm font-medium text-red-700 hover:bg-red-50"
       >
         ⎋ Log out
-      </button>
+      </PendingButton>
     </form>
   );
 }

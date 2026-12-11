@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, startTransition, useContext, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { createContext, startTransition, useContext, useEffect, useRef, useState, type ButtonHTMLAttributes, type FormEvent, type ReactNode } from "react";
 import { useFormStatus } from "react-dom";
 import type { ActionState } from "@/lib/action";
 import { toast } from "./toast";
@@ -101,6 +101,32 @@ export function SubmitButton({
       {button}
       <PanelCancel size={size} />
     </span>
+  );
+}
+
+/**
+ * A plain submit button for a one-tap form (`<form action={serverAction}>`) that keeps its own look
+ * (link, chip, menu row…) but, while the save runs, shows a spinner + `pending` text and can't be tapped twice.
+ */
+export function PendingButton({ children, pending, className = "", disabled, ...rest }: ButtonHTMLAttributes<HTMLButtonElement> & { pending?: string }) {
+  const { pending: busy } = useFormStatus();
+  return (
+    <button
+      type="submit"
+      {...rest}
+      disabled={busy || disabled}
+      aria-busy={busy || undefined}
+      className={`${className} ${busy ? "inline-flex cursor-wait items-center gap-2 opacity-80" : ""}`}
+    >
+      {busy ? (
+        <>
+          <span className="h-3.5 w-3.5 shrink-0 animate-spin rounded-full border-2 border-current border-t-transparent" aria-hidden />
+          {pending ?? "Please wait…"}
+        </>
+      ) : (
+        children
+      )}
+    </button>
   );
 }
 

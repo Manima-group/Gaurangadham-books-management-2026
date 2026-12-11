@@ -9,6 +9,7 @@ import { DeleteButton } from "@/components/delete";
 import { deleteContact, reviewDuplicate } from "@/app/actions/outreach";
 import { ContactForm } from "../form";
 import { eventsFor } from "../data";
+import { PendingButton } from "@/components/client";
 
 /** One contact: details, consent, who collected it, duplicate review, corrections and deletion. */
 export default async function ContactPage({ params }: { params: Promise<{ id: string }> }) {
@@ -51,8 +52,8 @@ export default async function ContactPage({ params }: { params: Promise<{ id: st
             {other && canSeeContact(u, other) ? <> as <a href={`/contacts/${other.id}`} className="font-semibold text-brand-700 underline">{other.fullName}</a> ({fmtDateTime(other.collectedAt)})</> : " (a record in another Dham)"}.
           </p>
           <div className="mt-3 flex flex-wrap gap-2">
-            <form action={reviewDuplicate}><input type="hidden" name="id" value={c.id} /><input type="hidden" name="status" value="duplicate" /><button className="btn-secondary btn-sm">Mark as duplicate</button></form>
-            <form action={reviewDuplicate}><input type="hidden" name="id" value={c.id} /><input type="hidden" name="status" value="not_duplicate" /><button className="btn-secondary btn-sm">Not a duplicate</button></form>
+            <form action={reviewDuplicate}><input type="hidden" name="id" value={c.id} /><input type="hidden" name="status" value="duplicate" /><PendingButton className="btn-secondary btn-sm">Mark as duplicate</PendingButton></form>
+            <form action={reviewDuplicate}><input type="hidden" name="id" value={c.id} /><input type="hidden" name="status" value="not_duplicate" /><PendingButton className="btn-secondary btn-sm">Not a duplicate</PendingButton></form>
           </div>
         </Card>
       )}

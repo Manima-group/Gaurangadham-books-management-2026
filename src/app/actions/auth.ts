@@ -1,7 +1,8 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { headers } from "next/headers";
+import { cookies, headers } from "next/headers";
+import { after } from "next/server";
 import { eq, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { auth } from "@/lib/auth";
@@ -55,8 +56,20 @@ export async function loginAction(_: ActionState, fd: FormData): Promise<ActionS
   redirect(u.onboarded ? "/dashboard" : "/welcome");
 }
 
+/**
+ * Log out without waiting on the database: the login cookies are cleared in this reply and the
+ * session row is removed right after it is sent. (Waiting for Better Auth's signOut, and then for the
+ * login page to look the old session up again, made log out take seconds when the database was asleep.)
+ */
 export async function logoutAction() {
-  await auth.api.signOut({ headers: await headers() });
+  const ctx = await auth.$context;
+  const jar = await cookies();
+  const signed = jar.get(ctx.authCookies.sessionToken.name)?.value;
+  for (const c of [ctx.authCookies.sessionToken, ctx.authCookies.sessionData, ctx.authCookies.dontRememberToken])
+    jar.set(c.name, "", { ...c.options, sameSite: c.options.sameSite?.toLowerCase() as "lax" | "strict" | "none" | undefined, maxAge: 0 });
+  // Cookie value is "<token>.<signature>"; the session row is keyed by the token.
+  const token = signed ? decodeURIComponent(signed).replace(/\.[^.]*$/, "") : "";
+  if (token) after(() => ctx.internalAdapter.deleteSession(token).catch(() => {}));
   redirect("/login");
 }
 
