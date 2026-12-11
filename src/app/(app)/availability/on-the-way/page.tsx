@@ -35,7 +35,7 @@ export default async function OnTheWayPage({ searchParams }: { searchParams: Pro
     <>
       <PageHeader
         title={book ? `On the way: ${book.title} (${book.language})` : "Books on the way"}
-        crumbs={[{ label: "Home", href: "/dashboard" }, { label: "Book Availability", href: "/availability" }, { label: "On the way" }]}
+        crumbs={[{ label: "Home", href: "/dashboard" }, availabilityScope(u).allowed ? { label: "Book Availability", href: "/availability" } : u.isCentral ? { label: "Central Store", href: "/central" } : { label: "Book Availability" }, { label: "On the way" }]}
         doHere="Every batch that has been sent but not yet confirmed: which books, how many, from where to which Dham, when, by whom, and who has to confirm it."
         next="The receiver counts the books and confirms. Only then are they added to their shelf."
       />

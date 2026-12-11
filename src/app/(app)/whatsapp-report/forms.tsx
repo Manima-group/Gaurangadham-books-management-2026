@@ -127,8 +127,8 @@ export function AddPeople({ people, dhams }: { people: Pickable[]; dhams: Dham[]
               <li key={p.id} className="flex items-center gap-3 px-3 py-2.5 hover:bg-stone-50">
                 <Avatar name={p.name} />
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-semibold text-ink-900">{p.name}</p>
-                  <p className="truncate text-xs text-ink-500">{p.role}{p.dham ? ` · ${p.dham}` : ""} · {p.phone}</p>
+                  <p className="break-words text-sm font-semibold text-ink-900">{p.name}</p>
+                  <p className="break-words text-xs text-ink-500">{p.role}{p.dham ? ` · ${p.dham}` : ""} · {p.phone}</p>
                 </div>
                 <button type="button" onClick={() => add(p)} disabled={pending} className="btn-secondary btn-sm shrink-0" data-testid={`wa-add-${p.id}`}>
                   {adding === p.id && pending ? "Adding…" : "+ Add"}
@@ -139,7 +139,7 @@ export function AddPeople({ people, dhams }: { people: Pickable[]; dhams: Dham[]
         )}
         {shown.length > visible.length && (
           <button type="button" onClick={() => setLimit((l) => l + STEP)} className="w-full border-t border-stone-100 py-2.5 text-sm font-semibold text-brand-700 hover:bg-stone-50" data-testid="wa-more">
-            Show {Math.min(STEP, shown.length - visible.length)} more · {shown.length - visible.length} not shown
+            Show {Math.min(STEP, shown.length - visible.length)} more ({visible.length} of {shown.length} shown)
           </button>
         )}
       </div>
@@ -163,8 +163,8 @@ export function RecipientRow({ r, dhams, connected }: { r: Row; dhams: Dham[]; c
       <div className="flex min-w-0 items-center gap-3">
         <Avatar name={r.name} muted={!r.on} />
         <div className="min-w-0">
-          <p className="truncate text-sm font-semibold text-ink-900">{r.name}{!r.personActive && <span className="ml-1 text-xs font-normal text-red-700">(inactive)</span>}</p>
-          <p className="truncate text-xs text-ink-500">{r.role}{r.dham ? ` · ${r.dham}` : ""} · {r.phone}</p>
+          <p className="break-words text-sm font-semibold text-ink-900">{r.name}{!r.personActive && <span className="ml-1 text-xs font-normal text-red-700">(inactive)</span>}</p>
+          <p className="break-words text-xs text-ink-500">{r.role}{r.dham ? ` · ${r.dham}` : ""} · {r.phone}</p>
           {r.lastSentAt && <p className="text-[11px] text-ink-500">Last sent {r.lastSentAt}</p>}
           {r.on && r.lastResult && r.lastResult !== "ok" && <p className="text-[11px] text-red-700">{r.lastResult}</p>}
         </div>
