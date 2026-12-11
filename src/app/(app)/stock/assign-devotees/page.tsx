@@ -7,6 +7,7 @@ import { num, todayIST } from "@/lib/format";
 import { assignToDevotee } from "@/app/actions/stock";
 import { AllocationForm } from "@/components/allocation";
 import { Card, EmptyState, Field, LinkButton, PageHeader } from "@/components/ui";
+import { PersonPicker } from "@/components/search";
 
 export default async function AssignDevoteesPage({ searchParams }: { searchParams: Promise<{ devotee?: string; dham?: string }> }) {
   const u = await requireUser("admin", "manager");
@@ -48,16 +49,25 @@ export default async function AssignDevoteesPage({ searchParams }: { searchParam
               devotees.length === 0 ? (
                 <EmptyState icon="🙋" title="No devotees in this Dham yet" action={<LinkButton href="/people?role=devotee" size="sm">Add a Devotee</LinkButton>} />
               ) : (
-                <Field label="Devotee" htmlFor="devotee">
-                  <select id="devotee" name="devotee" defaultValue={sp.devotee ?? ""} className="field-input">
-                    <option value="">Choose a devotee…</option>
-                    {devotees.map((d) => <option key={d.id} value={d.id}>{d.name}{d.id === u.id ? " — me (to distribute myself)" : d.role === "manager" ? " (Sector Sevak)" : ""}</option>)}
-                  </select>
-                </Field>
+                <div className="space-y-1.5">
+                  <p className="text-sm font-semibold text-ink-900">Devotee</p>
+                  <PersonPicker
+                    key={dhamId}
+                    name="devotee"
+                    defaultValue={sp.devotee}
+                    submitOnPick
+                    testId="devotee-picker"
+                    options={devotees.map((d) => ({
+                      id: d.id,
+                      label: d.id === u.id ? `${d.name} — me (to distribute myself)` : d.role === "manager" ? `${d.name} (Sector Sevak)` : d.name,
+                      sub: d.phone ? `📱 ${d.phone}` : undefined,
+                    }))}
+                  />
+                </div>
               )
             )}
             {notEligible > 0 && <p className="text-xs text-ink-500" data-testid="assign-hidden-note">{notEligible} devotee{notEligible === 1 ? " is" : "s are"} not listed: Book Distribution is not turned on (or registration not approved).</p>}
-            <button className="btn-secondary w-full">Continue</button>
+            {u.role === "admin" && <button className="btn-secondary w-full">Show devotees</button>}
           </form>
           {dev && (
             <div className="mt-4 rounded-xl bg-stone-50 p-3 text-sm">

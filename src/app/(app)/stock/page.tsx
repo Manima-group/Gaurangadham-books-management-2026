@@ -1,4 +1,5 @@
 import { Paged, PagedTable } from "@/components/paged";
+import { SearchPaged } from "@/components/search";
 import { DownloadReport } from "@/components/download";
 import Link from "next/link";
 import { requireUser } from "@/lib/session";
@@ -96,7 +97,8 @@ export default async function StockPage() {
         {devotees.length === 0 ? (
           <p className="text-sm text-ink-500">No devotees yet. <Link href="/people" className="font-semibold underline">Add a devotee</Link>.</p>
         ) : (
-          <Paged as="ul" className="divide-y divide-stone-100" pageSize={10} label="devotees">
+          <SearchPaged as="ul" className="divide-y divide-stone-100" pageSize={10} label="devotees" what="devotee" testId="stock-devotees"
+            placeholder="Search devotee by name or mobile" keys={devotees.map((d) => `${d.name} ${d.phone ?? ""}`)}>
             {devotees.map((d) => {
               const m = devStocks.get(d.id) ?? new Map();
               return (
@@ -112,7 +114,7 @@ export default async function StockPage() {
                 </li>
               );
             })}
-          </Paged>
+          </SearchPaged>
         )}
       </Card>
     </>
