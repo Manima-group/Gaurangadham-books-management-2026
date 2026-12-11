@@ -23,6 +23,11 @@ export default async function AvailabilityPage({ searchParams }: { searchParams:
   const view = sp.view === "dham" ? "dham" : "book";
   const show = sp.show === "shelf" || sp.show === "devotees" || sp.show === "titles" ? sp.show : "all";
   const q = (sp.q ?? "").trim().toLowerCase();
+  // The number every card, chip and Dham line shows follows the chosen tile:
+  // "On Dham shelves" → shelf copies only, "With devotees" → devotee copies only, otherwise both.
+  const count = (v: { shelf: number; withDevotees: number }) =>
+    show === "shelf" ? v.shelf : show === "devotees" ? v.withDevotees : v.shelf + v.withDevotees;
+  const countLabel = show === "shelf" ? "on shelves" : show === "devotees" ? "with devotees" : "available";
   const list = books.filter(
     (b) =>
       (!q || `${b.title} ${b.language}`.toLowerCase().includes(q)) &&
@@ -45,7 +50,11 @@ export default async function AvailabilityPage({ searchParams }: { searchParams:
   const onlyComing = books.length - titles;
   const incomingTo = new Map<number, number>();
   for (const w of ways) if (w.toDhamId != null) incomingTo.set(w.toDhamId, (incomingTo.get(w.toDhamId) ?? 0) + w.qty);
-  const SHOWING: Record<string, string> = { shelf: "only books on Dham shelves", devotees: "only books with devotees", titles: "only books that can be given out now" };
+  const SHOWING: Record<string, string> = {
+    shelf: "only copies on Dham shelves (copies with devotees are not counted)",
+    devotees: "only copies with devotees (shelf copies are not counted)",
+    titles: "only book titles that have copies now (shelf + devotees)",
+  };
   const otw = (book?: number) => withQuery("/availability/on-the-way", { book: book ? String(book) : undefined, dham: dhamFilter ? String(dhamFilter) : undefined });
   const state = { view, dham: sp.dham, q: sp.q, show: sp.show };
   const scopeName = dhamFilter ? dhamName.get(dhamFilter) : all ? "all Dhams" : u.dhamName;
@@ -60,9 +69,9 @@ export default async function AvailabilityPage({ searchParams }: { searchParams:
       />
 
       <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <StatCard label="On Dham shelves" value={num(shelf)} tone="blue" icon="📦" active={show === "shelf"} href={`${withQuery(base, { ...state, view: "book", show: show === "shelf" ? undefined : "shelf" })}#books`} hint="Tap to see only these" />
-        <StatCard label="With devotees" value={num(withDev)} tone="purple" icon="🙋" active={show === "devotees"} href={`${withQuery(base, { ...state, view: "book", show: show === "devotees" ? undefined : "devotees" })}#books`} hint="Tap to see only these" />
-        <StatCard label="Book titles available" value={num(titles)} tone="green" icon="📚" active={show === "titles"} href={`${withQuery(base, { ...state, view: "book", show: show === "titles" ? undefined : "titles" })}#books`} hint={onlyComing ? `+ ${num(onlyComing)} only on the way` : "Tap to see these titles"} />
+        <StatCard label="On Dham shelves" value={num(shelf)} tone="blue" icon="📦" active={show === "shelf"} href={`${withQuery(base, { ...state, view: "book", show: show === "shelf" ? undefined : "shelf" })}#books`} hint={show === "shelf" ? "Showing shelf copies · tap for all" : "Ready at the Dham · tap to see"} />
+        <StatCard label="With devotees" value={num(withDev)} tone="purple" icon="🙋" active={show === "devotees"} href={`${withQuery(base, { ...state, view: "book", show: show === "devotees" ? undefined : "devotees" })}#books`} hint={show === "devotees" ? "Showing devotee copies · tap for all" : "Taken out to distribute · tap to see"} />
+        <StatCard label="Book titles available" value={num(titles)} tone="green" icon="📚" active={show === "titles"} href={`${withQuery(base, { ...state, view: "book", show: show === "titles" ? undefined : "titles" })}#books`} hint={show === "titles" ? "Showing these titles · tap for all" : onlyComing ? `Books with copies now · + ${num(onlyComing)} only on the way` : "Books with copies now · tap to see"} />
         {showTransit ? (
           <StatCard label="On the way" value={num(transit)} tone="amber" icon="🚚" href={otw()} hint={transitHint} />
         ) : (
@@ -121,15 +130,15 @@ export default async function AvailabilityPage({ searchParams }: { searchParams:
                     <p className="text-sm text-ink-500">{b.language} · {SIZE_LABEL[b.size]}</p>
                   </div>
                   <div className="text-right">
-                    <p className="font-display text-2xl font-bold text-ink-900">{num(b.shelf + b.withDevotees)}</p>
-                    <p className="text-xs text-ink-500">available</p>
+                    <p className="font-display text-2xl font-bold text-ink-900">{num(count(b))}</p>
+                    <p className="text-xs text-ink-500">{countLabel}</p>
                   </div>
                 </div>
               </Link>
               <div className="mt-2 flex flex-wrap gap-1.5 text-xs">
-                <Badge tone="blue">📦 Shelf {num(b.shelf)}</Badge>
-                <Badge tone="purple">🙋 Devotees {num(b.withDevotees)}</Badge>
-                {b.inTransit > 0 && (
+                {show !== "devotees" && <Badge tone="blue">📦 Shelf {num(b.shelf)}</Badge>}
+                {show !== "shelf" && <Badge tone="purple">🙋 Devotees {num(b.withDevotees)}</Badge>}
+                {(show === "all" || show === "titles") && b.inTransit > 0 && (
                   <Link href={otw(b.id)} className="relative z-10 rounded-full hover:ring-2 hover:ring-amber-300" title="See which batches are bringing this book" data-testid="avail-transit-chip">
                     <Badge tone="amber">🚚 On the way {num(b.inTransit)} ›</Badge>
                   </Link>
@@ -137,7 +146,7 @@ export default async function AvailabilityPage({ searchParams }: { searchParams:
               </div>
               {dhams.length > 1 && (
                 <p className="mt-2 text-sm text-ink-700">
-                  {[...b.byDham.entries()].map(([d, v]) => `${dhamName.get(d)} ${num(v.shelf + v.withDevotees)}`).join(" · ")}
+                  {[...b.byDham.entries()].filter(([, v]) => count(v) > 0).sort(([, a], [, z]) => count(z) - count(a)).map(([d, v]) => `${dhamName.get(d)} ${num(count(v))}`).join(" · ")}
                 </p>
               )}
               <p className="mt-2 text-sm font-semibold text-brand-700">See who has it →</p>
@@ -147,10 +156,10 @@ export default async function AvailabilityPage({ searchParams }: { searchParams:
       ) : (
         <div className="space-y-4">
           {dhams.map((d) => {
-            const rows = list.filter((b) => b.byDham.has(d.id));
-            const sum = rows.reduce((a, b) => { const v = b.byDham.get(d.id)!; return a + v.shelf + v.withDevotees; }, 0);
+            const rows = list.filter((b) => { const v = b.byDham.get(d.id); return v != null && count(v) > 0; });
+            const sum = rows.reduce((a, b) => a + count(b.byDham.get(d.id)!), 0);
             return (
-              <Card key={d.id} title={`${d.name} — ${num(sum)} books`}
+              <Card key={d.id} title={`${d.name} — ${num(sum)} ${show === "shelf" ? "books on the shelf" : show === "devotees" ? "books with devotees" : "books"}`}
                 actions={incomingTo.get(d.id) ? (
                   <Link href={withQuery("/availability/on-the-way", { dham: String(d.id) })} className="rounded-full hover:ring-2 hover:ring-amber-300">
                     <Badge tone="amber">🚚 {num(incomingTo.get(d.id)!)} on the way here ›</Badge>
@@ -168,9 +177,9 @@ export default async function AvailabilityPage({ searchParams }: { searchParams:
                       <thead>
                         <tr className="text-left text-ink-500">
                           <th className="py-2 pr-3 font-semibold">Book</th>
-                          <th className="py-2 pr-3 text-right font-semibold">On shelf</th>
-                          <th className="py-2 pr-3 text-right font-semibold">With devotees</th>
-                          <th className="py-2 text-right font-semibold">Total</th>
+                          {show !== "devotees" && <th className="py-2 pr-3 text-right font-semibold">On shelf</th>}
+                          {show !== "shelf" && <th className="py-2 pr-3 text-right font-semibold">With devotees</th>}
+                          {(show === "all" || show === "titles") && <th className="py-2 text-right font-semibold">Total</th>}
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-stone-100">
@@ -182,9 +191,9 @@ export default async function AvailabilityPage({ searchParams }: { searchParams:
                                 <Link href={`/availability/${b.id}?dham=${d.id}`} className="inline-flex min-h-10 items-center font-semibold text-brand-700 underline-offset-2 hover:underline">{b.title}</Link>
                                 <span className="text-ink-500"> · {b.language}</span>
                               </td>
-                              <td className="py-2 pr-3 text-right tabular-nums">{num(v.shelf)}</td>
-                              <td className="py-2 pr-3 text-right tabular-nums">{num(v.withDevotees)}</td>
-                              <td className="py-2 text-right font-semibold tabular-nums">{num(v.shelf + v.withDevotees)}</td>
+                              {show !== "devotees" && <td className={`py-2 pr-3 text-right tabular-nums ${show === "shelf" ? "font-semibold" : ""}`}>{num(v.shelf)}</td>}
+                              {show !== "shelf" && <td className={`py-2 pr-3 text-right tabular-nums ${show === "devotees" ? "font-semibold" : ""}`}>{num(v.withDevotees)}</td>}
+                              {(show === "all" || show === "titles") && <td className="py-2 text-right font-semibold tabular-nums">{num(v.shelf + v.withDevotees)}</td>}
                             </tr>
                           );
                         })}
