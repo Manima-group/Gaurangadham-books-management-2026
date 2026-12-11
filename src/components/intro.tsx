@@ -91,7 +91,15 @@ export function IntroSplash({ title = APP_NAME }: { title?: string }) {
   }, []);
 
   useEffect(() => {
-    if (document.documentElement.classList.contains("no-splash")) {
+    // Already seen in this browser session: never show it again. Check sessionStorage too, not only the
+    // <html> class set by the head script: if React ever has to rebuild the page on the client (a hydration
+    // error on a slow, busy phone), that class is lost and the 8-second intro used to replay on a random page.
+    let seen = false;
+    try {
+      seen = !location.search.includes("intro=1") && !!sessionStorage.getItem(KEY);
+    } catch {}
+    if (seen || document.documentElement.classList.contains("no-splash")) {
+      document.documentElement.classList.add("no-splash");
       setState("gone");
       return;
     }
