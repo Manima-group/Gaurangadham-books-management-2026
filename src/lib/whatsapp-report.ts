@@ -2,6 +2,8 @@ import "server-only";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { addDays, fmtDate, inr, num, todayIST } from "./format";
+import { driveOn, leaderboard } from "./sankalp";
+import type { SankalpRow } from "./sankalp-math";
 
 type Row = Record<string, unknown>;
 const rows = async <T = Row>(q: ReturnType<typeof sql>) => (await db.execute(q)) as unknown as T[];
@@ -164,6 +166,72 @@ For more details, log in: https://books.manima.co.in/
 
 Sent by Manima AI-Tech Solutions`;
 
+/* v2 templates (Dec 2026): Big/Small books and each Dham's sankalp for the running Drive.
+   The app uses these layouts when the template name in settings ends with "_v2". */
+export const DHAM_TEMPLATE_TEXT_V2 = `📚 Report from {{1}}
+🛕 Daily Sales: {{2}}
+📅 {{3}}
+
+📖 Books distributed: {{4}} (Big {{5}} · Small {{6}})
+🎯 Sankalp: {{7}}
+📈 Progress: {{8}}
+💵 Sales value: {{9}}
+💰 Collected: {{10}} (Cash {{11}} · UPI {{12}})
+🎪 Shared stall: {{13}}
+🏦 Money submitted: {{14}}
+👥 Devotees reported: {{15}}
+⏳ Waiting for review: {{16}}
+❗ Not reported: {{17}}
+🏆 Top books: {{18}}
+
+For more details, log in: https://books.manima.co.in/
+
+Sent by Manima AI-Tech Solutions`;
+
+export const ALL_TEMPLATE_TEXT_V2 = `📚 Report from {{1}}
+🛕 All Dhams Daily Sales
+📅 {{2}}
+🎯 Drive: {{3}}
+
+📖 Total books: {{4}}
+💵 Total sales value: {{5}}
+
+🛕 Dham-wise
+1. {{6}}
+🎯 Sankalp: {{7}}
+2. {{8}}
+🎯 Sankalp: {{9}}
+3. {{10}}
+🎯 Sankalp: {{11}}
+4. {{12}}
+🎯 Sankalp: {{13}}
+5. {{14}}
+🎯 Sankalp: {{15}}
+6. {{16}}
+🎯 Sankalp: {{17}}
+
+For more details, log in: https://books.manima.co.in/
+
+Sent by Manima AI-Tech Solutions`;
+
+export const isV2 = (template: string) => /_v2$/i.test(template.trim());
+
+/** Sankalp progress of the Drive running on `date`, counted from the Drive's start up to `date` (same as the Sankalp page). */
+export type SankalpDay = { drive: string | null; rows: SankalpRow[] };
+export async function sankalpOn(date: string, dhamId?: number): Promise<SankalpDay> {
+  const c = await driveOn(date, dhamId);
+  return c ? { drive: c.name, rows: await leaderboard(c, date) } : { drive: null, rows: [] };
+}
+
+const pctText = (p: number) => `${Number.isInteger(p) ? p : p.toFixed(1)}%`;
+/** "Big 320/500 · Small 1,450/2,000 · 69.7%" for one Dham, or why there is none. */
+function sankalpShort(sk: SankalpDay, dhamId: number) {
+  if (!sk.drive) return "No Drive running";
+  const r = sk.rows.find((x) => x.dhamId === dhamId);
+  if (!r || r.pct == null) return "No sankalp set";
+  return `Big ${num(r.big)}/${num(r.bigTarget!)} · Small ${num(r.small)}/${num(r.smallTarget!)} · ${pctText(r.pct)}`;
+}
+
 /** Dham lines in the Chakra Sevak template. With more Dhams, the last line holds the rest together. */
 export const DHAM_SLOTS = 6;
 
@@ -218,6 +286,43 @@ export function allParams(all: DhamDay[], date: string, appName: string): string
     num(all.reduce((a, f) => a + f.books, 0)),
     inr(all.reduce((a, f) => a + f.salesPaise, 0)),
     ...slots,
+  ].map((v) => cleanValue(v));
+}
+
+/** Values {{1}}…{{18}} of the v2 Sector Sevak template: v1 values plus sankalp ({{7}}) and progress ({{8}}). */
+export function dhamParamsV2(f: DhamDay, date: string, appName: string, sk: SankalpDay): string[] {
+  const v1 = dhamParams(f, date, appName);
+  const r = sk.rows.find((x) => x.dhamId === f.dhamId);
+  const ranked = sk.rows.filter((x) => x.rank).length;
+  const progress = !sk.drive ? "-"
+    : !r || r.pct == null ? "No sankalp set for this Dham"
+    : `Big ${num(r.big)} of ${num(r.bigTarget!)} · Small ${num(r.small)} of ${num(r.smallTarget!)} · ${pctText(r.pct)} achieved · Rank ${r.rank} of ${ranked}`;
+  return [...v1.slice(0, 6), sk.drive ?? "No Drive running", progress, ...v1.slice(6)].map((v) => cleanValue(v));
+}
+
+/** Values {{1}}…{{17}} of the v2 Chakra Sevak template: totals with Big/Small, then two lines per Dham (sales, sankalp). */
+export function allParamsV2(all: DhamDay[], date: string, appName: string, sk: SankalpDay): string[] {
+  const ranked = [...all].sort((a, b) => b.books - a.books || a.dham.localeCompare(b.dham));
+  const sizes = (big: number, small: number) => `(Big ${num(big)} · Small ${num(small)})`;
+  const line = (f: DhamDay) => `${f.dham}: ${books(f.books)} ${sizes(f.big, f.small)} · ${inr(f.salesPaise)}`;
+  const slots: string[][] = ranked.slice(0, DHAM_SLOTS).map((f) => [line(f), sankalpShort(sk, f.dhamId)]);
+  if (ranked.length > DHAM_SLOTS) {
+    const rest = ranked.slice(DHAM_SLOTS - 1);
+    const sum = (k: "books" | "big" | "small" | "salesPaise") => rest.reduce((a, f) => a + f[k], 0);
+    slots[DHAM_SLOTS - 1] = [
+      `Others (${rest.map((f) => f.dham).join(", ")}): ${books(sum("books"))} ${sizes(sum("big"), sum("small"))} · ${inr(sum("salesPaise"))}`,
+      rest.map((f) => `${f.dham} ${sankalpShort(sk, f.dhamId)}`).join("; "),
+    ];
+  }
+  while (slots.length < DHAM_SLOTS) slots.push(["-", "-"]);
+  const total = (k: "books" | "big" | "small" | "salesPaise") => all.reduce((a, f) => a + f[k], 0);
+  return [
+    appName,
+    fmtDate(date),
+    sk.drive ?? "No Drive running",
+    `${num(total("books"))} ${sizes(total("big"), total("small"))}`,
+    inr(total("salesPaise")),
+    ...slots.flat(),
   ].map((v) => cleanValue(v));
 }
 
@@ -327,15 +432,29 @@ export async function messageFor(
   choice: { report: "dham" | "all"; dhamId: number | null },
   date: string,
   s: Pick<WaSettings, "dhamTemplate" | "allTemplate" | "appName">,
-  cache: { all?: DhamDay[] } = {},
+  cache: { all?: DhamDay[]; sk?: Map<string, SankalpDay> } = {},
 ) {
   cache.all ??= await dhamDayFigures(date);
+  cache.sk ??= new Map();
+  const sankalp = async (dhamId?: number) => {
+    const k = String(dhamId ?? "all");
+    if (!cache.sk!.has(k)) cache.sk!.set(k, await sankalpOn(date, dhamId));
+    return cache.sk!.get(k)!;
+  };
   if (choice.report === "all") {
+    if (isV2(s.allTemplate)) {
+      const params = allParamsV2(cache.all, date, s.appName, await sankalp());
+      return { template: s.allTemplate, params, preview: fillTemplate(ALL_TEMPLATE_TEXT_V2, params) };
+    }
     const params = allParams(cache.all, date, s.appName);
     return { template: s.allTemplate, params, preview: fillTemplate(ALL_TEMPLATE_TEXT, params) };
   }
   const own = cache.all.find((f) => f.dhamId === choice.dhamId);
   if (!own) return null;
+  if (isV2(s.dhamTemplate)) {
+    const params = dhamParamsV2(own, date, s.appName, await sankalp(own.dhamId));
+    return { template: s.dhamTemplate, params, preview: fillTemplate(DHAM_TEMPLATE_TEXT_V2, params) };
+  }
   const params = dhamParams(own, date, s.appName);
   return { template: s.dhamTemplate, params, preview: fillTemplate(DHAM_TEMPLATE_TEXT, params) };
 }
@@ -344,7 +463,7 @@ export async function messageFor(
 export async function sendDailyReports(date: string, opts: { dryRun?: boolean; onlyUserId?: string; settings?: WaSettings } = {}) {
   const s = opts.settings ?? (await getSettings());
   const recipients = (await activeRecipients()).filter((r) => !opts.onlyUserId || r.userId === opts.onlyUserId);
-  const cache: { all?: DhamDay[] } = {};
+  const cache: Parameters<typeof messageFor>[3] = {};
   const results: { name: string; ok: boolean; info: string; preview?: string }[] = [];
   for (const r of recipients) {
     const m = await messageFor(reportOf(r), date, s, cache);

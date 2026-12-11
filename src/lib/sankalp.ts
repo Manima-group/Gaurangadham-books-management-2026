@@ -15,8 +15,8 @@ export async function openDrives() {
 export const isLocked = (c: { startDate: string }) => todayIST() >= c.startDate;
 
 /** Leaderboard for one Drive: approved books in its dates, per Dham, against each Dham's sankalp. */
-export async function leaderboard(c: typeof schema.campaign.$inferSelect) {
-  const to = c.endDate && c.endDate < todayIST() ? c.endDate : todayIST();
+export async function leaderboard(c: typeof schema.campaign.$inferSelect, upTo = todayIST()) {
+  const to = c.endDate && c.endDate < upTo ? c.endDate : upTo;
   const r = (await db.execute(sql`
     select d.id, d.name, s.big_target, s.small_target,
       coalesce(sum(l.sold_qty) filter (where b.size = 'big'), 0)::int as big,
@@ -39,4 +39,13 @@ export async function myDhamSankalp(dhamId: number) {
   const rows = await leaderboard(c);
   const me = rows.find((r) => r.dhamId === dhamId);
   return me && me.pct != null ? { drive: c.name, pct: me.pct, rank: me.rank!, of: rows.filter((r) => r.rank).length, name: me.name } : null;
+}
+
+/** The Drive running on a date (newest first; an all-Dhams Drive wins over a one-Dham Drive), optionally one that covers a Dham. */
+export async function driveOn(date: string, dhamId?: number) {
+  const list = await db.select().from(schema.campaign)
+    .where(and(eq(schema.campaign.isActive, true), sql`${schema.campaign.startDate} <= ${date}`, sql`(${schema.campaign.endDate} is null or ${schema.campaign.endDate} >= ${date})`))
+    .orderBy(desc(schema.campaign.startDate));
+  const fits = list.filter((c) => dhamId == null || c.dhamId == null || c.dhamId === dhamId);
+  return fits.find((c) => c.dhamId == null) ?? fits[0] ?? null;
 }
