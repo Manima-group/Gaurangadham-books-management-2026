@@ -5,7 +5,7 @@ import { randomUUID } from "node:crypto";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, eq, gt, inArray, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db, schema } from "@/db";
 import { auth, hashPassword } from "@/lib/auth";
@@ -27,7 +27,25 @@ export async function createInvite(_: ActionState, fd: FormData): Promise<Action
   const days = Number(fd.get("days") || 90);
   if (!(INVITE_DAYS as readonly number[]).includes(days)) return fail("Please choose how long the link works.");
   const expiresAt = new Date(Date.now() + days * 86_400_000);
-  await db.insert(schema.registrationInvite).values({ token: newToken(), dhamId, createdBy: u.id, expiresAt });
+  // One active QR per Dham: an old one must be turned off before a new one is made.
+  // The lock stops two quick presses (or two Sevaks at once) from both creating one.
+  const existing = await db.transaction(async (tx) => {
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext('registration_invite'), ${dhamId})`);
+    const [cur] = await tx.select({ expiresAt: schema.registrationInvite.expiresAt }).from(schema.registrationInvite)
+      .where(and(eq(schema.registrationInvite.dhamId, dhamId), isNull(schema.registrationInvite.revokedAt), gt(schema.registrationInvite.expiresAt, new Date())))
+      .limit(1);
+    if (cur) return cur;
+    await tx.insert(schema.registrationInvite).values({ token: newToken(), dhamId, createdBy: u.id, expiresAt });
+    return null;
+  });
+  if (existing) {
+    revalidatePath("/people/registration"); // a page opened earlier now shows the QR that already exists
+    return fail(
+      `${d.name} already has a registration QR.`,
+      `Only one QR can be active for a Dham. Use the one under Active QR codes, or press "Turn off this QR" on it first and then create a new one.`,
+      u.role === "admin" ? { dhamId: `${d.name} already has an active QR` } : undefined,
+    );
+  }
   await logActivity(u.id, `${u.name} created a registration QR / link for ${d.name} (valid ${days} days)`, { dhamId });
   revalidatePath("/people/registration");
   return ok("Registration link ready 🙏", "Download the QR as PDF and print it, or share the link.");
