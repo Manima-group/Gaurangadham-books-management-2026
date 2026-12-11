@@ -98,7 +98,14 @@ export function RequestForm({
                         <span className="min-w-0 flex-1">
                           <span className="block font-semibold text-ink-900">{src.kind === "dham" ? "🛕" : "🙋"} {src.name}</span>
                           <span className="block text-xs text-ink-500">{src.kind === "devotee" ? `${src.dhamName}${src.phone ? ` · ${src.phone}` : ""}` : "Dham shelf"}</span>
-                          <span className="mt-1 block text-sm text-ink-700">{hits.slice(0, 4).map((b) => `${b.title} (${b.language}) ${b.qty}`).join(" · ")}{hits.length > 4 ? ` · +${hits.length - 4} more` : ""}</span>
+                          {/* Every matching book, never "+2 more": small chips that wrap. Type in "Find the book" to narrow a long list. */}
+                          <span className="mt-1.5 flex flex-wrap gap-1.5" data-testid="source-books">
+                            {hits.map((b) => (
+                              <span key={b.id} className="rounded-md bg-stone-100 px-1.5 py-0.5 text-xs text-ink-700">
+                                {b.title} <span className="text-ink-500">({b.language})</span> <b className="tabular-nums text-ink-900">{b.qty}</b>
+                              </span>
+                            ))}
+                          </span>
                         </span>
                       </label>
                     </li>

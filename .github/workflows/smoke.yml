@@ -1,0 +1,62 @@
+# Quick regression test on every pull request and every push to main.
+# Builds the app, fills a throw-away database with the demo data, and runs e2e/smoke.py
+# (every role × phone and computer: pages open, no errors, numbers agree between pages).
+# Uses only a temporary database inside the GitHub runner — never production or Neon.
+name: Smoke test
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: smoke-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: gaurangadham
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgres://postgres:postgres@localhost:5432/gaurangadham
+      BETTER_AUTH_SECRET: smoke-test-secret-not-used-anywhere-else-0123456789
+      BETTER_AUTH_URL: http://localhost:3000
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: npm ci
+      - name: Create tables and demo data
+        run: |
+          npx drizzle-kit push --force
+          npm run db:seed
+      - run: npm run build
+      - name: Start the app
+        run: |
+          nohup npx next start -p 3000 > /tmp/app.log 2>&1 &
+          for i in $(seq 60); do curl -sf -o /dev/null http://localhost:3000/login && break; sleep 1; done
+      - name: Install browser
+        run: |
+          pip install playwright
+          python -m playwright install --with-deps chromium
+      - name: Smoke test
+        run: python e2e/smoke.py
+      - name: App log (on failure)
+        if: failure()
+        run: tail -200 /tmp/app.log
