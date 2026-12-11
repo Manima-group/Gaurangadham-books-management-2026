@@ -73,7 +73,7 @@ export default async function MonitorPage({ searchParams }: { searchParams: Prom
         <BarChart data={chart.map((d) => ({ label: d.date.slice(8), value: d.amount, sub: `${d.qty} books` }))} format={(n) => inr(n)} />
       </Card>
       <Card title="Dham by Dham">
-        <Paged as="ul" className="space-y-3 md:hidden" pageSize={10} label="devotees">
+        <Paged as="ul" className="space-y-3 md:hidden" pageSize={10} label="Dhams">
           {health.map((h) => (
             <li key={h.id} className="rounded-xl border border-stone-200/80 p-3">
               <div className="flex items-center justify-between gap-2">
@@ -82,7 +82,7 @@ export default async function MonitorPage({ searchParams }: { searchParams: Prom
               </div>
               <dl className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1 text-sm">
                 <div className="flex justify-between"><dt className="text-ink-500">Reported today</dt><dd className="font-semibold">{h.reportedToday}/{h.devotees}</dd></div>
-                <div className="flex justify-between"><dt className="text-ink-500">Sales</dt><dd className="font-semibold tabular-nums">{inr(h.sales)}</dd></div>
+                <div className="flex justify-between"><dt className="text-ink-500">Sales (approved)</dt><dd className="font-semibold tabular-nums">{inr(h.sales)}</dd></div>
                 <div className="flex justify-between"><dt className="text-ink-500">Collected</dt><dd className="font-semibold tabular-nums">{inr(h.collected)}</dd></div>
                 <div className="flex justify-between"><dt className="text-ink-500">Submitted</dt><dd className="font-semibold tabular-nums">{inr(h.submitted)}</dd></div>
                 <div className="col-span-2 flex justify-between"><dt className="text-ink-500">Money yet to submit</dt><dd className={`font-bold tabular-nums ${h.pending ? "text-amber-700" : ""}`}>{inr(h.pending)}</dd></div>
@@ -95,7 +95,7 @@ export default async function MonitorPage({ searchParams }: { searchParams: Prom
           ))}
         </Paged>
         <div className="hidden md:block">
-          <PagedTable tableClass="data-table" head={<><tr><th>Dham</th><th className="text-right">Devotees</th><th className="text-right">Reported today</th><th className="text-right">Sales (approved)</th><th className="text-right">Collected</th><th className="text-right">Submitted</th><th className="text-right">Yet to submit</th><th className="text-right">Waiting review</th><th></th></tr></>} pageSize={15} label="devotees">
+          <PagedTable tableClass="data-table" head={<><tr><th>Dham</th><th className="text-right">Devotees</th><th className="text-right">Reported today</th><th className="text-right">Sales (approved)</th><th className="text-right">Collected</th><th className="text-right">Submitted</th><th className="text-right">Yet to submit</th><th className="text-right">Waiting review</th><th></th></tr></>} pageSize={15} label="Dhams">
             {health.map((h) => (
                   <tr key={h.id}>
                     <td className="font-semibold">{h.name} {!h.isActive && <Badge>Inactive</Badge>}</td>
