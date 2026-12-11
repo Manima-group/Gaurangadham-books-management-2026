@@ -94,8 +94,8 @@ export function BookList({ books, limit }: { books: DevoteeBook[]; limit?: numbe
               <span>
                 Given <b>{num(b.given)}</b> · Sold <b>{num(sold)}</b>
                 {b.pendingSold ? <span className="text-sky-700"> ({b.pendingSold} in review)</span> : null}
-                {b.transferIn ? <> · Given to Devotee — Transfer <b>{num(b.transferIn)}</b></> : null}
-                {b.transferOut ? <> · Transferred out <b>{num(b.transferOut)}</b></> : null}
+                {b.transferIn ? <> · Received by transfer <b>{num(b.transferIn)}</b></> : null}
+                {b.transferOut ? <> · Sent by transfer <b>{num(b.transferOut)}</b></> : null}
                 {b.returned + b.damaged ? <> · Returned/damaged <b>{num(b.returned + b.damaged)}</b></> : null}
               </span>
               <span className="font-semibold text-ink-900">{inr(b.soldAmount)}</span>

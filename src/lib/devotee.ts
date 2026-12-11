@@ -13,7 +13,7 @@ export type DevoteeBook = {
   /** Value of copies reported sold (approved + being reviewed), at the price they were sold at. */
   soldAmount: number;
   given: number; // given by the Dham ("assign")
-  transferIn: number; // Given to Devotee — Transfer (from another devotee or Dham, incl. returns of own books)
+  transferIn: number; // Received by Books Transfer (from another devotee or Dham, incl. returns of own books)
   transferOut: number; // sent to someone else by Books Transfer
   sold: number; // approved
   pendingSold: number; // in reports being reviewed

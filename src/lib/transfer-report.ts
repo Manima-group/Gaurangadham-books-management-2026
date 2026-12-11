@@ -24,7 +24,7 @@ export const TRANSFER_VIEWS: Record<string, { label: string; status?: string[]; 
   transit: { label: "In-transit inventory", status: ["sent", "partially_received", "disputed"] },
   completed: { label: "Completed transfers", status: ["completed", "received"] },
   disputed: { label: "Disputed / partly received", status: ["disputed", "partially_received"] },
-  devotees: { label: "Books given to devotees (transfer)", toDevotee: true },
+  devotees: { label: "Books Transfer — to devotees", toDevotee: true },
   dham: { label: "Dham-wise transfers" },
   devotee: { label: "Devotee-wise transfers" },
   audit: { label: "Stock movement audit" },

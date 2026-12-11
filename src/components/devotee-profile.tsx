@@ -82,14 +82,14 @@ function BooksTab({ books, amounts }: { books: Books; amounts: Map<number, { app
   const hasTransfers = books.some((b) => b.transferIn || b.transferOut);
   const hasLost = books.some((b) => b.lost);
   return (
-    <Card id="books" title="Book Inventory" subtitle="Remaining = received + transfer in − transferred out − sold − returned − lost. Includes damaged copies (see Damaged). Current stock, not affected by any date filter.">
+    <Card id="books" title="Book Inventory" subtitle="Remaining = received + received by transfer − sent by transfer − sold − returned − lost. Includes damaged copies (see Damaged). Current stock, not affected by any date filter.">
       <div className="overflow-x-auto">
         <table className="w-full min-w-[600px] text-sm">
           <thead className="text-left text-xs text-ink-500">
             <tr className="border-b border-stone-200">
               <th className="py-2 pr-3">Book</th>
               <th className="px-2 text-right">Received</th>
-              {hasTransfers && <th className="px-2 text-right">Given to Devotee — Transfer</th>}
+              {hasTransfers && <th className="px-2 text-right" title="Books received from or sent to another devotee or Dham by Books Transfer">Books Transfer</th>}
               <th className="px-2 text-right">Sold</th>
               <th className="px-2 text-right">Returned</th>
               <th className="px-2 text-right">Damaged</th>
@@ -105,7 +105,7 @@ function BooksTab({ books, amounts }: { books: Books; amounts: Map<number, { app
                 <tr key={b.id} className="border-b border-stone-100" data-testid="book-row">
                   <td className="py-2.5 pr-3 font-medium">{b.title} <span className="text-ink-500">({b.language})</span></td>
                   <td className="px-2 text-right tabular-nums">{num(b.given)}</td>
-                  {hasTransfers && <td className="px-2 text-right tabular-nums">{b.transferIn ? `+${num(b.transferIn)}` : "—"}{b.transferOut ? <span className="block text-[11px] text-ink-500">−{num(b.transferOut)} sent out</span> : null}</td>}
+                  {hasTransfers && <td className="px-2 text-right tabular-nums">{b.transferIn ? `+${num(b.transferIn)} received` : "—"}{b.transferOut ? <span className="block text-[11px] text-ink-500">−{num(b.transferOut)} sent</span> : null}</td>}
                   <td className="px-2 text-right tabular-nums">{num(b.sold)}{b.pendingSold ? <span className="block text-[11px] text-amber-700">+{num(b.pendingSold)} waiting</span> : null}</td>
                   <td className="px-2 text-right tabular-nums">{num(b.returned)}</td>
                   <td className={`px-2 text-right tabular-nums ${b.damaged ? "font-semibold text-amber-700" : ""}`} data-testid="damaged">{num(b.damaged)}</td>

@@ -83,7 +83,7 @@ export const MOVEMENT_LABEL: Record<string, string> = {
   damaged: "Damaged",
   correction: "Undone (correction)",
   transfer_out: "Books Transfer — sent",
-  transfer_in: "Given to Devotee — Transfer / received",
+  transfer_in: "Books Transfer — received",
   transfer_return: "Books Transfer — returned to sender",
   transfer_loss: "Books Transfer — written off",
   stall_transfer: "Shared stall — handed to another devotee",

@@ -172,7 +172,7 @@ with sync_playwright() as p:
     check("received in full → completed", until(f"select status from dham_transfer where id={t2}", "completed"))
     check("devotee stock moved exactly once", bal(f"devotee:{NARA}", NBOOK) == nara0 - 2 and bal(f"devotee:{HARI}", NBOOK) == hari0 + 2)
     go(h, "/my/books")
-    check("My Books shows 'Given to Devotee — Transfer'", h.locator("text=Given to Devotee — Transfer").count() >= 1)
+    check("My Books shows 'Received by transfer'", h.locator("text=Received by transfer").count() >= 1)
     check("transfer is not an allocation", q(f"select coalesce(sum(qty),0) from stock_movement where devotee_id='{HARI}' and kind='assign_devotee'") == hari_books0)
 
     # ---------- 7. Reject and cancel ----------
