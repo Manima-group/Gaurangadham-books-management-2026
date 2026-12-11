@@ -148,6 +148,9 @@ export async function availability(dhamIds: number[] | null) {
   }
   for (const b of out.values()) b.devotees.sort((a, z) => z.qty - a.qty || a.name.localeCompare(z.name));
   const list = [...out.values()].filter((b) => b.shelf + b.withDevotees + b.inTransit > 0).sort((a, z) => a.title.localeCompare(z.title) || a.language.localeCompare(z.language));
-  const shownDhams = dhams.filter((d) => dhamIds == null || dhamIds.includes(d.id)).sort((a, z) => Number(z.isActive) - Number(a.isActive) || a.name.localeCompare(z.name));
-  return { books: list, dhams: shownDhams, dhamName: new Map(dhams.map((d) => [d.id, d.name])) };
+  const byActiveThenName = (a: (typeof dhams)[number], z: (typeof dhams)[number]) => Number(z.isActive) - Number(a.isActive) || a.name.localeCompare(z.name);
+  const shownDhams = dhams.filter((d) => dhamIds == null || dhamIds.includes(d.id)).sort(byActiveThenName);
+  // Every Dham, whatever the filter: the Dham picker must keep listing them all after one is chosen.
+  const allDhams = [...dhams].sort(byActiveThenName);
+  return { books: list, dhams: shownDhams, allDhams, dhamName: new Map(dhams.map((d) => [d.id, d.name])) };
 }
