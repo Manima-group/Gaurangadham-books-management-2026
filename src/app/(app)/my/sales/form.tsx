@@ -7,6 +7,7 @@ import { offlineCapable } from "@/lib/offline-queue";
 import { ActionMessage, PendingProvider, SubmitButton, useFormAction } from "@/components/client";
 import { BookCover } from "@/components/ui";
 import { extraHint } from "@/lib/extra-math";
+import { NoMatch, SearchBox, matches } from "@/components/search";
 
 type B = { id: number; title: string; language: string; coverUrl: string | null; pricePaise: number; available: number; size?: string };
 type Slot = "" | "morning" | "afternoon" | "evening";
@@ -86,6 +87,19 @@ export function SalesForm({
   const [cashPart, setCashPart] = useState(initPay?.mode === "split" && initPay.cash != null ? String(initPay.cash / 100) : "");
   const [upiPart, setUpiPart] = useState(initPay?.mode === "split" && initPay.upi != null ? String(initPay.upi / 100) : "");
   const [open, setOpen] = useState(0); // which place card is expanded
+  // Book search: rows that don't match are only hidden, so their numbers stay in the form.
+  const [bq, setBq] = useState("");
+  const canSearch = books.length > 6;
+  const hit = (b: B) => matches(`${b.title} ${b.language}`, bq);
+  const hits = canSearch && bq.trim() ? books.filter(hit).length : books.length;
+  const bookSearch = (where: string) =>
+    canSearch ? (
+      <div className="space-y-1.5">
+        <SearchBox value={bq} onChange={setBq} placeholder="Find a book: type a few letters" testId={`book-find-${where}`} />
+        {bq.trim() && hits > 0 && <p className="text-xs text-ink-500" aria-live="polite">Showing {hits} of {books.length} books · your numbers for the others are kept</p>}
+        {bq.trim() && hits === 0 && <NoMatch q={bq.trim()} what="book" onClear={() => setBq("")} />}
+      </div>
+    ) : null;
 
   const usedOf = (bookId: number, skipVenue?: number) =>
     venues.reduce((a, v, i) => a + (i === skipVenue ? 0 : v.sold[bookId] ?? 0), 0) + (day[bookId]?.returned ?? 0) + (day[bookId]?.damaged ?? 0);
@@ -200,13 +214,14 @@ export function SalesForm({
                   </div>
                 </div>
 
+                {bookSearch(String(vi))}
                 <ul className="divide-y divide-stone-100">
                   {books.map((b) => {
                     const val = v.sold[b.id] ?? 0;
                     const max = b.available - usedOf(b.id, vi);
                     const err = state.fieldErrors?.[`book_${b.id}`];
                     return (
-                      <li key={b.id} className="flex items-center gap-3 py-2.5">
+                      <li key={b.id} className={`flex items-center gap-3 py-2.5 ${hit(b) ? "" : "hidden"}`}>
                         <BookCover title={b.title} url={b.coverUrl} size={30} />
                         <div className="min-w-0 flex-1">
                           <p className="text-sm font-semibold leading-snug [overflow-wrap:anywhere]">{b.title}</p>
@@ -241,9 +256,10 @@ export function SalesForm({
             <span className="font-semibold text-ink-800">↩ Returned or damaged books? <span className="font-normal text-ink-500">(optional)</span></span>
             <span aria-hidden className={`text-ink-400 transition ${showDay ? "rotate-180" : ""}`}>▾</span>
           </button>
-          <ul className={showDay ? "mt-3 divide-y divide-stone-100" : "hidden"}>
+          {showDay && <div className="mt-3">{bookSearch("day")}</div>}
+          <ul className={showDay ? "mt-1 divide-y divide-stone-100" : "hidden"}>
             {books.map((b) => (
-              <li key={b.id} className="py-2.5">
+              <li key={b.id} className={`py-2.5 ${hit(b) ? "" : "hidden"}`}>
                 <p className="text-sm font-semibold">{b.title} <span className="font-normal text-ink-500">({b.language})</span></p>
                 <div className="mt-1.5 flex flex-wrap gap-4">
                   <div>

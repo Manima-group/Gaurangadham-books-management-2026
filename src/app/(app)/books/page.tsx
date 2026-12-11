@@ -1,5 +1,6 @@
 import { EditPanel } from "@/components/edit-panel";
 import { Paged } from "@/components/paged";
+import { SearchPaged } from "@/components/search";
 import { desc, eq } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { requireUser } from "@/lib/session";
@@ -43,7 +44,8 @@ export default async function BooksPage() {
           {books.length === 0 ? (
             <EmptyState title="No books added yet.">Add your first book using the form.</EmptyState>
           ) : (
-            <Paged as="ul" className="divide-y divide-stone-100" pageSize={10} label="books">
+            <SearchPaged as="ul" className="divide-y divide-stone-100" pageSize={10} label="books" what="book" testId="book-list"
+              placeholder="Search by book name, language or Book Code" keys={books.map((b) => `${b.title} ${b.language} ${b.sku}`)}>
               {books.map((b) => (
                 <li key={b.id} className="py-3">
                   <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
@@ -65,7 +67,7 @@ export default async function BooksPage() {
                   </EditPanel>
                 </li>
               ))}
-            </Paged>
+            </SearchPaged>
           )}
         </Card>
       </div>

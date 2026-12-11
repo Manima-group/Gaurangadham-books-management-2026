@@ -10,10 +10,14 @@ import { Children, useEffect, useMemo, useRef, useState, type ReactNode } from "
  */
 const SIZES = [10, 25, 50, 100];
 
-function usePages(children: ReactNode, pageSize: number) {
+function usePages(children: ReactNode, pageSize: number, resetOn?: unknown) {
   const rows = useMemo(() => Children.toArray(children), [children]);
   const [size, setSize] = useState(pageSize);
   const [page, setPage] = useState(0);
+  // A new search starts again from page 1.
+  useEffect(() => {
+    setPage(0);
+  }, [resetOn]);
   const pages = Math.max(1, Math.ceil(rows.length / size));
   // If the list shrinks (filter, delete), never sit on an empty page.
   useEffect(() => {
@@ -32,13 +36,15 @@ type Common = {
   /** Desktop-only inner scroll: sm ≈ 380px, md ≈ 560px, lg ≈ 680px. Default none: pages only. */
   height?: "sm" | "md" | "lg" | "none";
   testId?: string;
+  /** When this changes (e.g. the search text), go back to page 1. */
+  resetOn?: unknown;
 };
 
 const panelClass = (h: Common["height"]) => (h === "none" ? "" : `scroll-panel ${h === "sm" ? "scroll-panel-sm" : h === "lg" ? "scroll-panel-lg" : ""}`);
 
 /** A paged list: <Paged as="ul" className="divide-y …">{items.map(…<li/>)}</Paged> */
-export function Paged({ as = "div", className = "", pageSize = 10, label = "items", height = "none", testId, children }: Common & { as?: "div" | "ul" | "ol"; className?: string }) {
-  const s = usePages(children, pageSize);
+export function Paged({ as = "div", className = "", pageSize = 10, label = "items", height = "none", testId, resetOn, children }: Common & { as?: "div" | "ul" | "ol"; className?: string }) {
+  const s = usePages(children, pageSize, resetOn);
   const box = useRef<HTMLDivElement>(null);
   const Tag = as;
   return (

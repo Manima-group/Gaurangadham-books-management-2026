@@ -1,5 +1,5 @@
 import { EditPanel } from "@/components/edit-panel";
-import { Paged } from "@/components/paged";
+import { SearchPaged } from "@/components/search";
 import Link from "next/link";
 import { and, asc, eq, type SQL } from "drizzle-orm";
 import { db, schema } from "@/db";
@@ -91,7 +91,8 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
           {people.length === 0 ? (
             <EmptyState icon="🙋" title={`No ${label.toLowerCase()} yet.`}>Add one using the form.</EmptyState>
           ) : (
-            <Paged as="ul" className="divide-y divide-stone-100" label={label.toLowerCase()} testId="people-list">
+            <SearchPaged as="ul" className="divide-y divide-stone-100" label={label.toLowerCase()} testId="people-list" what="person"
+              placeholder="Search by name or mobile number" keys={people.map((p) => [p.name, p.phone, p.email.endsWith(".local") ? "" : p.email, p.dhamId ? dn.get(p.dhamId) : ""].join(" "))}>
               {people.map((p) => (
                 <li key={p.id} className="py-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
@@ -165,7 +166,7 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
                   )}
                 </li>
               ))}
-            </Paged>
+            </SearchPaged>
           )}
         </Card>
       </div>
