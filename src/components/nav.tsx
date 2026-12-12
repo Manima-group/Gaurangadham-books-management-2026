@@ -240,10 +240,10 @@ export function MobileMenu({ items, children, badges }: { items: NavItem[]; chil
     <div className="fixed inset-0 z-[60] lg:hidden" role="dialog" aria-modal="true" aria-label="Menu">
       <div className="absolute inset-0 bg-navy-950/60 backdrop-blur-[2px]" onClick={() => setOpen(false)} />
       <div
-        className="absolute inset-y-0 left-0 flex w-80 max-w-[86%] flex-col overflow-y-auto overscroll-contain bg-white p-4 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-2xl"
+        className="absolute inset-y-0 left-0 flex w-80 max-w-[86%] flex-col bg-white shadow-2xl"
         onClick={(e) => (e.target as HTMLElement).closest("a[href]") && setOpen(false)}
       >
-        <div className="mb-4 flex items-center justify-between">
+        <div className="flex shrink-0 items-center justify-between p-4 pb-3">
           <span className="font-display text-lg font-bold text-ink-900">Menu</span>
           <button
             type="button"
@@ -254,8 +254,15 @@ export function MobileMenu({ items, children, badges }: { items: NavItem[]; chil
             Close ✕
           </button>
         </div>
-        <SideNav items={items} badges={badges} />
-        {children}
+        {/* Menu links scroll; account, logo and version stay pinned at the bottom. */}
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4" data-testid="menu-scroll">
+          <SideNav items={items} badges={badges} />
+        </div>
+        {children && (
+          <div className="shrink-0 bg-white px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-[0_-6px_12px_-8px_rgb(0_0_0/0.12)] [&>*:first-child]:mt-0" data-testid="menu-footer">
+            {children}
+          </div>
+        )}
       </div>
     </div>
   );

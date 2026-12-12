@@ -52,7 +52,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   );
 
   const credit = (
-    <a href={MANIMA_URL} target="_blank" rel="noopener noreferrer" className="mt-6 flex items-center gap-2.5 rounded-xl bg-navy-900 px-3 py-2.5 transition hover:bg-navy-800">
+    <a href={MANIMA_URL} target="_blank" rel="noopener noreferrer" className="mt-3 flex items-center gap-2.5 rounded-xl bg-navy-900 px-3 py-2.5 transition hover:bg-navy-800">
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src={MANIMA_LOGO_LIGHT_SVG} alt="" className="h-9 w-12 shrink-0 object-contain drop-shadow-[0_0_6px_rgb(253_177_116/0.45)]" />
       <span className="leading-tight">
