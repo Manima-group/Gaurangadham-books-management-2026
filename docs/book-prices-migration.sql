@@ -12,4 +12,4 @@ UPDATE book SET name_hi = 'भगवद्गीता पॉकेट'         
 UPDATE book SET name_hi = 'महाभारत'                       WHERE sku IN ('M-E', 'M-T')           AND name_hi IS NULL;
 UPDATE book SET name_hi = 'श्रीमद्भागवतम् प्रथम स्कंध'      WHERE sku IN ('SB1-EN', 'SB1-TE')     AND name_hi IS NULL;
 UPDATE book SET name_te = 'చిన్న పుస్తకం', name_hi = 'छोटी पुस्तक'                 WHERE sku = 'SMALL'       AND name_te IS NULL AND name_hi IS NULL;
-UPDATE book SET name_te = 'గోడ క్యాలెండర్ 2027', name_hi = 'दीवार कैलेंडर 2027'   WHERE sku = 'WALL-CAL-27' AND name_te IS NULL AND name_hi IS NULL;
+UPDATE book SET name_te = 'క్యాలెండర్ 2027', name_hi = 'कैलेंडर 2027'   WHERE sku = 'WALL-CAL-27' AND name_te IS NULL AND name_hi IS NULL;
