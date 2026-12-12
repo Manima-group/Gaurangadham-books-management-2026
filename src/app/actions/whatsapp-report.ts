@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { and, eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import { z } from "zod";
 import { db, schema } from "@/db";
 import { fail, fromZod, ok, type ActionState } from "@/lib/action";
@@ -123,4 +123,50 @@ export async function sendWhatsappTest(_: ActionState, fd: FormData): Promise<Ac
   revalidatePath("/whatsapp-report");
   if (!res) return fail("This person's daily report is OFF.");
   return res.ok ? ok(`Sent to ${res.name}.`, "It should reach their WhatsApp within a minute.") : fail(`Could not send to ${res.name}.`, res.info);
+}
+
+/* ---------------- Replies inbox and auto-reply ---------------- */
+
+const AutoReply = z.object({
+  autoReplyOn: z.enum(["on", "off"]),
+  autoReplyText: z.string().trim().min(5, "Write the reply text.").max(600, "Keep it under 600 letters."),
+});
+
+/** Chakra Sevak: auto-reply ON/OFF and its text. Sent at most once per number per 24 hours. */
+export async function saveAutoReply(_: ActionState, fd: FormData): Promise<ActionState> {
+  const u = await requireUser("admin");
+  const p = AutoReply.safeParse(Object.fromEntries(fd));
+  if (!p.success) return fromZod(p.error);
+  await getSettings();
+  await db.update(schema.whatsappSettings)
+    .set({ autoReplyOn: p.data.autoReplyOn === "on", autoReplyText: p.data.autoReplyText, updatedBy: u.id, updatedAt: new Date() })
+    .where(eq(schema.whatsappSettings.id, 1));
+  await logActivity(u.id, `${u.name} turned the WhatsApp auto-reply ${p.data.autoReplyOn === "on" ? "ON" : "OFF"}`);
+  revalidatePath("/whatsapp-report");
+  return ok(p.data.autoReplyOn === "on" ? "Auto-reply ON." : "Auto-reply OFF.", p.data.autoReplyOn === "on" ? "Each number gets it at most once a day." : undefined);
+}
+
+/** Chakra Sevak: mark every reply as seen. */
+export async function markRepliesSeen(): Promise<ActionState> {
+  await requireUser("admin");
+  await db.update(schema.whatsappInbox).set({ seenAt: new Date() }).where(isNull(schema.whatsappInbox.seenAt));
+  revalidatePath("/whatsapp-report");
+  return ok("All replies marked as seen.");
+}
+
+/** Chakra Sevak: mute a number (no auto-reply, its replies don't count as new), or unmute. */
+export async function setReplyMute(_: ActionState, fd: FormData): Promise<ActionState> {
+  const u = await requireUser("admin");
+  const phone = String(fd.get("phone") ?? "").replace(/\D/g, "");
+  if (phone.length < 10 || phone.length > 15) return fail("That number is not valid.");
+  const mute = fd.get("mute") === "on";
+  await db.insert(schema.whatsappContact).values({ phone, isMuted: mute, updatedBy: u.id })
+    .onConflictDoUpdate({ target: schema.whatsappContact.phone, set: { isMuted: mute, updatedBy: u.id, updatedAt: new Date() } });
+  if (mute) {
+    await db.update(schema.whatsappInbox).set({ seenAt: new Date() })
+      .where(and(eq(schema.whatsappInbox.fromPhone, phone), isNull(schema.whatsappInbox.seenAt)));
+  }
+  await logActivity(u.id, `${u.name} ${mute ? "muted" : "unmuted"} WhatsApp replies from +${phone}`);
+  revalidatePath("/whatsapp-report");
+  return ok(mute ? `+${phone} muted.` : `+${phone} unmuted.`, mute ? "No auto-reply to this number, and its replies are not counted as new." : undefined);
 }
