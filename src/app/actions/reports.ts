@@ -13,6 +13,7 @@ import { H, holderStock, lockHolders, pendingReportedQty } from "@/lib/stock";
 import { deleteReportTx, holdsEnough, postReport, reverseMovements } from "@/lib/ledger";
 import { canAuthorEdit } from "@/lib/report-edit";
 import { findCampaign } from "@/lib/campaign";
+import { dhamPrices, effectivePrice } from "@/lib/dham-prices";
 import { addDays, fmtDate, inr, num, toPaise, todayIST } from "@/lib/format";
 
 const SLOTS = ["morning", "afternoon", "evening"] as const;
@@ -31,8 +32,14 @@ export async function saveSalesReport(_: ActionState, fd: FormData): Promise<Act
     return fail("Please choose a valid date.", "You can't add sales for a future date.");
   if (date < addDays(today, -7)) return fail("This date is more than 7 days ago.", "Please ask your Sector Sevak to help with older days.");
 
-  const books = await db.select().from(schema.book);
+  const [books, own] = await Promise.all([db.select().from(schema.book), dhamPrices(dhamId)]);
   const byId = new Map(books.map((b) => [b.id, b]));
+  // Price collected = the Dham's own price when allowed and set (never below official); the official price is kept on the line.
+  const priceOf = (bookId: number) => effectivePrice(byId.get(bookId)!.pricePaise, own.map.get(bookId));
+  const officialOf = (bookId: number) => {
+    const o = byId.get(bookId)!.pricePaise;
+    return priceOf(bookId) !== o ? o : null;
+  };
   const campaign = await findCampaign(dhamId, date);
   const errors: Record<string, string> = {};
   const readInt = (k: string) => {
@@ -118,7 +125,7 @@ export async function saveSalesReport(_: ActionState, fd: FormData): Promise<Act
       return fail("Some numbers are more than the books you have.", "Please check the highlighted books and try again.", lineErrors);
 
     const totalSold = [...totals.values()].reduce((a, t) => a + t.sold, 0);
-    const salesPaise = [...totals].reduce((a, [b, t]) => a + t.sold * byId.get(b)!.pricePaise, 0);
+    const salesPaise = [...totals].reduce((a, [b, t]) => a + t.sold * priceOf(b), 0);
     const anyActivity = [...totals.values()].some((t) => t.sold + t.returned + t.damaged > 0);
     // Money collected: optional. Empty = same as sales value.
     const collectedRaw = String(fd.get("collected") ?? "").trim();
@@ -196,14 +203,13 @@ export async function saveSalesReport(_: ActionState, fd: FormData): Promise<Act
         .values({ reportId, name: v.name, area: v.area, timeSlot: v.slot, sort: i })
         .returning({ id: schema.dailyReportVenue.id });
       for (const [bookId, n] of v.sold) {
-        const b = byId.get(bookId)!;
-        lines.push({ reportId, venueId: vr.id, bookId, openingQty: totals.get(bookId)!.opening, soldQty: n, pricePaise: b.pricePaise, amountPaise: n * b.pricePaise });
+        const price = priceOf(bookId);
+        lines.push({ reportId, venueId: vr.id, bookId, openingQty: totals.get(bookId)!.opening, soldQty: n, pricePaise: price, amountPaise: n * price, officialPricePaise: officialOf(bookId) });
       }
     }
     for (const [bookId, t] of totals) {
       if (!t.returned && !t.damaged) continue;
-      const b = byId.get(bookId)!;
-      lines.push({ reportId, venueId: null, bookId, openingQty: t.opening, soldQty: 0, returnedQty: t.returned, damagedQty: t.damaged, pricePaise: b.pricePaise, amountPaise: 0 });
+      lines.push({ reportId, venueId: null, bookId, openingQty: t.opening, soldQty: 0, returnedQty: t.returned, damagedQty: t.damaged, pricePaise: priceOf(bookId), amountPaise: 0, officialPricePaise: officialOf(bookId) });
     }
     if (lines.length) await tx.insert(schema.dailyReportLine).values(lines);
     if (before && existing)
