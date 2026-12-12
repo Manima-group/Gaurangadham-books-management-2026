@@ -303,12 +303,15 @@ export function Field({
   error,
   tip,
   optional,
+  clearOn,
   children,
 }: {
   label: string;
   htmlFor?: string;
   help?: ReactNode;
   error?: string;
+  /** Ids of other inputs whose change makes this field's error out of date. */
+  clearOn?: string[];
   tip?: ReactNode;
   optional?: boolean;
   children: ReactNode;
@@ -322,7 +325,7 @@ export function Field({
       </label>
       {children}
       {help && !error && <p className="text-xs text-ink-500">{help}</p>}
-      {error && <FieldError text={error} />}
+      {error && <FieldError text={error} alsoClearOn={clearOn} />}
     </div>
   );
 }

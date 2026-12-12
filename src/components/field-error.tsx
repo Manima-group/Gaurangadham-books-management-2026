@@ -7,7 +7,7 @@ import { useEffect, useRef, useState } from "react";
  * (so "Already registered" doesn't stay after the number is changed), and shows again
  * if the next save still fails.
  */
-export function FieldError({ text }: { text: string }) {
+export function FieldError({ text, alsoClearOn = [] }: { text: string; alsoClearOn?: string[] }) {
   const ref = useRef<HTMLParagraphElement>(null);
   const [hidden, setHidden] = useState(false);
   useEffect(() => {
@@ -17,15 +17,21 @@ export function FieldError({ text }: { text: string }) {
     if (!box) return;
     const hide = () => setHidden(true);
     const show = () => setHidden(false);
-    box.addEventListener("input", hide);
-    box.addEventListener("change", hide);
+    // Other inputs that make this error out of date (e.g. the first password box for "not the same").
+    const others = alsoClearOn.map((id) => document.getElementById(id)).filter((el): el is HTMLElement => !!el);
+    for (const el of [box, ...others]) {
+      el.addEventListener("input", hide);
+      el.addEventListener("change", hide);
+    }
     form?.addEventListener("submit", show);
     return () => {
-      box.removeEventListener("input", hide);
-      box.removeEventListener("change", hide);
+      for (const el of [box, ...others]) {
+        el.removeEventListener("input", hide);
+        el.removeEventListener("change", hide);
+      }
       form?.removeEventListener("submit", show);
     };
-  }, [text]);
+  }, [text, alsoClearOn.join(",")]);
   return (
     <p ref={ref} hidden={hidden} className="text-sm font-medium text-red-700" data-testid="field-error">
       {text}

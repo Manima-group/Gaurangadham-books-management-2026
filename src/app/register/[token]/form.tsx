@@ -20,7 +20,7 @@ export function RegisterForm({ token, needsApproval }: { token: string; needsApp
           <Field label="Choose a password" htmlFor="password" error={s.fieldErrors?.password} help="At least 6 characters.">
             <PasswordInput id="password" name="password" autoComplete="new-password" />
           </Field>
-          <Field label="Type the password again" htmlFor="confirm" error={s.fieldErrors?.confirm}>
+          <Field label="Type the password again" htmlFor="confirm" error={s.fieldErrors?.confirm} clearOn={["password"]}>
             <PasswordInput id="confirm" name="confirm" autoComplete="new-password" />
             <PasswordMatch a="password" b="confirm" />
           </Field>
