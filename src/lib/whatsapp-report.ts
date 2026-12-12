@@ -211,6 +211,8 @@ export function allParams(all: DhamDay[], date: string, appName: string): string
     const rest = ranked.slice(DHAM_SLOTS - 1);
     slots[DHAM_SLOTS - 1] = `Others (${rest.map((f) => f.dham).join(", ")}): ${books(rest.reduce((a, f) => a + f.books, 0))} · ${inr(rest.reduce((a, f) => a + f.salesPaise, 0))}`;
   }
+  // Fewer Dhams than lines: the first free line gives a summary instead of "-".
+  if (slots.length < DHAM_SLOTS) slots.push(`Total: ${num(all.length)} Dham${all.length === 1 ? "" : "s"} · ${num(all.filter((f) => f.books > 0).length)} with sales`);
   while (slots.length < DHAM_SLOTS) slots.push("-");
   return [
     appName,
@@ -239,7 +241,19 @@ export function whatsappConfigured() {
 }
 
 /** Sends one approved template. The token stays on the server; only the number and values go to Meta. */
-export async function sendTemplate(phone: string, template: string, lang: string, params: string[]): Promise<{ ok: boolean; info: string }> {
+export async function sendTemplate(phone: string, template: string, lang: string, params: string[]) {
+  return postMessage(phone, {
+    type: "template",
+    template: { name: template, language: { code: lang }, components: [{ type: "body", parameters: params.map((text) => ({ type: "text", text })) }] },
+  });
+}
+
+/** Plain text. WhatsApp only delivers it within 24 hours of the person's last message to us. */
+export async function sendText(phone: string, text: string) {
+  return postMessage(phone, { type: "text", text: { preview_url: false, body: text.slice(0, 1000) } });
+}
+
+async function postMessage(phone: string, message: Record<string, unknown>): Promise<{ ok: boolean; info: string; messageId?: string }> {
   const token = process.env.WHATSAPP_TOKEN;
   const phoneId = process.env.WHATSAPP_PHONE_NUMBER_ID;
   if (!token || !phoneId) return { ok: false, info: "WhatsApp is not connected yet (WHATSAPP_TOKEN / WHATSAPP_PHONE_NUMBER_ID missing in Vercel)." };
@@ -248,22 +262,12 @@ export async function sendTemplate(phone: string, template: string, lang: string
     const res = await fetch(`https://graph.facebook.com/${version}/${encodeURIComponent(phoneId)}/messages`, {
       method: "POST",
       headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-      body: JSON.stringify({
-        messaging_product: "whatsapp",
-        recipient_type: "individual",
-        to: waPhone(phone),
-        type: "template",
-        template: {
-          name: template,
-          language: { code: lang },
-          components: [{ type: "body", parameters: params.map((text) => ({ type: "text", text })) }],
-        },
-      }),
+      body: JSON.stringify({ messaging_product: "whatsapp", recipient_type: "individual", to: waPhone(phone), ...message }),
       cache: "no-store",
       signal: AbortSignal.timeout(20_000),
     });
-    const body = (await res.json().catch(() => ({}))) as { error?: { message?: string; code?: number; error_data?: { details?: string } } };
-    if (res.ok) return { ok: true, info: "ok" };
+    const body = (await res.json().catch(() => ({}))) as { messages?: { id?: string }[]; error?: { message?: string; code?: number; error_data?: { details?: string } } };
+    if (res.ok) return { ok: true, info: "ok", messageId: body.messages?.[0]?.id };
     const e = body.error;
     return { ok: false, info: `Meta error${e?.code ? ` ${e.code}` : ""}: ${e?.error_data?.details || e?.message || `HTTP ${res.status}`}`.slice(0, 300) };
   } catch (e) {
@@ -353,7 +357,10 @@ export async function sendDailyReports(date: string, opts: { dryRun?: boolean; o
     if (opts.dryRun) { results.push({ name: r.name, ok: true, info: "dry run", preview: m.preview }); continue; }
     const res = await sendTemplate(r.phone, m.template, s.templateLang, m.params);
     await db.update(schema.whatsappRecipient)
-      .set({ lastResult: res.info.slice(0, 300), ...(res.ok ? { lastSentAt: new Date() } : {}) })
+      .set({
+        lastResult: res.info.slice(0, 300),
+        ...(res.ok ? { lastSentAt: new Date(), lastMessageId: res.messageId ?? null, lastStatus: "sent" as const, lastStatusAt: new Date() } : {}),
+      })
       .where(eq(schema.whatsappRecipient.id, r.id));
     results.push({ name: r.name, ...res });
   }

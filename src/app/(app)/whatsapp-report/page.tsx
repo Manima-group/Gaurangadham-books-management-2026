@@ -1,12 +1,12 @@
 import { Paged } from "@/components/paged";
-import { and, asc, eq, isNotNull } from "drizzle-orm";
+import { and, asc, desc, eq, isNotNull } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { requireUser } from "@/lib/session";
 import { fmtDate, fmtDateTime, todayIST } from "@/lib/format";
 import { personRoleLabel } from "@/lib/terms";
 import { getSettings, messageFor, reportDateFor, reportOf, waPhone, whatsappConfigured } from "@/lib/whatsapp-report";
 import { Alert, Badge, Card, PageHeader } from "@/components/ui";
-import { AddPeople, RecipientRow, SettingsForm, type Pickable, type Row } from "./forms";
+import { AddPeople, AutoReplyForm, RecipientRow, RepliesList, SettingsForm, type Pickable, type Reply, type Row } from "./forms";
 
 /** Chakra Sevak / Admin: when the daily WhatsApp report goes out, who gets it and which report, and a preview. */
 export default async function WhatsappReportPage() {
@@ -23,6 +23,7 @@ export default async function WhatsappReportPage() {
         isCoSevak: schema.user.isCoSevak, isMainAdmin: schema.user.isMainAdmin, isCentralStoreSevak: schema.user.isCentralStoreSevak,
         personActive: schema.user.isActive, on: schema.whatsappRecipient.isActive, report: schema.whatsappRecipient.report,
         dhamId: schema.whatsappRecipient.dhamId, lastSentAt: schema.whatsappRecipient.lastSentAt, lastResult: schema.whatsappRecipient.lastResult,
+        lastStatus: schema.whatsappRecipient.lastStatus, lastStatusAt: schema.whatsappRecipient.lastStatusAt,
       })
       .from(schema.whatsappRecipient)
       .innerJoin(schema.user, eq(schema.user.id, schema.whatsappRecipient.userId))
@@ -47,8 +48,29 @@ export default async function WhatsappReportPage() {
       dhamId: r.userDhamId, dham: r.userDhamId ? dhamName.get(r.userDhamId) ?? null : null,
       on: r.on, report: c.report, reportDhamId: c.dhamId, personActive: r.personActive,
       lastSentAt: r.lastSentAt ? fmtDateTime(r.lastSentAt) : null, lastResult: r.lastResult,
+      lastStatus: r.lastStatus, lastStatusAt: r.lastStatusAt ? fmtDateTime(r.lastStatusAt) : null,
     };
   });
+
+  // Replies people sent to the number (newest 100).
+  const inbox = await db
+    .select({
+      id: schema.whatsappInbox.id, phone: schema.whatsappInbox.fromPhone, profileName: schema.whatsappInbox.profileName,
+      kind: schema.whatsappInbox.kind, body: schema.whatsappInbox.body, at: schema.whatsappInbox.receivedAt, seenAt: schema.whatsappInbox.seenAt,
+      userName: schema.user.name, role: schema.user.role, isCoSevak: schema.user.isCoSevak, isMainAdmin: schema.user.isMainAdmin,
+      isCentralStoreSevak: schema.user.isCentralStoreSevak, muted: schema.whatsappContact.isMuted,
+    })
+    .from(schema.whatsappInbox)
+    .leftJoin(schema.user, eq(schema.user.id, schema.whatsappInbox.userId))
+    .leftJoin(schema.whatsappContact, eq(schema.whatsappContact.phone, schema.whatsappInbox.fromPhone))
+    .orderBy(desc(schema.whatsappInbox.receivedAt))
+    .limit(100);
+  const replies: Reply[] = inbox.map((m) => ({
+    id: m.id, phone: m.phone, name: m.userName ?? m.profileName ?? "Unknown",
+    who: m.userName && m.role ? personRoleLabel({ role: m.role, isCoSevak: !!m.isCoSevak, isMainAdmin: !!m.isMainAdmin, isCentralStoreSevak: !!m.isCentralStoreSevak }) : null,
+    body: m.body ?? `(${m.kind} message)`, at: fmtDateTime(m.at), isNew: !m.seenAt && !m.muted, muted: !!m.muted,
+  }));
+  const newCount = replies.filter((r) => r.isNew).length;
 
   const cache = {};
   const firstDham = dhams[0];
@@ -95,6 +117,18 @@ export default async function WhatsappReportPage() {
             <Paged as="ul" className="divide-y divide-stone-100" pageSize={10} label="people" height="lg" testId="wa-recipients">
               {rows.map((r) => <RecipientRow key={r.id} r={r} dhams={dhams} connected={connected} />)}
             </Paged>
+          )}
+        </Card>
+      </div>
+
+      <div className="mt-4 grid gap-4 lg:grid-cols-3">
+        <Card title={`Replies${newCount ? ` (${newCount} new)` : ""}`} subtitle="Messages people sent back to the WhatsApp number. Read-only." className="lg:col-span-2">
+          <RepliesList replies={replies} newCount={newCount} />
+        </Card>
+        <Card title="Auto-reply" subtitle="Answer people who reply to a report.">
+          <AutoReplyForm on={s.autoReplyOn} text={s.autoReplyText} />
+          {!process.env.WHATSAPP_APP_SECRET && (
+            <p className="mt-3 text-xs text-amber-800">Replies and delivery status need the webhook: add WHATSAPP_APP_SECRET and WHATSAPP_VERIFY_TOKEN in Vercel, then connect it in Meta.</p>
           )}
         </Card>
       </div>

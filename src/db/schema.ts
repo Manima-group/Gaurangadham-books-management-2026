@@ -1063,6 +1063,9 @@ export const whatsappSettings = pgTable("whatsapp_settings", {
   lastSentFor: date("last_sent_for"),
   lastRunAt: timestamp("last_run_at"),
   lastRunResult: text("last_run_result"),
+  /** Auto-reply to people who answer a report: at most once per number per 24 hours. Off by default. */
+  autoReplyOn: boolean("auto_reply_on").notNull().default(false),
+  autoReplyText: text("auto_reply_text").notNull().default("🙏 Hare Krishna. This is an automatic report and replies here are not read. For help, please contact your Sector Sevak."),
   updatedBy: text("updated_by"),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });
@@ -1083,8 +1086,42 @@ export const whatsappRecipient = pgTable(
     lastSentAt: timestamp("last_sent_at"),
     /** "ok" or the error of the last try. */
     lastResult: text("last_result"),
+    /** Meta's id of the last report sent, and what Meta said happened to it (webhook). */
+    lastMessageId: text("last_message_id"),
+    lastStatus: text("last_status", { enum: ["sent", "delivered", "read", "failed"] }),
+    lastStatusAt: timestamp("last_status_at"),
     addedBy: text("added_by").notNull(),
     createdAt: timestamp("created_at").notNull().defaultNow(),
   },
   (t) => [uniqueIndex("wa_recipient_user_uq").on(t.userId)],
 );
+
+/** Messages people send to the WhatsApp number (from Meta's webhook). Read-only inbox for the Chakra Sevak. */
+export const whatsappInbox = pgTable(
+  "whatsapp_inbox",
+  {
+    id: serial("id").primaryKey(),
+    /** Meta's message id: the same message delivered twice is saved once. */
+    waMessageId: text("wa_message_id").notNull(),
+    /** Digits with country code, as Meta sends it (e.g. 919666750500). */
+    fromPhone: text("from_phone").notNull(),
+    /** The person in the app with this number, if any. */
+    userId: text("user_id"),
+    profileName: text("profile_name"),
+    kind: text("kind").notNull(),
+    body: text("body"),
+    receivedAt: timestamp("received_at").notNull().defaultNow(),
+    seenAt: timestamp("seen_at"),
+  },
+  (t) => [uniqueIndex("wa_inbox_msg_uq").on(t.waMessageId), index("wa_inbox_received_idx").on(t.receivedAt)],
+);
+
+/** One row per number that has written to us: last auto-reply time (once per 24 h) and mute. */
+export const whatsappContact = pgTable("whatsapp_contact", {
+  phone: text("phone").primaryKey(),
+  lastAutoReplyAt: timestamp("last_auto_reply_at"),
+  /** Muted: no auto-reply, and not counted as new. */
+  isMuted: boolean("is_muted").notNull().default(false),
+  updatedBy: text("updated_by"),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});

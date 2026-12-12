@@ -2,16 +2,19 @@
 
 import { useMemo, useState, useTransition } from "react";
 import {
-  addWhatsappRecipient, removeWhatsappRecipient, saveWhatsappSettings, sendWhatsappTest, setWhatsappRecipient, updateWhatsappRecipient,
+  addWhatsappRecipient, markRepliesSeen, removeWhatsappRecipient, saveAutoReply, saveWhatsappSettings, sendWhatsappTest, setReplyMute,
+  setWhatsappRecipient, updateWhatsappRecipient,
 } from "@/app/actions/whatsapp-report";
 import type { ActionState } from "@/lib/action";
 import { ActionForm, SubmitButton } from "@/components/client";
 import { toast } from "@/components/toast";
 import { Field } from "@/components/ui";
+import { Paged } from "@/components/paged";
 
 type Dham = { id: number; name: string };
 export type Pickable = { id: string; name: string; role: string; dham: string | null; dhamId: number | null; phone: string };
-export type Row = Pickable & { on: boolean; report: "dham" | "all"; reportDhamId: number | null; lastSentAt: string | null; lastResult: string | null; personActive: boolean };
+export type Row = Pickable & { on: boolean; report: "dham" | "all"; reportDhamId: number | null; lastSentAt: string | null; lastResult: string | null; personActive: boolean;
+  lastStatus: "sent" | "delivered" | "read" | "failed" | null; lastStatusAt: string | null };
 type Act = (s: ActionState, fd: FormData) => Promise<ActionState>;
 
 /** Runs a server action from a click (no form), shows its result as a toast, and reports pending. */
@@ -165,7 +168,12 @@ export function RecipientRow({ r, dhams, connected }: { r: Row; dhams: Dham[]; c
         <div className="min-w-0">
           <p className="break-words text-sm font-semibold text-ink-900">{r.name}{!r.personActive && <span className="ml-1 text-xs font-normal text-red-700">(inactive)</span>}</p>
           <p className="break-words text-xs text-ink-500">{r.role}{r.dham ? ` · ${r.dham}` : ""} · {r.phone}</p>
-          {r.lastSentAt && <p className="text-[11px] text-ink-500">Last sent {r.lastSentAt}</p>}
+          {r.lastSentAt && (
+            <p className="flex flex-wrap items-center gap-1.5 text-[11px] text-ink-500">
+              Last sent {r.lastSentAt}
+              {r.lastStatus && <StatusChip status={r.lastStatus} at={r.lastStatusAt} />}
+            </p>
+          )}
           {r.on && r.lastResult && r.lastResult !== "ok" && <p className="text-[11px] text-red-700">{r.lastResult}</p>}
         </div>
       </div>
@@ -238,6 +246,86 @@ export function SettingsForm({ s }: { s: S }) {
             <input id="allTemplate" name="allTemplate" defaultValue={s.allTemplate} className="field-input" />
           </Field>
           <div className="sm:col-span-2"><SubmitButton pending="Saving…">Save settings</SubmitButton></div>
+        </div>
+      )}
+    </ActionForm>
+  );
+}
+
+const STATUS = {
+  sent: { label: "✓ Sent", cls: "bg-stone-100 text-ink-700 ring-stone-200" },
+  delivered: { label: "✓✓ Delivered", cls: "bg-sky-50 text-sky-800 ring-sky-200" },
+  read: { label: "👁 Read", cls: "bg-emerald-50 text-emerald-800 ring-emerald-200" },
+  failed: { label: "✕ Failed", cls: "bg-red-50 text-red-800 ring-red-200" },
+} as const;
+
+/** What Meta said happened to the last report (from the webhook). */
+function StatusChip({ status, at }: { status: keyof typeof STATUS; at: string | null }) {
+  const s = STATUS[status];
+  return (
+    <span className={`rounded-full px-1.5 py-0.5 font-semibold ring-1 ring-inset ${s.cls}`} title={at ? `Updated ${at}` : undefined} data-testid="wa-status">
+      {s.label}
+    </span>
+  );
+}
+
+export type Reply = { id: number; phone: string; name: string; who: string | null; body: string; at: string; isNew: boolean; muted: boolean };
+
+/** Replies people sent to the WhatsApp number. Read-only; Mute stops the auto-reply to that number. */
+export function RepliesList({ replies, newCount }: { replies: Reply[]; newCount: number }) {
+  const { run, pending } = useRun();
+  if (!replies.length) {
+    return <p className="py-6 text-center text-sm text-ink-500" data-testid="wa-replies-empty">No replies yet. When someone answers a report, it shows here.</p>;
+  }
+  return (
+    <div data-testid="wa-replies">
+      {newCount > 0 && (
+        <div className="mb-2 flex justify-end">
+          <button type="button" className="btn-secondary btn-sm" disabled={pending} onClick={() => run(async () => markRepliesSeen(), {})}>
+            Mark all as seen
+          </button>
+        </div>
+      )}
+      <Paged as="ul" className="divide-y divide-stone-100" pageSize={10} label="replies" height="lg" testId="wa-reply-list">
+        {replies.map((r) => (
+          <li key={r.id} className={`flex gap-3 px-2 py-2.5 ${r.isNew ? "bg-amber-50/60" : ""}`} data-testid="wa-reply">
+            <Avatar name={r.name} muted={r.muted} />
+            <div className="min-w-0 flex-1">
+              <p className="flex flex-wrap items-center gap-1.5 text-sm">
+                <span className="font-semibold text-ink-900">{r.name}</span>
+                {r.isNew && <span className="rounded-full bg-amber-100 px-1.5 text-[10px] font-bold text-amber-900">NEW</span>}
+                {r.muted && <span className="rounded-full bg-stone-100 px-1.5 text-[10px] font-semibold text-ink-600">Muted</span>}
+                <span className="text-xs text-ink-500">+{r.phone}{r.who ? ` · ${r.who}` : ""} · {r.at}</span>
+              </p>
+              <p className="mt-0.5 whitespace-pre-wrap break-words text-sm text-ink-800">{r.body}</p>
+            </div>
+            <button type="button" className="btn-secondary btn-sm h-fit shrink-0" disabled={pending} data-testid="wa-mute"
+              onClick={() => run(setReplyMute, { phone: r.phone, mute: r.muted ? "off" : "on" })}>
+              {r.muted ? "Unmute" : "Mute"}
+            </button>
+          </li>
+        ))}
+      </Paged>
+    </div>
+  );
+}
+
+/** Chakra Sevak: automatic answer to replies (at most once a day per number). */
+export function AutoReplyForm({ on, text }: { on: boolean; text: string }) {
+  return (
+    <ActionForm action={saveAutoReply} resetOnSuccess={false}>
+      {(st) => (
+        <div className="grid gap-3">
+          <Field label="Auto-reply" htmlFor="autoReplyOn" help="Sent at most once a day to each number, so it can never loop. Free (it is inside WhatsApp's 24-hour window).">
+            <select id="autoReplyOn" name="autoReplyOn" defaultValue={on ? "on" : "off"} className="field-input">
+              <option value="off">OFF: don&apos;t answer</option>
+              <option value="on">ON: answer automatically</option>
+            </select>
+          </Field>
+          <Field label="Reply text" htmlFor="autoReplyText" error={st.fieldErrors?.autoReplyText}>
+            <textarea id="autoReplyText" name="autoReplyText" defaultValue={text} rows={3} maxLength={600} className="field-input" />
+          </Field>
+          <div><SubmitButton size="sm">Save auto-reply</SubmitButton></div>
         </div>
       )}
     </ActionForm>
