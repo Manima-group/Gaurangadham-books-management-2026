@@ -11,6 +11,7 @@ import { DeleteButton } from "@/components/delete";
 import { deleteReport } from "@/app/actions/reports";
 import { SalesForm, type VenueInit } from "./form";
 import { VenueBreakdown } from "@/components/venues";
+import { dhamPrices, effectivePrice } from "@/lib/dham-prices";
 
 export default async function SalesPage({ searchParams }: { searchParams: Promise<{ date?: string; edit?: string }> }) {
   const u = await requireUser("devotee", "manager");
@@ -19,7 +20,7 @@ export default async function SalesPage({ searchParams }: { searchParams: Promis
   const date = sp.date && /^\d{4}-\d{2}-\d{2}$/.test(sp.date) && sp.date <= today && sp.date >= addDays(today, -7) ? sp.date : today;
   const isToday = date === today;
 
-  const [[report], books, past] = await Promise.all([
+  const [[report], books, past, own] = await Promise.all([
     db.select().from(schema.dailyReport).where(and(eq(schema.dailyReport.devoteeId, u.id), eq(schema.dailyReport.reportDate, date))),
     devoteeBooks(u.id),
     // Places this person used before, most recent first — offered as suggestions
@@ -31,6 +32,7 @@ export default async function SalesPage({ searchParams }: { searchParams: Promis
       .groupBy(schema.dailyReportVenue.name)
       .orderBy(desc(sql`max(${schema.dailyReport.reportDate})`))
       .limit(20),
+    dhamPrices(u.dhamId),
   ]);
   const [lines, venues] = report
     ? await Promise.all([
@@ -101,7 +103,7 @@ export default async function SalesPage({ searchParams }: { searchParams: Promis
     .map((b) => {
       // Editing an approved report: its own copies come back to you before the new numbers are applied.
       const back = report?.status === "approved" ? lines.filter((l) => l.bookId === b.id).reduce((a, l) => a + l.soldQty + l.returnedQty + l.damagedQty, 0) : 0;
-      return { id: b.id, title: b.title, language: b.language, coverUrl: b.coverUrl, pricePaise: b.pricePaise, available: Math.max(b.available, 0) + back, size: b.size };
+      return { id: b.id, title: b.title, language: b.language, coverUrl: b.coverUrl, pricePaise: effectivePrice(b.pricePaise, own.map.get(b.id)), officialPaise: b.pricePaise, available: Math.max(b.available, 0) + back, size: b.size };
     });
 
   // Rebuild places for a saved draft / report sent back for changes
@@ -149,6 +151,7 @@ export default async function SalesPage({ searchParams }: { searchParams: Promis
           initPay={report?.paymentMode ? { mode: report.paymentMode, cash: report.cashPaise, upi: report.upiPaise } : undefined}
           userId={u.id}
           pastVenues={past.map((p) => p.name)}
+          dhamName={own.map.size ? own.name : null}
         />
       )}
       {report && report.status !== "approved" && (

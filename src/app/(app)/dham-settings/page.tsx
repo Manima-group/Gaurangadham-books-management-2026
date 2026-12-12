@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { asc, eq } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { requireUser } from "@/lib/session";
@@ -8,6 +9,8 @@ const ITEMS = [
   { key: "sevak_checks_sales", col: "sevakChecksSales", label: "Sector Sevak checks daily sales", on: "Devotees' sales wait for your approval. Day Closing is used.", off: "Devotees' sales are recorded at once. You can still correct them. Day Closing is not needed." },
   { key: "transfers_need_approval", col: "transfersNeedApproval", label: "Transfers need Sector Sevak approval", on: "Devotee-to-devotee transfers go request → approve → send → receive.", off: "Quick Send: the sender enters copies and sends; the receiver taps “Yes, I received”." },
 ] as const;
+
+const OWN = { key: "own_prices_allowed", label: "Dham can set its own book prices", on: "The Sector Sevak may set a selling price higher than the official price. The official price still goes back to the Central Store; the extra is kept by the Sector Sevak and shown in Collected Money.", off: "Everyone collects the official price set by the Chakra Sevak." };
 
 export default async function DhamSettingsPage() {
   const u = await requireUser("manager", "admin");
@@ -30,6 +33,17 @@ export default async function DhamSettingsPage() {
                   </li>
                 );
               })}
+              <li className="flex items-start justify-between gap-3 border-t border-stone-100 pt-4" data-testid={`${OWN.key}-${d.id}`}>
+                <div>
+                  <p className="font-semibold">₹ {OWN.label} <Badge tone={d.ownPricesAllowed ? "blue" : "gray"}>{d.ownPricesAllowed ? "ON" : "OFF"}</Badge></p>
+                  <p className="text-sm text-ink-500">{d.ownPricesAllowed ? OWN.on : OWN.off}</p>
+                  {u.role !== "admin" && <p className="mt-1 text-xs text-ink-500">Only the Chakra Sevak can turn this on or off.</p>}
+                  {u.role === "manager" && d.ownPricesAllowed && (
+                    <Link href="/dham-settings/prices" className="btn-primary btn-sm mt-2" data-testid="open-dham-prices">Set Dham book prices →</Link>
+                  )}
+                </div>
+                {u.role === "admin" && <SwitchForm dhamId={d.id} k={OWN.key} on={d.ownPricesAllowed} />}
+              </li>
             </ul>
           </Card>
         ))}
