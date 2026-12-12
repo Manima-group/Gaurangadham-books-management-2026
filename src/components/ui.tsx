@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import type { Tone } from "@/lib/terms";
 import { REPORT_STATUS, MONEY_STATUS } from "@/lib/terms";
 import { HelpTip } from "./helptip";
+import { FieldError } from "./field-error";
 import { CloseDetails, PopoverDetails } from "./popover";
 export { HelpTip };
 
@@ -302,12 +303,15 @@ export function Field({
   error,
   tip,
   optional,
+  clearOn,
   children,
 }: {
   label: string;
   htmlFor?: string;
   help?: ReactNode;
   error?: string;
+  /** Ids of other inputs whose change makes this field's error out of date. */
+  clearOn?: string[];
   tip?: ReactNode;
   optional?: boolean;
   children: ReactNode;
@@ -321,7 +325,7 @@ export function Field({
       </label>
       {children}
       {help && !error && <p className="text-xs text-ink-500">{help}</p>}
-      {error && <p className="text-sm font-medium text-red-700">{error}</p>}
+      {error && <FieldError text={error} alsoClearOn={clearOn} />}
     </div>
   );
 }
