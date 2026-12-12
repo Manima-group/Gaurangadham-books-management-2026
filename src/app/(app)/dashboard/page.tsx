@@ -8,6 +8,7 @@ import { AdminDashboard } from "./admin";
 import { ManagerDashboard } from "./manager";
 import { DevoteeDashboard } from "./devotee";
 import { LimitedDashboard, PendingDashboard } from "./pending";
+import { HomePriceCard } from "@/components/price-list";
 
 export default async function Dashboard({ searchParams }: { searchParams: Promise<{ denied?: string }> }) {
   const u = await requireSignedIn();
@@ -30,6 +31,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
         </div>
       )}
       {u.role === "admin" ? <AdminDashboard /> : u.role === "manager" ? <ManagerDashboard user={u} /> : u.role === "contact" ? <ContactDashboard user={u} /> : u.canDistribute ? <DevoteeDashboard user={u} /> : <LimitedDashboard user={u} />}
+      <div className="mt-4 lg:max-w-xl"><HomePriceCard /></div>
     </>
   );
 }

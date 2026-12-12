@@ -147,8 +147,24 @@ export const dham = pgTable("dham", {
   transfersNeedApproval: boolean("transfers_need_approval").notNull().default(false),
   /** Chakra Sevak setting: most Co-Sevaks this Dham's Sector Sevak may make (the Chakra Sevak is never limited). */
   maxCoSevaks: integer("max_co_sevaks").notNull().default(1),
+  /** Chakra Sevak switch: this Dham's Sector Sevak may set its own selling prices (never below the official price). */
+  ownPricesAllowed: boolean("own_prices_allowed").notNull().default(false),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
+
+/** A Dham's own selling price for a book. The official book price is still what goes back to the Central Store. */
+export const dhamBookPrice = pgTable(
+  "dham_book_price",
+  {
+    id: serial("id").primaryKey(),
+    dhamId: integer("dham_id").notNull(),
+    bookId: integer("book_id").notNull(),
+    pricePaise: integer("price_paise").notNull(),
+    updatedBy: text("updated_by").notNull(),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("dham_book_price_uq").on(t.dhamId, t.bookId)],
+);
 
 /** "Distribution Drive" in the UI. */
 export const campaign = pgTable("campaign", {
@@ -169,6 +185,9 @@ export const book = pgTable("book", {
   title: text("title").notNull(),
   language: text("language").notNull().default("English"),
   coverUrl: text("cover_url"),
+  /** Book name in Telugu / Hindi script for the Book prices list (optional; a "English / native" title also counts). */
+  nameTe: text("name_te"),
+  nameHi: text("name_hi"),
   pricePaise: integer("price_paise").notNull(),
   /** "Big book" (e.g. Bhagavad Gita) or "Small book" (e.g. booklets) — used to count distribution by size. */
   size: text("size", { enum: ["big", "small"] }).notNull().default("small"),
@@ -304,6 +323,8 @@ export const dailyReportLine = pgTable(
   damagedQty: integer("damaged_qty").notNull().default(0),
   pricePaise: integer("price_paise").notNull(),
   amountPaise: integer("amount_paise").notNull(),
+  /** Official book price at the time of sale, when the Dham sold at its own higher price. Null = same as price_paise. */
+  officialPricePaise: integer("official_price_paise"),
   /** Place where these copies were sold. Null = returns/damage for the day, or old reports without places. */
   venueId: integer("venue_id"),
   },

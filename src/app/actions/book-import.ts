@@ -54,12 +54,12 @@ export async function importBooks(fd: FormData): Promise<ImportResult> {
       let added = 0, updated = 0, priceChanged = 0;
       for (const r of rows) {
         if (r.action === "new") {
-          const [b] = await tx.insert(schema.book).values({ title: r.title, language: r.language, sku: r.sku, size: r.size, pricePaise: r.pricePaise, coverUrl: r.coverUrl }).returning({ id: schema.book.id });
+          const [b] = await tx.insert(schema.book).values({ title: r.title, language: r.language, sku: r.sku, size: r.size, pricePaise: r.pricePaise, coverUrl: r.coverUrl, nameTe: r.nameTe, nameHi: r.nameHi }).returning({ id: schema.book.id });
           await tx.insert(schema.bookPriceHistory).values({ bookId: b.id, newPricePaise: r.pricePaise, changedBy: u.id });
           added++;
           if (r.qty > 0) receipts.push({ bookId: b.id, qty: r.qty, title: r.title, source: r.source! });
         } else {
-          await tx.update(schema.book).set({ title: r.title, language: r.language, size: r.size, pricePaise: r.pricePaise, ...(r.coverUrl ? { coverUrl: r.coverUrl } : {}) }).where(eq(schema.book.id, r.bookId!));
+          await tx.update(schema.book).set({ title: r.title, language: r.language, size: r.size, pricePaise: r.pricePaise, ...(r.coverUrl ? { coverUrl: r.coverUrl } : {}), ...(r.nameTe ? { nameTe: r.nameTe } : {}), ...(r.nameHi ? { nameHi: r.nameHi } : {}) }).where(eq(schema.book.id, r.bookId!));
           if (r.oldPricePaise !== r.pricePaise) {
             await tx.insert(schema.bookPriceHistory).values({ bookId: r.bookId!, oldPricePaise: r.oldPricePaise ?? null, newPricePaise: r.pricePaise, changedBy: u.id });
             priceChanged++;

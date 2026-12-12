@@ -19,6 +19,7 @@ import { pushPublicKey } from "@/lib/push";
 import { NavLoader } from "@/components/navloader";
 import { ReadOnlyBanner, ReadOnlyGuard } from "@/components/read-only";
 import { fmtDate } from "@/lib/format";
+import { PricesButton, PricesHost } from "@/components/price-list";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const u = await requireSignedIn();
@@ -67,6 +68,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   );
 
   return (
+    <PricesHost>
     <div className="app-shell min-h-dvh lg:grid">
       <DesktopSidebar
         items={items}
@@ -92,7 +94,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         <header className="sticky top-0 z-30 flex min-h-16 items-center justify-between gap-3 border-b border-stone-200/80 bg-white/90 px-3 py-2 backdrop-blur-md sm:px-6">
           <div className="flex min-w-0 items-center gap-3">
             <MobileMenu items={items} badges={badges}>{account}{credit}{version}</MobileMenu>
-            <BrandMark size={34} className="hidden min-[360px]:block lg:hidden" />
+            <span className="hidden shrink-0 min-[420px]:inline-flex lg:hidden"><BrandMark size={34} /></span>
             <div className="min-w-0">
               <p className="[overflow-wrap:anywhere] font-display text-[15px] font-bold text-ink-900">Hare Krishna, {u.selfName.split(" ")[0]} 🙏</p>
               <p className="[overflow-wrap:anywhere] text-xs font-medium text-ink-500">
@@ -101,6 +103,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             </div>
           </div>
           <div className="flex items-center gap-2">
+            <PricesButton />
             <Link
               href="/notifications"
               className="relative inline-flex h-11 w-11 items-center justify-center rounded-xl border border-stone-200 bg-white text-lg shadow-sm transition hover:border-stone-300 hover:bg-stone-50 active:scale-95 active:bg-stone-100"
@@ -130,5 +133,6 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       <BottomNav items={bottomNavFor(u)} />
       {!!org?.feedbackEnabled && !u.readOnly && <FeedbackHost due={feedbackDue} loginCount={fb?.loginCount ?? 0} reviewUrl={googleReviewUrl()} />}
     </div>
+    </PricesHost>
   );
 }

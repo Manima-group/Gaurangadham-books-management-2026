@@ -4,7 +4,7 @@ import { addBook, updateBook, updatePrices } from "@/app/actions/setup";
 import { ActionForm, SubmitButton } from "@/components/client";
 import { Field } from "@/components/ui";
 
-type Book = { id: number; title: string; sku: string; language: string; coverUrl: string | null; pricePaise: number; size: "big" | "small" };
+type Book = { id: number; title: string; sku: string; language: string; coverUrl: string | null; nameTe?: string | null; nameHi?: string | null; pricePaise: number; size: "big" | "small" };
 
 export function BookForm({ book }: { book?: Book }) {
   const k = book?.id ?? "new";
@@ -48,6 +48,14 @@ export function BookForm({ book }: { book?: Book }) {
               <input id="price-new" name="price" inputMode="decimal" className="field-input" placeholder="e.g. 300" />
             </Field>
           )}
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="Name in Telugu" htmlFor={`nte-${k}`} optional help="Shown in Book prices, e.g. భగవద్గీత యథాతథం.">
+              <input id={`nte-${k}`} name="nameTe" defaultValue={book?.nameTe ?? ""} className="field-input" lang="te" />
+            </Field>
+            <Field label="Name in Hindi" htmlFor={`nhi-${k}`} optional help="Shown in Book prices, e.g. श्रीमद्भगवद्गीता यथारूप.">
+              <input id={`nhi-${k}`} name="nameHi" defaultValue={book?.nameHi ?? ""} className="field-input" lang="hi" />
+            </Field>
+          </div>
           <Field label="Cover picture link" htmlFor={`u-${k}`} optional help="Paste a web link to the cover image. Leave empty to show a coloured placeholder.">
             <input id={`u-${k}`} name="coverUrl" defaultValue={book?.coverUrl ?? ""} className="field-input" />
           </Field>

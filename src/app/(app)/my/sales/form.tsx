@@ -9,7 +9,7 @@ import { BookCover } from "@/components/ui";
 import { extraHint } from "@/lib/extra-math";
 import { NoMatch, SearchBox, matches } from "@/components/search";
 
-type B = { id: number; title: string; language: string; coverUrl: string | null; pricePaise: number; available: number; size?: string };
+type B = { id: number; title: string; language: string; coverUrl: string | null; pricePaise: number; officialPaise?: number; available: number; size?: string };
 type Slot = "" | "morning" | "afternoon" | "evening";
 export type VenueInit = { name: string; area: string; slot: Slot; sold: Record<number, number> };
 type DayInit = Record<number, { returned: number; damaged: number }>;
@@ -58,6 +58,7 @@ export function SalesForm({
   initPay,
   userId,
   pastVenues,
+  dhamName,
 }: {
   books: B[];
   date: string;
@@ -68,6 +69,8 @@ export function SalesForm({
   initPay?: { mode: "cash" | "upi" | "split"; cash: number | null; upi: number | null };
   userId: string;
   pastVenues: string[];
+  /** Set when this Dham sells at its own prices: shows what goes back and what is Dham extra. */
+  dhamName?: string | null;
 }) {
   const [action] = useState(() =>
     offlineCapable(saveSalesReport, {
@@ -106,13 +109,14 @@ export function SalesForm({
   const left = (b: B) => b.available - usedOf(b.id);
 
   const totals = useMemo(() => {
-    let qty = 0, amount = 0;
+    let qty = 0, amount = 0, official = 0;
     for (const b of books) {
       const s = venues.reduce((a, v) => a + (v.sold[b.id] ?? 0), 0);
       qty += s;
       amount += s * b.pricePaise;
+      official += s * (b.officialPaise ?? b.pricePaise);
     }
-    return { qty, amount };
+    return { qty, amount, official, extra: amount - official };
   }, [venues, books]);
 
   const setSold = (vi: number, bookId: number, n: number) =>
@@ -226,7 +230,7 @@ export function SalesForm({
                         <div className="min-w-0 flex-1">
                           <p className="text-sm font-semibold leading-snug [overflow-wrap:anywhere]">{b.title}</p>
                           <p className={`text-xs ${err ? "font-semibold text-red-700" : "text-ink-500"}`}>
-                            {b.language} · {rupees(b.pricePaise)} · <b className={left(b) < 0 ? "text-red-700" : "text-ink-700"}>{left(b)} left</b>
+                            {b.language} · {b.officialPaise != null && b.officialPaise !== b.pricePaise ? <><b className="text-emerald-800">{rupees(b.pricePaise)}</b> <span className="text-ink-400">(official {rupees(b.officialPaise)})</span></> : rupees(b.pricePaise)} · <b className={left(b) < 0 ? "text-red-700" : "text-ink-700"}>{left(b)} left</b>
                           </p>
                         </div>
                         <Stepper name={`sold_${vi}_${b.id}`} value={val} onChange={(n) => setSold(vi, b.id, n)} max={Math.max(max, 0)} label={`${b.title} (${b.language}) sold at place ${vi + 1}`} error={!!err || left(b) < 0} />
@@ -338,6 +342,14 @@ export function SalesForm({
             {state.fieldErrors?.remarks && <p className="text-sm font-medium text-red-700">{state.fieldErrors.remarks}</p>}
           </div>
         </section>
+
+        {dhamName && totals.extra > 0 && (
+          <section className="space-y-2 rounded-3xl border border-emerald-200 bg-emerald-50/60 p-4 text-sm" data-testid="sale-split">
+            <p className="font-semibold text-emerald-900">Collect {rupees(totals.amount)} from buyers ({dhamName} prices)</p>
+            <div className="flex items-center justify-between gap-3 rounded-xl bg-white px-3 py-2"><span>🏛️ Official price → goes back to the <b>Central Store</b></span><b className="tabular-nums">{rupees(totals.official)}</b></div>
+            <div className="flex items-center justify-between gap-3 rounded-xl bg-amber-50 px-3 py-2"><span>➕ Dham extra → kept by the <b>Sector Sevak</b></span><b className="tabular-nums text-amber-800">{rupees(totals.extra)}</b></div>
+          </section>
+        )}
 
         {/* Sticky totals + send */}
         <div className="sticky bottom-20 z-10 rounded-3xl bg-navy-900 p-3 text-white shadow-2xl lg:bottom-4">

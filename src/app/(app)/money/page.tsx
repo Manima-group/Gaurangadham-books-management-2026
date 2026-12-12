@@ -17,6 +17,8 @@ import { DeleteButton } from "@/components/delete";
 import { deleteMoney } from "@/app/actions/money";
 import { extraMoney } from "@/lib/extra-money";
 import { ExtraMoneyCard } from "./extra";
+import { moneySplit, moneySplitByBook } from "@/lib/dham-prices";
+import { AllDhamsSplit, DhamMoneySplit } from "./split";
 
 export default async function MoneyPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const u = await requireUser("admin", "manager");
@@ -31,13 +33,17 @@ export default async function MoneyPage({ searchParams }: { searchParams: Promis
   else if (sp.status) c.push(eq(m.status, sp.status as "received"));
   if (sp.from) c.push(gte(m.submissionDate, sp.from));
   if (sp.to) c.push(lte(m.submissionDate, sp.to));
-  const [sum, balances, rows, dhams, extra] = await Promise.all([
+  const [sum, balances, rows, dhams, extra, split, byBook] = await Promise.all([
     moneySummary({ dhamId }),
     devoteeBalances(dhamId),
     db.select({ m, name: schema.user.name, dham: schema.dham.name }).from(m).innerJoin(schema.user, eq(schema.user.id, m.devoteeId)).innerJoin(schema.dham, eq(schema.dham.id, m.dhamId)).where(c.length ? and(...c) : undefined).orderBy(desc(m.createdAt)).limit(150),
     u.role === "admin" ? allDhams() : Promise.resolve([]),
     extraMoney({ dhamId }),
+    moneySplit({ dhamId }),
+    u.role === "manager" && dhamId != null ? moneySplitByBook(dhamId) : Promise.resolve([]),
   ]);
+  // Own Dham prices: show the split only where a Dham uses them (or has Dham extra from earlier).
+  const usesOwn = split.byDham.some((d) => d.ownPrices) || split.total.dhamExtra > 0;
   const people = await db.select({ id: schema.user.id, name: schema.user.name }).from(schema.user);
   const who = new Map(people.map((p) => [p.id, p.name]));
   const toConfirm = sum.unconfirmedSubmissions;
@@ -62,6 +68,9 @@ export default async function MoneyPage({ searchParams }: { searchParams: Promis
         </a>
       )}
 
+      {usesOwn && (u.role === "manager"
+        ? <DhamMoneySplit split={split} books={byBook} donations={extra.total.extra} dhamName={u.dhamName ?? "Your Dham"} />
+        : <AllDhamsSplit split={split} />)}
       <div className="mb-4"><DownloadReport kind="money" params={sp} /></div>
       <div className="grid gap-4 xl:grid-cols-5">
         <Card id="submissions" title="Money submissions" className="xl:col-span-3">

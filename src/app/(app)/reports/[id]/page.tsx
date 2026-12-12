@@ -53,7 +53,9 @@ export default async function ReportDetail({ params }: { params: Promise<{ id: s
   if (r.collectedPaise !== r.salesPaise)
     diffs.push(`Money collected (${inr(r.collectedPaise)}) is ${r.collectedPaise > r.salesPaise ? "more" : "less"} than the sales amount (${inr(r.salesPaise)}) by ${inr(Math.abs(r.collectedPaise - r.salesPaise))}.`);
   if (damaged) diffs.push(`${damaged} book(s) reported as damaged or lost.`);
-  for (const { l, b } of lines) if (l.pricePaise !== b.pricePaise) diffs.push(`${b.title}: sold at ${inr(l.pricePaise)}, current price is ${inr(b.pricePaise)}.`);
+  for (const { l, b } of lines) if ((l.officialPricePaise ?? l.pricePaise) !== b.pricePaise) diffs.push(`${b.title}: official price was ${inr(l.officialPricePaise ?? l.pricePaise)}, current price is ${inr(b.pricePaise)}.`);
+  const dhamExtra = lines.reduce((a, { l }) => a + (l.officialPricePaise != null ? l.soldQty * (l.pricePaise - l.officialPricePaise) : 0), 0);
+  if (dhamExtra > 0) diffs.push(`Sold at Dham prices: ${inr(dhamExtra)} is Dham extra (kept by the Sector Sevak); ${inr(r.salesPaise - dhamExtra)} goes back to the Central Store.`);
   const pending = Math.max(money.collected - money.submitted, 0);
 
   return (
@@ -105,7 +107,7 @@ export default async function ReportDetail({ params }: { params: Promise<{ id: s
                     </div>
                     <div className="text-right">
                       <p className="font-bold tabular-nums">{inr(l.amountPaise)}</p>
-                      <p className="text-[11px] text-ink-500">@ {inr(l.pricePaise)}</p>
+                      <p className="text-[11px] text-ink-500">@ {inr(l.pricePaise)}{l.officialPricePaise != null && <> (official {inr(l.officialPricePaise)})</>}</p>
                     </div>
                   </div>
                 </li>
@@ -123,7 +125,7 @@ export default async function ReportDetail({ params }: { params: Promise<{ id: s
                       <td className="text-right font-bold tabular-nums">{l.soldQty}</td>
                       <td className="text-right tabular-nums">{l.returnedQty + l.damagedQty || "—"}</td>
                       <td className="text-right tabular-nums">{l.openingQty - l.soldQty - l.returnedQty - l.damagedQty}</td>
-                      <td className="text-right tabular-nums">{inr(l.pricePaise)}</td>
+                      <td className="text-right tabular-nums">{inr(l.pricePaise)}{l.officialPricePaise != null && <span className="block text-[11px] text-ink-500">official {inr(l.officialPricePaise)}</span>}</td>
                       <td className="text-right font-semibold tabular-nums">{inr(l.amountPaise)}</td>
                     </tr>
                   ))}
