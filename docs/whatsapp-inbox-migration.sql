@@ -3,7 +3,7 @@
 
 ALTER TABLE whatsapp_settings ADD COLUMN IF NOT EXISTS auto_reply_on boolean NOT NULL DEFAULT false;
 ALTER TABLE whatsapp_settings ADD COLUMN IF NOT EXISTS auto_reply_text text NOT NULL
-  DEFAULT '🙏 Hare Krishna. This is an automatic report and replies here are not read. For help, please contact your Sector Sevak.';
+  DEFAULT '🙏 Hare Krishna. This is an automatic report and replies here are not read. For help, please contact Manima Ai Tech Solution (Naveen/Srikanth).';
 
 ALTER TABLE whatsapp_recipient ADD COLUMN IF NOT EXISTS last_message_id text;
 ALTER TABLE whatsapp_recipient ADD COLUMN IF NOT EXISTS last_status text;

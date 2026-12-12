@@ -1065,7 +1065,7 @@ export const whatsappSettings = pgTable("whatsapp_settings", {
   lastRunResult: text("last_run_result"),
   /** Auto-reply to people who answer a report: at most once per number per 24 hours. Off by default. */
   autoReplyOn: boolean("auto_reply_on").notNull().default(false),
-  autoReplyText: text("auto_reply_text").notNull().default("🙏 Hare Krishna. This is an automatic report and replies here are not read. For help, please contact your Sector Sevak."),
+  autoReplyText: text("auto_reply_text").notNull().default("🙏 Hare Krishna. This is an automatic report and replies here are not read. For help, please contact Manima Ai Tech Solution (Naveen/Srikanth)."),
   updatedBy: text("updated_by"),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });
