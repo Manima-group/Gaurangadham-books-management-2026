@@ -104,6 +104,8 @@ const BookSchema = z.object({
     .min(1, "Please enter the price.")
     .refine((v) => toPaise(v) > 0, "Price must be more than ₹0."),
   coverUrl: opt,
+  nameTe: opt,
+  nameHi: opt,
   size: z.enum(["big", "small"], { errorMap: () => ({ message: "Please choose Big book or Small book." }) }),
 });
 
@@ -116,7 +118,7 @@ export async function addBook(_: ActionState, fd: FormData): Promise<ActionState
   const pricePaise = toPaise(p.data.price);
   const [b] = await db
     .insert(schema.book)
-    .values({ title: p.data.title, sku: p.data.sku, language: p.data.language, coverUrl: p.data.coverUrl, size: p.data.size, pricePaise })
+    .values({ title: p.data.title, sku: p.data.sku, language: p.data.language, coverUrl: p.data.coverUrl, nameTe: p.data.nameTe, nameHi: p.data.nameHi, size: p.data.size, pricePaise })
     .onConflictDoNothing()
     .returning();
   if (!b) return fail("This Book Code is already used.", "Someone may have just added it. Please choose a different code.", { sku: "Already used" });

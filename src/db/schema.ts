@@ -169,6 +169,9 @@ export const book = pgTable("book", {
   title: text("title").notNull(),
   language: text("language").notNull().default("English"),
   coverUrl: text("cover_url"),
+  /** Book name in Telugu / Hindi script for the Book prices list (optional; a "English / native" title also counts). */
+  nameTe: text("name_te"),
+  nameHi: text("name_hi"),
   pricePaise: integer("price_paise").notNull(),
   /** "Big book" (e.g. Bhagavad Gita) or "Small book" (e.g. booklets) — used to count distribution by size. */
   size: text("size", { enum: ["big", "small"] }).notNull().default("small"),

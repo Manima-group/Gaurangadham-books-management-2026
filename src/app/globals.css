@@ -1,12 +1,17 @@
 @import "tailwindcss";
 @import "@fontsource-variable/inter";
 @import "@fontsource-variable/plus-jakarta-sans";
+/* Telugu and Hindi book names (Book prices). unicode-range: only downloaded on pages that show those scripts. */
+@import "@fontsource/noto-sans-telugu/400.css";
+@import "@fontsource/noto-sans-telugu/600.css";
+@import "@fontsource/noto-sans-devanagari/400.css";
+@import "@fontsource/noto-sans-devanagari/600.css";
 /* Button variants are built dynamically (btn-${variant}); make sure all are generated */
 @source inline("btn-primary btn-secondary btn-danger btn-success btn-warn btn-sm");
 
 @theme {
-  --font-sans: "Inter Variable", "Segoe UI", system-ui, -apple-system, "Noto Sans", Arial, sans-serif;
-  --font-display: "Plus Jakarta Sans Variable", "Inter Variable", "Segoe UI", system-ui, sans-serif;
+  --font-sans: "Inter Variable", "Noto Sans Telugu", "Noto Sans Devanagari", "Segoe UI", system-ui, -apple-system, "Noto Sans", Arial, sans-serif;
+  --font-display: "Plus Jakarta Sans Variable", "Inter Variable", "Noto Sans Telugu", "Noto Sans Devanagari", "Segoe UI", system-ui, sans-serif;
 
   /* Saffron — action colour (buttons, active states) */
   --color-brand-50: #fff6ed;

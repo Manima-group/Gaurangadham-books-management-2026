@@ -19,6 +19,8 @@ export const COLUMNS = [
   { key: "qty", header: "Copies Received", required: false, example: 50, help: "Copies that arrived now. They are added to the Central Store. Empty = 0." },
   { key: "source", header: "Stock Source", required: false, example: "Temple Store", help: "Needed when Copies Received is more than 0: Temple Store or External Central." },
   { key: "coverUrl", header: "Cover Image URL", required: false, example: "", help: "Optional link to a picture of the cover (https://…)." },
+  { key: "nameTe", header: "Telugu Name", required: false, example: "భగవద్గీత యథాతథం", help: "Optional. The book's name in Telugu script, shown in Book prices. Empty = keep the name the app has." },
+  { key: "nameHi", header: "Hindi Name", required: false, example: "श्रीमद्भगवद्गीता यथारूप", help: "Optional. The book's name in Hindi script, shown in Book prices. Empty = keep the name the app has." },
 ] as const;
 type Key = (typeof COLUMNS)[number]["key"];
 
@@ -32,6 +34,8 @@ const ALIASES: Record<Key, string[]> = {
   qty: ["copies received", "copies", "quantity", "qty", "stock", "opening stock", "received"],
   source: ["stock source", "source", "origin", "stock origin"],
   coverUrl: ["cover image url", "cover", "cover url", "image", "image url"],
+  nameTe: ["telugu name", "name in telugu", "telugu"],
+  nameHi: ["hindi name", "name in hindi", "hindi"],
 };
 
 /** "Temple Store" / "External Central" (and short forms) → lot source. */
@@ -133,6 +137,7 @@ export type PreviewRow = {
   /** choose = looks like an existing book; the person must pick "update" or "add as new" before importing. */
   action: "new" | "update" | "choose" | "error";
   title: string; language: string; sku: string; size: "big" | "small"; pricePaise: number; qty: number; coverUrl: string | null;
+  nameTe: string | null; nameHi: string | null;
   source: "temple_store" | "external_central" | null;
   bookId?: number; oldPricePaise?: number; oldTitle?: string; codeMade?: boolean;
   /** Closest existing books in the same language, best first (only for rows without a code or exact name match). */
@@ -250,6 +255,7 @@ export function checkRows(raw: RawRow[], existing: Existing[]): PreviewRow[] {
       row: r.row,
       action: errors.length ? "error" : match ? "update" : mustChoose ? "choose" : "new",
       title, language, sku, size: size as "big" | "small", pricePaise: Number.isFinite(pricePaise) ? pricePaise : 0, qty: Number.isInteger(qty) ? qty : 0, coverUrl,
+      nameTe: (r.nameTe ?? "").trim().slice(0, 200) || null, nameHi: (r.nameHi ?? "").trim().slice(0, 200) || null,
       source: source === "bad" ? null : source,
       bookId: match?.id, oldPricePaise: match?.pricePaise, oldTitle: match && match.title !== title ? match.title : undefined, codeMade, errors,
       suggestions, sameLanguage,
@@ -258,14 +264,14 @@ export function checkRows(raw: RawRow[], existing: Existing[]): PreviewRow[] {
   return out;
 }
 
-type SheetRow = { title: string; language: string; price: number | string; sku: string; size: string; qty: number | string; source: string; coverUrl: string };
+type SheetRow = { title: string; language: string; price: number | string; sku: string; size: string; qty: number | string; source: string; coverUrl: string; nameTe?: string; nameHi?: string };
 
 /** One workbook layout for both the sample file and "Download books for editing". */
 async function buildWorkbook(rows: SheetRow[], lockCodes: boolean, notes: string[]) {
   const wb = new ExcelJS.Workbook();
   wb.creator = "Gaurangadham Grantha Seva";
   const ws = wb.addWorksheet("Books", { views: [{ state: "frozen", ySplit: 1 }] });
-  ws.columns = COLUMNS.map((c) => ({ header: c.required ? `${c.header} *` : c.header, key: c.key, width: c.key === "title" ? 48 : c.key === "coverUrl" ? 34 : 18 }));
+  ws.columns = COLUMNS.map((c) => ({ header: c.required ? `${c.header} *` : c.header, key: c.key, width: c.key === "title" ? 48 : c.key === "coverUrl" || c.key === "nameTe" || c.key === "nameHi" ? 34 : 18 }));
   const head = ws.getRow(1);
   head.height = 22;
   head.eachCell((cell, n) => {
@@ -320,10 +326,10 @@ export async function sampleWorkbook() {
 }
 
 /** Every book in the app in the import layout, Book Codes filled in and locked: edit names and prices, then import it back. */
-export async function currentBooksWorkbook(books: { sku: string; title: string; language: string; pricePaise: number; size: "big" | "small"; coverUrl: string | null }[]) {
+export async function currentBooksWorkbook(books: { sku: string; title: string; language: string; pricePaise: number; size: "big" | "small"; coverUrl: string | null; nameTe?: string | null; nameHi?: string | null }[]) {
   const sorted = [...books].sort((a, b) => a.title.localeCompare(b.title) || a.language.localeCompare(b.language));
   return buildWorkbook(sorted.map((b) => ({
-    title: b.title, language: b.language, price: b.pricePaise / 100, sku: b.sku, size: b.size === "big" ? "Big" : "Small", qty: "", source: "", coverUrl: b.coverUrl ?? "",
+    title: b.title, language: b.language, price: b.pricePaise / 100, sku: b.sku, size: b.size === "big" ? "Big" : "Small", qty: "", source: "", coverUrl: b.coverUrl ?? "", nameTe: b.nameTe ?? "", nameHi: b.nameHi ?? "",
   })), true, [
     "These are the books in the app now. Change a name, language, price, size or cover and import this file: that book is UPDATED (same code, same stock).",
     "The grey Book Code cells are locked on purpose: the code is how the import knows which book each row is.",

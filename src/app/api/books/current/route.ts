@@ -9,7 +9,7 @@ export async function GET() {
   const u = await getUser();
   if (!u) return NextResponse.json({ error: "Please log in again." }, { status: 401 });
   if (u.role !== "admin") return NextResponse.json({ error: "Only a Chakra Sevak can import books." }, { status: 403 });
-  const books = await db.select({ sku: schema.book.sku, title: schema.book.title, language: schema.book.language, pricePaise: schema.book.pricePaise, size: schema.book.size, coverUrl: schema.book.coverUrl }).from(schema.book);
+  const books = await db.select({ sku: schema.book.sku, title: schema.book.title, language: schema.book.language, pricePaise: schema.book.pricePaise, size: schema.book.size, coverUrl: schema.book.coverUrl, nameTe: schema.book.nameTe, nameHi: schema.book.nameHi }).from(schema.book);
   const body = await currentBooksWorkbook(books);
   return new NextResponse(new Uint8Array(body), {
     headers: {
