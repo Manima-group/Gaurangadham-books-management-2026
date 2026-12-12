@@ -140,6 +140,11 @@ def check_role(browser, who, phone, password):
                 fail(f"{tag} {path}: text cut with …: {lay['cut']}")
             if lay["deadPager"]:
                 fail(f"{tag} {path}: a pager is shown for a hidden list")
+        # App version is shown on My Account (for support calls).
+        if open_page(pg, errors, "/account", tag):
+            v = pg.locator("[data-testid=acct-version]")
+            if not v.count() or not re.search(r"v\d{4}\.\d\d\.\d\d", v.inner_text()):
+                fail(f"{tag} My Account does not show the app version")
         check_logout(pg, tag, vp is PHONE)
         ctx.close()
 

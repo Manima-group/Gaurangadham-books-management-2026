@@ -9,6 +9,7 @@ import { navBadges } from "@/lib/nav-badges";
 import { roleLabel } from "@/lib/terms";
 import { BottomNav, DesktopSidebar, MobileMenu } from "@/components/nav";
 import { FeedbackHost, LogoutButton } from "@/components/feedback";
+import { APP_VERSION } from "@/lib/version";
 import { googleReviewUrl } from "@/lib/google-review";
 import { APP_NAME, APP_TAGLINE, MANIMA_LOGO_LIGHT_SVG, MANIMA_NAME, MANIMA_URL } from "@/lib/brand";
 import { BrandMark } from "@/components/brandmark";
@@ -60,6 +61,11 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       </span>
     </a>
   );
+  const version = (
+    <p className="mt-2 px-1 text-center text-[11px] text-ink-500 tabular-nums" data-testid="app-version" title="App version: tell this when asking for help">
+      App version {APP_VERSION}
+    </p>
+  );
 
   return (
     <PricesHost>
@@ -80,14 +86,14 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             <BrandMark size={36} />
           </Link>
         }
-        footer={<>{account}{credit}</>}
+        footer={<>{account}{credit}{version}</>}
         badges={badges}
       />
 
       <div className="flex min-w-0 flex-col">
         <header className="sticky top-0 z-30 flex min-h-16 items-center justify-between gap-3 border-b border-stone-200/80 bg-white/90 px-3 py-2 backdrop-blur-md sm:px-6">
           <div className="flex min-w-0 items-center gap-3">
-            <MobileMenu items={items} badges={badges}>{account}{credit}</MobileMenu>
+            <MobileMenu items={items} badges={badges}>{account}{credit}{version}</MobileMenu>
             <span className="hidden shrink-0 min-[420px]:inline-flex lg:hidden"><BrandMark size={34} /></span>
             <div className="min-w-0">
               <p className="[overflow-wrap:anywhere] font-display text-[15px] font-bold text-ink-900">Hare Krishna, {u.selfName.split(" ")[0]} 🙏</p>
