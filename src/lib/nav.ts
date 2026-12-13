@@ -1,6 +1,6 @@
 import type { Role } from "./terms";
 
-export type NavItem = { href: string; label: string; icon: string; mobile?: boolean; group?: string; short?: string; needs?: "availability" | "distribute" | "dhamSales"; /** open to a devotee whose registration is still pending */ outreach?: boolean };
+export type NavItem = { href: string; label: string; icon: string; mobile?: boolean; group?: string; short?: string; needs?: "availability" | "distribute" | "dhamSales" | "eventStalls"; /** open to a devotee whose registration is still pending */ outreach?: boolean };
 
 /**
  * Menu items, grouped into short sections so each menu shows a few clear headings.
@@ -21,6 +21,7 @@ export const NAV: Record<Role, NavItem[]> = {
     { href: "/transfers", label: "Books Transfer", icon: "🚚", group: "Books" },
     { href: "/books", label: "Books & Prices", icon: "📚", group: "Books" },
     { href: "/stalls", label: "Shared Book Stall", icon: "🎪", group: "Books" },
+    { href: "/events", label: "Event Stalls", icon: "🏕️", group: "Books", needs: "eventStalls" },
     { href: "/stock/sources", label: "Stock Sources", icon: "🏷️", group: "Books" },
     { href: "/returns", label: "End of Drive Returns", icon: "📦", group: "Books" },
     { href: "/contacts", label: "Outreach Contacts", icon: "📇", group: "Outreach" },
@@ -50,6 +51,7 @@ export const NAV: Record<Role, NavItem[]> = {
     { href: "/availability", label: "Book Availability", icon: "🔎", group: "Books" },
     { href: "/transfers", label: "Books Transfer", icon: "🚚", group: "Books" },
     { href: "/stalls", label: "Shared Book Stall", icon: "🎪", group: "Books" },
+    { href: "/events", label: "Event Stalls", icon: "🏕️", group: "Books", needs: "eventStalls" },
     { href: "/stock/sources", label: "Stock Sources", icon: "🏷️", group: "Books" },
     { href: "/returns", label: "End of Drive Returns", icon: "📦", group: "Books" },
     { href: "/contacts", label: "Outreach Contacts", icon: "📇", group: "Outreach" },
@@ -75,6 +77,7 @@ export const NAV: Record<Role, NavItem[]> = {
     { href: "/my/reports", label: "My Reports", short: "Reports", icon: "🗂️", mobile: true, needs: "distribute" },
     { href: "/my/history", label: "Sales & History", icon: "🕘", needs: "distribute" },
     { href: "/stalls", label: "Shared Book Stall", icon: "🎪", needs: "distribute" },
+    { href: "/events", label: "My Event Stall", icon: "🏕️", needs: "eventStalls" },
     { href: "/transfers", label: "Books Transfer", icon: "🚚", needs: "distribute" },
     { href: "/transfers/send", label: "Send Books", icon: "📤", needs: "distribute" },
     { href: "/availability", label: "Book Availability", icon: "🔎", needs: "availability" },
@@ -92,7 +95,7 @@ export const NAV: Record<Role, NavItem[]> = {
 };
 
 /** Menu for this person: items needing an access grant show only when a Chakra Sevak gave it. */
-export function navFor(u: { role: Role; canSeeAvailability: boolean; approvalStatus: string; canDistribute: boolean; canViewDhamSales: boolean; isCentral?: boolean }): NavItem[] {
+export function navFor(u: { role: Role; canSeeAvailability: boolean; approvalStatus: string; canDistribute: boolean; canViewDhamSales: boolean; isCentral?: boolean; eventStalls?: boolean }): NavItem[] {
   // Awaiting approval: Home and outreach (contact collection) only. Rejected: Home only.
   // The account link is always in the menu footer.
   if (u.approvalStatus !== "approved")
@@ -101,7 +104,8 @@ export function navFor(u: { role: Role; canSeeAvailability: boolean; approvalSta
     (i) =>
       (i.needs !== "availability" || u.canSeeAvailability) &&
       (i.needs !== "distribute" || u.canDistribute) &&
-      (i.needs !== "dhamSales" || u.canViewDhamSales),
+      (i.needs !== "dhamSales" || u.canViewDhamSales) &&
+      (i.needs !== "eventStalls" || (!!u.eventStalls && u.canDistribute)),
   );
   // Central Store Sevak (any role) and Chakra Sevak: Central Store section.
   if (u.isCentral)

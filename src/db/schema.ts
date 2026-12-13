@@ -19,6 +19,7 @@ import {
   index,
   primaryKey,
 } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
 
 /* ------------------------------------------------------------------ */
 /* Better Auth tables                                                  */
@@ -149,6 +150,8 @@ export const dham = pgTable("dham", {
   maxCoSevaks: integer("max_co_sevaks").notNull().default(1),
   /** Chakra Sevak switch: this Dham's Sector Sevak may set its own selling prices (never below the official price). */
   ownPricesAllowed: boolean("own_prices_allowed").notNull().default(false),
+  /** Chakra Sevak switch: Event Stalls (events with many stalls and devotee teams). OFF: the app is unchanged. */
+  eventStallsEnabled: boolean("event_stalls_enabled").notNull().default(false),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 
@@ -1125,3 +1128,62 @@ export const whatsappContact = pgTable("whatsapp_contact", {
   updatedBy: text("updated_by"),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });
+
+/* ------------------------------------------------------------------ */
+/* Event Stalls (Dham switch: dham.event_stalls_enabled)                */
+/* ------------------------------------------------------------------ */
+
+/** An event (festival, big site) of one Dham, with any number of stalls. */
+export const bookEvent = pgTable(
+  "book_event",
+  {
+    id: serial("id").primaryKey(),
+    dhamId: integer("dham_id").notNull(),
+    name: text("name").notNull(),
+    place: text("place"),
+    startDate: date("start_date").notNull(),
+    endDate: date("end_date").notNull(),
+    /** active (shown as Upcoming / Running / Past by its dates) or finished (ended by the Sevak). */
+    status: text("status", { enum: ["active", "finished"] }).notNull().default("active"),
+    createdBy: text("created_by").notNull(),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (t) => [index("book_event_dham_idx").on(t.dhamId, t.startDate)],
+);
+
+/** A stall under an event. `inChargeId` is the devotee in charge now. */
+export const eventStall = pgTable(
+  "event_stall",
+  {
+    id: serial("id").primaryKey(),
+    eventId: integer("event_id").notNull(),
+    dhamId: integer("dham_id").notNull(),
+    name: text("name").notNull(),
+    placeNote: text("place_note"),
+    inChargeId: text("in_charge_id"),
+    isClosed: boolean("is_closed").notNull().default(false),
+    createdBy: text("created_by").notNull(),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (t) => [index("event_stall_event_idx").on(t.eventId)],
+);
+
+/** A devotee on a stall. Moving or removing ends the row (removed_at) — history is kept. One open row per devotee per event. */
+export const eventStallMember = pgTable(
+  "event_stall_member",
+  {
+    id: serial("id").primaryKey(),
+    eventId: integer("event_id").notNull(),
+    stallId: integer("stall_id").notNull(),
+    userId: text("user_id").notNull(),
+    addedBy: text("added_by").notNull(),
+    addedAt: timestamp("added_at").notNull().defaultNow(),
+    removedAt: timestamp("removed_at"),
+    removedBy: text("removed_by"),
+  },
+  (t) => [
+    index("event_member_stall_idx").on(t.stallId),
+    index("event_member_user_idx").on(t.userId),
+    uniqueIndex("event_member_one_stall").on(t.eventId, t.userId).where(sql`removed_at is null`),
+  ],
+);

@@ -41,6 +41,8 @@ export type AppUser = {
   selfId: string;
   selfName: string;
   selfPhone: string | null;
+  /** Event Stalls switch: ON for this person's Dham (Chakra Sevak: ON for at least one Dham). */
+  eventStalls: boolean;
 };
 
 export const READ_ONLY_MESSAGE = "You have view-only access (Darshan Sevak). Nothing can be changed.";
@@ -90,9 +92,14 @@ export const getUser = cache(async (): Promise<AppUser | null> => {
   const role: Role = viewAs ?? u.role; // a Darshan Sevak sees the screens of the level they were given
   const dhamId = viewAs === "admin" ? null : u.dhamId;
   let dhamName: string | null = null;
+  let eventStalls = false;
   if (dhamId) {
     const [d] = await db.select().from(schema.dham).where(eq(schema.dham.id, dhamId));
     dhamName = d?.name ?? null;
+    eventStalls = !!d?.eventStallsEnabled;
+  } else if (role === "admin") {
+    const [d] = await db.select({ id: schema.dham.id }).from(schema.dham).where(eq(schema.dham.eventStallsEnabled, true)).limit(1);
+    eventStalls = !!d;
   }
   const approved = u.approvalStatus === "approved";
   return {
@@ -118,6 +125,7 @@ export const getUser = cache(async (): Promise<AppUser | null> => {
     selfId: me.id,
     selfName: me.name,
     selfPhone: me.phone,
+    eventStalls: approved && eventStalls,
   };
 });
 
