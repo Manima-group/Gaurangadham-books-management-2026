@@ -685,7 +685,10 @@ export const stockLot = pgTable(
   {
     id: serial("id").primaryKey(),
     bookId: integer("book_id").notNull(),
-    source: text("source", { enum: ["external_central", "temple_store", "unknown"] }).notNull(),
+    /** dham_own = a Dham's own books (e.g. last year's stock): counted in every total, but their money is never owed to the temple. */
+    source: text("source", { enum: ["external_central", "temple_store", "unknown", "dham_own"] }).notNull(),
+    /** dham_own only: the Dham that owns these copies (they keep this owner wherever they move). */
+    ownerDhamId: integer("owner_dham_id"),
     qtyReceived: integer("qty_received").notNull(),
     receivedInto: text("received_into").notNull(), // holder: central | dham:<id>
     reference: text("reference"),
