@@ -369,6 +369,8 @@ export const moneySubmission = pgTable(
   upiPaise: integer("upi_paise"),
   /** Money handed over for a Shared Book Stall's collections. */
   stallId: integer("stall_id"),
+  /** Money handed over for an Event Stall day's collections (event_stall_day.id). */
+  eventStallDayId: integer("event_stall_day_id"),
   /** One key per filled form: a repeated tap or an offline replay never saves twice. */
   clientKey: text("client_key"),
   submissionDate: date("submission_date").notNull(),
@@ -386,6 +388,7 @@ export const moneySubmission = pgTable(
     index("money_dham_status_idx").on(t.dhamId, t.status),
     index("money_date_idx").on(t.submissionDate),
     uniqueIndex("money_client_key_uq").on(t.devoteeId, t.clientKey),
+    index("money_event_day_idx").on(t.eventStallDayId),
   ],
 );
 

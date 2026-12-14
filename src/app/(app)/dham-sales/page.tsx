@@ -3,7 +3,7 @@ import { sql } from "drizzle-orm";
 import { db } from "@/db";
 import { requireApproved } from "@/lib/session";
 import { redirect } from "next/navigation";
-import { PERIOD_LABEL, periodRange, type Period } from "@/lib/distribution";
+import { EVENT_LINES, PERIOD_LABEL, periodRange, type Period } from "@/lib/distribution";
 import { fmtDate, inr, num } from "@/lib/format";
 import { Card, EmptyState, PageHeader, StatCard } from "@/components/ui";
 import { ChipLinks } from "@/components/chips";
@@ -18,21 +18,28 @@ export default async function DhamSalesPage({ searchParams }: { searchParams: Pr
   const p = (["today", "week", "month", "all"].includes((await searchParams).p ?? "") ? (await searchParams).p : "month") as Period;
   const { from, to } = periodRange(p);
   const f = sql`r.dham_id = ${u.dhamId} and r.status = 'approved' and r.report_date <= ${to} ${from ? sql`and r.report_date >= ${from}` : sql``}`;
+  // Event stall sales count too (no approval step: a stall sale is final unless undone).
+  const ef = sql`e.dham_id = ${u.dhamId} and e.sale_date <= ${to} ${from ? sql`and e.sale_date >= ${from}` : sql``}`;
   const [byTitle, byDay] = await Promise.all([
     rows<{ title: string; qty: number; amount: number }>(sql`
-      select b.title, sum(l.sold_qty)::int qty, sum(l.amount_paise)::int amount
-      from daily_report r join daily_report_line l on l.report_id = r.id join book b on b.id = l.book_id
-      where ${f} and l.sold_qty > 0 group by b.title order by qty desc, b.title limit 200`),
+      select b.title, sum(x.qty)::int qty, sum(x.amount)::bigint amount from (
+        select l.book_id, l.sold_qty as qty, l.amount_paise as amount
+        from daily_report r join daily_report_line l on l.report_id = r.id where ${f} and l.sold_qty > 0
+        union all select e.book_id, e.qty, e.amount_paise from ${EVENT_LINES} e where ${ef}
+      ) x join book b on b.id = x.book_id
+      group by b.title having sum(x.qty) > 0 order by qty desc, b.title limit 200`),
     rows<{ d: string; qty: number; amount: number }>(sql`
-      select r.report_date::text d, sum(r.total_sold)::int qty, sum(r.sales_paise)::int amount
-      from daily_report r where ${f} group by r.report_date order by r.report_date desc limit 90`),
+      select x.d::text d, sum(x.qty)::int qty, sum(x.amount)::bigint amount from (
+        select r.report_date as d, r.total_sold as qty, r.sales_paise as amount from daily_report r where ${f}
+        union all select e.sale_date, e.qty, e.amount_paise from ${EVENT_LINES} e where ${ef}
+      ) x group by x.d order by x.d desc limit 90`),
   ]);
   const totQty = byTitle.reduce((a, r) => a + Number(r.qty), 0);
   const totAmt = byTitle.reduce((a, r) => a + Number(r.amount), 0);
   return (
     <>
       <PageHeader title="Dham Sales" crumbs={[{ label: "Home", href: "/dashboard" }, { label: "Dham Sales" }]}
-        doHere={`Read-only totals of approved book distribution in ${u.dhamName}.`} next="Only totals are shown — no names of devotees." />
+        doHere={`Read-only totals of approved book distribution in ${u.dhamName}, including event stall sales.`} next="Only totals are shown — no names of devotees." />
       <div className="mb-4"><ChipLinks label="Period" items={(Object.keys(PERIOD_LABEL) as Period[]).map((k) => ({ href: `/dham-sales?p=${k}`, label: PERIOD_LABEL[k], active: k === p }))} /></div>
       <div className="mb-4 grid grid-cols-2 gap-3">
         <StatCard label="Books distributed" value={num(totQty)} />

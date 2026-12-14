@@ -58,8 +58,36 @@ async function ownSold(scope: { dhamId?: number | null }) {
     ) p on true
     where m.kind = 'sold' and m.reversed_by is null and ${COUNTED} ${scope.dhamId != null ? sql`and r.dham_id = ${scope.dhamId}` : sql``}
     group by r.dham_id, m.book_id, lot.owner_dham_id, od.name`)) as unknown as { dhamId: number; bookId: number; ownerDhamId: number | null; owner: string | null; qty: number; sales: string; official: string }[];
-  return rows.map((r) => ({ ...r, dhamId: Number(r.dhamId), bookId: Number(r.bookId), ownerDhamId: r.ownerDhamId == null ? null : Number(r.ownerDhamId), qty: Number(r.qty), sales: Number(r.sales ?? 0), official: Number(r.official ?? 0) }));
+  // Event Stalls: own copies are known when the stall day is closed (sold movements tagged with the day);
+  // the price is that day's average sale price for the book (undo lines net out).
+  const ev = (await db.execute(sql`
+    select d.dham_id as "dhamId", m.book_id as "bookId", lot.owner_dham_id as "ownerDhamId", od.name as owner,
+      sum(m.qty)::int as qty,
+      sum(m.qty * p.price)::bigint as sales,
+      sum(m.qty * p.official)::bigint as official
+    from stock_movement m
+    join stock_lot lot on lot.id = m.lot_id and lot.source = 'dham_own'
+    join event_stall_day d on d.id = m.event_stall_day_id
+    left join dham od on od.id = lot.owner_dham_id
+    join lateral (
+      select case when sum(l.qty) > 0 then round(sum(l.amount_paise)::numeric / sum(l.qty)) else 0 end as price,
+        case when sum(l.qty) > 0 then round(sum(l.qty * l.official_price_paise)::numeric / sum(l.qty)) else 0 end as official
+      from event_stall_sale_line l where l.day_id = m.event_stall_day_id and l.book_id = m.book_id
+    ) p on true
+    where m.kind = 'sold' and m.reversed_by is null ${scope.dhamId != null ? sql`and d.dham_id = ${scope.dhamId}` : sql``}
+    group by d.dham_id, m.book_id, lot.owner_dham_id, od.name`)) as unknown as typeof rows;
+  return [...rows, ...ev].map((r) => ({ ...r, dhamId: Number(r.dhamId), bookId: Number(r.bookId), ownerDhamId: r.ownerDhamId == null ? null : Number(r.ownerDhamId), qty: Number(r.qty), sales: Number(r.sales ?? 0), official: Number(r.official ?? 0) }));
 }
+
+/** Report lines that count, plus Event Stall sale lines (counted for the event's Dham). */
+const SOLD_LINES = (dhamId?: number | null) => sql`(
+  select r.dham_id, l.book_id, l.sold_qty as qty, l.sold_qty * l.price_paise as sales, l.sold_qty * coalesce(l.official_price_paise, l.price_paise) as official
+  from daily_report_line l join daily_report r on r.id = l.report_id
+  where ${COUNTED} and l.sold_qty <> 0 ${dhamId != null ? sql`and r.dham_id = ${dhamId}` : sql``}
+  union all
+  select d.dham_id, e.book_id, e.qty, e.amount_paise, e.qty * e.official_price_paise
+  from event_stall_sale_line e join event_stall_day d on d.id = e.day_id
+  ${dhamId != null ? sql`where d.dham_id = ${dhamId}` : sql``})`;
 
 /**
  * Where the money from sold books goes, per Dham: hand back (official) and Dham extra.
@@ -67,17 +95,13 @@ async function ownSold(scope: { dhamId?: number | null }) {
  */
 export async function moneySplit(scope: { dhamId?: number | null }) {
   const own = await ownSold(scope);
-  const where = [COUNTED];
-  if (scope.dhamId != null) where.push(sql`r.dham_id = ${scope.dhamId}`);
   const rows = (await db.execute(sql`
-    select r.dham_id as "dhamId", d.name as dham, coalesce(d.own_prices_allowed, false) as "ownPrices",
-      coalesce(sum(l.sold_qty * l.price_paise), 0)::bigint as sales,
-      coalesce(sum(l.sold_qty * coalesce(l.official_price_paise, l.price_paise)), 0)::bigint as "handBack"
-    from daily_report_line l
-    join daily_report r on r.id = l.report_id
-    left join dham d on d.id = r.dham_id
-    where ${sql.join(where, sql` and `)}
-    group by r.dham_id, d.name, d.own_prices_allowed
+    select x.dham_id as "dhamId", d.name as dham, coalesce(d.own_prices_allowed, false) as "ownPrices",
+      coalesce(sum(x.sales), 0)::bigint as sales,
+      coalesce(sum(x.official), 0)::bigint as "handBack"
+    from ${SOLD_LINES(scope.dhamId)} x
+    left join dham d on d.id = x.dham_id
+    group by x.dham_id, d.name, d.own_prices_allowed
     order by d.name`)) as unknown as { dhamId: number; dham: string | null; ownPrices: boolean; sales: string; handBack: string }[];
   const byDham = rows.map((r) => {
     const mine = own.filter((o) => o.dhamId === Number(r.dhamId));
@@ -101,15 +125,14 @@ export async function moneySplitByBook(dhamId: number) {
   const own = await ownSold({ dhamId });
   const rows = (await db.execute(sql`
     select b.id, b.title, b.language,
-      sum(l.sold_qty)::int as sold,
-      coalesce(sum(l.sold_qty * l.price_paise), 0)::bigint as sales,
-      coalesce(sum(l.sold_qty * coalesce(l.official_price_paise, l.price_paise)), 0)::bigint as "handBack"
-    from daily_report_line l
-    join daily_report r on r.id = l.report_id
-    join book b on b.id = l.book_id
-    where ${COUNTED} and r.dham_id = ${dhamId} and l.sold_qty > 0
+      sum(x.qty)::int as sold,
+      coalesce(sum(x.sales), 0)::bigint as sales,
+      coalesce(sum(x.official), 0)::bigint as "handBack"
+    from ${SOLD_LINES(dhamId)} x
+    join book b on b.id = x.book_id
     group by b.id, b.title, b.language
-    order by sum(l.sold_qty * coalesce(l.official_price_paise, l.price_paise)) desc`)) as unknown as { id: number; title: string; language: string; sold: number; sales: string; handBack: string }[];
+    having sum(x.qty) > 0
+    order by sum(x.official) desc`)) as unknown as { id: number; title: string; language: string; sold: number; sales: string; handBack: string }[];
   return rows.map((r) => {
     const mine = own.filter((o) => o.bookId === Number(r.id));
     const ownBooks = mine.reduce((a, o) => a + o.sales, 0), ownOfficial = mine.reduce((a, o) => a + o.official, 0);

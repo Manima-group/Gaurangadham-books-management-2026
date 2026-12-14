@@ -3,7 +3,7 @@ import { and, eq, inArray, isNull } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { requireUser } from "@/lib/session";
 import {
-  canManageEventsOf, canViewEvent, dayBooks, dayRef, daySales, eventPhase, eventStallsOn, isOnStall, loadEvent, OFF_MESSAGE, openDayOf, stallDays,
+  canManageEventsOf, canViewEvent, dayBooks, dayMoneyState, dayRef, daySales, eventPhase, eventStallsOn, isOnStall, loadEvent, OFF_MESSAGE, openDayOf, stallDays,
 } from "@/lib/events";
 import { availableFor } from "@/lib/transfers";
 import { H, pendingReportedQty } from "@/lib/stock";
@@ -170,7 +170,9 @@ export default async function StallPage({ params }: { params: Promise<{ id: stri
               <ul className="divide-y divide-stone-100" data-testid="stall-days">
                 {days.map((d) => (
                   <li key={d.id} className="py-2 text-sm">
-                    <p className="font-semibold">{fmtDate(d.day)} <Badge tone={d.status === "open" ? "green" : "gray"}>{d.status === "open" ? "Open" : "Closed"}</Badge> <span className="text-xs font-normal text-ink-500">{dayRef(d.id)}</span></p>
+                    <p className="font-semibold">{fmtDate(d.day)} <Badge tone={d.status === "open" ? "green" : "gray"}>{d.status === "open" ? "Open" : "Closed"}</Badge>{" "}
+                      {(() => { const ms = dayMoneyState(d); return Number(d.money) > 0 ? <Badge tone={ms.tone}>{ms.settled ? "✓ Settled" : `${ms.label}: ${inr(ms.left)}`}</Badge> : null; })()}{" "}
+                      <span className="text-xs font-normal text-ink-500">{dayRef(d.id)}</span></p>
                     <p className="text-xs text-ink-500">{num(d.given)} given · {num(d.sold)} sold · {inr(Number(d.money))}{d.missing ? ` · ${num(d.missing)} missing` : ""}{d.closed_by ? ` · closed by ${d.closed_by}` : ""}{d.in_charge ? ` · in-charge ${d.in_charge}` : ""}</p>
                     {d.note && <p className="text-xs text-ink-500">“{d.note}”</p>}
                   </li>

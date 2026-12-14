@@ -65,10 +65,16 @@ export async function dhamDayFigures(date: string, dhamIds?: number[]): Promise<
       where r.dham_id in (${ids}) and r.report_date = ${date} and r.status in ${COUNTED} and l.sold_qty > 0
       group by r.dham_id, b.title`),
     rows<{ dham_id: number; qty: number; amount: number }>(sql`
-      select su.dham_id, coalesce(sum(sl.qty),0)::int qty, coalesce(sum(sl.amount_paise),0)::bigint amount
-      from stall_sale ss join stall_sale_line sl on sl.sale_id = ss.id join "user" su on su.id = ss.recipient_id
-      where su.dham_id in (${ids}) and (ss.created_at at time zone 'Asia/Kolkata')::date = ${date}
-      group by su.dham_id`),
+      select x.dham_id, coalesce(sum(x.qty),0)::int qty, coalesce(sum(x.amount),0)::bigint amount from (
+        select su.dham_id, sl.qty, sl.amount_paise as amount
+        from stall_sale ss join stall_sale_line sl on sl.sale_id = ss.id join "user" su on su.id = ss.recipient_id
+        where su.dham_id in (${ids}) and (ss.created_at at time zone 'Asia/Kolkata')::date = ${date}
+        union all
+        -- Event Stalls: counted for the event's Dham on the stall day.
+        select d.dham_id, el.qty, el.amount_paise
+        from event_stall_sale_line el join event_stall_day d on d.id = el.day_id
+        where d.dham_id in (${ids}) and d.day = ${date}
+      ) x group by x.dham_id`),
     rows<{ dham_id: number; amount: number }>(sql`
       select dham_id, coalesce(sum(amount_paise),0)::bigint amount from money_submission
       where dham_id in (${ids}) and submission_date = ${date} and status <> 'disputed'

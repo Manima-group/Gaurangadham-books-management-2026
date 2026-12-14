@@ -3,7 +3,7 @@ import { and, asc, desc, eq, gte, lte, sql, type SQL } from "drizzle-orm";
 import { db, schema } from "@/db";
 import type { AppUser } from "@/lib/session";
 import { REPORT_STATUS, MONEY_STATUS, METHOD_LABEL, moneyPosition } from "@/lib/terms";
-import { bookWise, devoteeWise, dhamWise, PERIOD_LABEL, type Period } from "@/lib/distribution";
+import { bookWise, devoteeWise, dhamWise, PERIOD_LABEL, stallTeamWise, type Period } from "@/lib/distribution";
 import { computeClosing } from "@/lib/closing";
 import { devoteeBalances } from "@/lib/balances";
 import { H, holderStock, scopeStock, devoteeStocksForDham } from "@/lib/stock";
@@ -100,10 +100,12 @@ export async function distributionExport(u: AppUser, p: P): Promise<ReportSpec> 
     });
   const people: Record<string, unknown>[] = [];
   for (const d of dhams) for (const x of await devoteeWise(d.id, period, size)) if (x.total > 0) people.push({ dham: d.name, ...x });
+  // Event stall sales are credited to the stall team, one line per stall.
+  for (const d of dhams) for (const t of await stallTeamWise(d.id, period, size)) people.push({ dham: d.name, name: `${t.stall} team (${t.event})`, big: t.big, small: t.small, total: t.total, amount: t.amount, days: t.days });
   people.sort((a, b) => Number(b.total) - Number(a.total));
   sections.push({
     name: "By devotee",
-    note: "Ranked by books distributed. Counts come from daily reports that are approved or being reviewed.",
+    note: "Ranked by books distributed. Counts come from daily reports that are approved or being reviewed, and event stall sales (one line per stall team).",
     columns: [
       { header: "Devotee", key: "name" },
       ...(!dhamId ? [{ header: "Dham", key: "dham" }] : []),

@@ -3,6 +3,7 @@ import { and, desc, eq, sql } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { todayIST } from "./format";
 import { rankSankalp } from "./sankalp-math";
+import { EVENT_LINES } from "./distribution";
 
 /** Drives that are running or upcoming (newest first). */
 export async function openDrives() {
@@ -14,13 +15,15 @@ export async function openDrives() {
 
 export const isLocked = (c: { startDate: string }) => todayIST() >= c.startDate;
 
-/** Leaderboard for one Drive: approved books in its dates, per Dham, against each Dham's sankalp. */
+/** Leaderboard for one Drive: approved books (and event stall sales) in its dates, per Dham, against each Dham's sankalp. */
 export async function leaderboard(c: typeof schema.campaign.$inferSelect) {
   const to = c.endDate && c.endDate < todayIST() ? c.endDate : todayIST();
   const r = (await db.execute(sql`
     select d.id, d.name, s.big_target, s.small_target,
-      coalesce(sum(l.sold_qty) filter (where b.size = 'big'), 0)::int as big,
-      coalesce(sum(l.sold_qty) filter (where b.size = 'small'), 0)::int as small
+      (coalesce(sum(l.sold_qty) filter (where b.size = 'big'), 0)
+        + coalesce((select sum(e.qty) from ${EVENT_LINES} e where e.dham_id = d.id and e.size = 'big' and e.sale_date between ${c.startDate} and ${to}), 0))::int as big,
+      (coalesce(sum(l.sold_qty) filter (where b.size = 'small'), 0)
+        + coalesce((select sum(e.qty) from ${EVENT_LINES} e where e.dham_id = d.id and e.size = 'small' and e.sale_date between ${c.startDate} and ${to}), 0))::int as small
     from dham d
     left join dham_sankalp s on s.dham_id = d.id and s.campaign_id = ${c.id}
     left join daily_report r on r.dham_id = d.id and r.status = 'approved' and r.report_date between ${c.startDate} and ${to}

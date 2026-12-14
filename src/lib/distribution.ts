@@ -22,6 +22,13 @@ type Row = Record<string, unknown>;
 const rows = async <T = Row>(q: SQL) => (await db.execute(q)) as unknown as T[];
 const n = (v: unknown) => Number(v ?? 0);
 
+/**
+ * Event Stall sale lines (an undo is a line with negative copies), with the event's Dham, the stall day and book size.
+ * Use as a subquery. Event stall sales are credited to the stall team, never to a devotee.
+ */
+export const EVENT_LINES = sql`(select d.dham_id, d.day as sale_date, d.stall_id, d.event_id, l.day_id, l.book_id, b.size, l.qty, l.amount_paise, l.official_price_paise
+  from event_stall_sale_line l join event_stall_day d on d.id = l.day_id join book b on b.id = l.book_id)`;
+
 function where(f: { dhamId?: number | null; devoteeId?: string; from?: string; to?: string; size?: string }) {
   const c: SQL[] = [sql`r.status in ('submitted','approved')`];
   if (f.dhamId != null) c.push(sql`r.dham_id = ${f.dhamId}`);
@@ -48,6 +55,9 @@ export async function dhamWise(period: Period = "today") {
       join daily_report r on r.id = l.report_id
       join book b on b.id = l.book_id
       where r.status in ('submitted','approved') and l.sold_qty > 0
+      union all
+      -- Event Stalls: credited to the stall team, so no devotee (does not change the people count).
+      select e.dham_id, null, e.sale_date, e.size, e.qty, e.amount_paise from ${EVENT_LINES} e
     )
     select d.id, d.name,
       (select count(*) from "user" u where u.dham_id = d.id and u.role = 'devotee' and u.is_active)::int as devotees,
@@ -100,14 +110,42 @@ export async function devoteeWise(dhamId: number, period: Period, size?: string)
   return r.map((x) => ({ id: x.id, name: x.name, phone: x.phone, big: n(x.big), small: n(x.small), total: n(x.big) + n(x.small), amount: n(x.amt), days: n(x.days), last: x.last }));
 }
 
-/** Book-by-book breakdown for a Dham (or one devotee) in a period. */
+/** Event stall teams of a Dham with books sold in a period (one line per stall). */
+export async function stallTeamWise(dhamId: number, period: Period, size?: string) {
+  const { from, to } = periodRange(period);
+  const c: SQL[] = [sql`e.dham_id = ${dhamId}`, sql`e.sale_date <= ${to}`];
+  if (from) c.push(sql`e.sale_date >= ${from}`);
+  if (size === "big" || size === "small") c.push(sql`e.size = ${size}`);
+  const r = await rows<{ stall_id: number; event_id: number; stall: string; event: string; big: number; small: number; amt: number; days: number; last: string | null }>(sql`
+    select e.stall_id, e.event_id, s.name as stall, ev.name as event,
+      coalesce(sum(e.qty) filter (where e.size = 'big'),0)::int as big,
+      coalesce(sum(e.qty) filter (where e.size = 'small'),0)::int as small,
+      coalesce(sum(e.amount_paise),0)::bigint as amt,
+      count(distinct e.sale_date)::int as days, to_char(max(e.sale_date),'YYYY-MM-DD') as last
+    from ${EVENT_LINES} e join event_stall s on s.id = e.stall_id join book_event ev on ev.id = e.event_id
+    where ${sql.join(c, sql` and `)}
+    group by e.stall_id, e.event_id, s.name, ev.name
+    having coalesce(sum(e.qty),0) <> 0
+    order by sum(e.qty) desc, s.name`);
+  return r.map((x) => ({ stallId: n(x.stall_id), eventId: n(x.event_id), stall: x.stall, event: x.event, big: n(x.big), small: n(x.small), total: n(x.big) + n(x.small), amount: n(x.amt), days: n(x.days), last: x.last }));
+}
+
+/** Book-by-book breakdown for a Dham (or one devotee) in a period. Without a devotee, event stall sales count too. */
 export async function bookWise(dhamId: number | null, period: Period, size?: string, devoteeId?: string) {
   const { from, to } = periodRange(period);
   const w = where({ dhamId, from, to, size, devoteeId });
+  const ec: SQL[] = [sql`e.sale_date <= ${to}`];
+  if (from) ec.push(sql`e.sale_date >= ${from}`);
+  if (dhamId != null) ec.push(sql`e.dham_id = ${dhamId}`);
+  if (size === "big" || size === "small") ec.push(sql`e.size = ${size}`);
   const r = await rows<{ id: number; title: string; language: string; size: string; qty: number; amt: number }>(sql`
-    select b.id, b.title, b.language, b.size, sum(l.sold_qty)::int as qty, sum(l.amount_paise)::bigint as amt
-    from daily_report_line l join daily_report r on r.id = l.report_id join book b on b.id = l.book_id
-    where ${w} and l.sold_qty > 0
-    group by b.id order by qty desc`);
+    select b.id, b.title, b.language, b.size, sum(x.qty)::int as qty, sum(x.amt)::bigint as amt
+    from (
+      select l.book_id, l.sold_qty as qty, l.amount_paise as amt
+      from daily_report_line l join daily_report r on r.id = l.report_id join book b on b.id = l.book_id
+      where ${w} and l.sold_qty > 0
+      ${devoteeId ? sql`` : sql`union all select e.book_id, e.qty, e.amount_paise from ${EVENT_LINES} e where ${sql.join(ec, sql` and `)}`}
+    ) x join book b on b.id = x.book_id
+    group by b.id having sum(x.qty) > 0 order by qty desc`);
   return r.map((x) => ({ ...x, qty: n(x.qty), amt: n(x.amt) }));
 }
