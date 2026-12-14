@@ -368,7 +368,7 @@ export async function sendDailyReports(date: string, opts: { dryRun?: boolean; o
 }
 
 /**
- * Called by the schedulers (cron-job.org every 15 min, Vercel once a night as backup).
+ * Called by the schedulers (cron-job.org every 15 min, Vercel once a day, ~9:30-10:30 AM IST).
  * Sends once per IST day, at or after the time the admin set. Safe to call any number of times.
  */
 export async function runScheduled(now = new Date()) {
@@ -388,6 +388,11 @@ export async function runScheduled(now = new Date()) {
   const okCount = results.filter((r) => r.ok).length;
   const failed = results.filter((r) => !r.ok);
   const summary = `${okCount} of ${results.length} sent` + (failed.length ? `. Failed: ${failed.map((f) => `${f.name} (${f.info})`).join("; ")}` : "");
-  await db.update(schema.whatsappSettings).set({ lastRunResult: summary.slice(0, 1000) }).where(eq(schema.whatsappSettings.id, 1));
-  return { status: "sent" as const, date, results };
+  // Nobody got it (WhatsApp not connected, template not approved yet, Meta down…): give the day
+  // back, so the next trigger (cron-job.org every 15 min) tries again instead of waiting a whole day.
+  const retry = results.length > 0 && okCount === 0;
+  await db.update(schema.whatsappSettings)
+    .set({ lastRunResult: (retry ? `Will try again. ${summary}` : summary).slice(0, 1000), ...(retry ? { lastSentFor: null } : {}) })
+    .where(eq(schema.whatsappSettings.id, 1));
+  return { status: retry ? ("failed_will_retry" as const) : ("sent" as const), date, results };
 }
