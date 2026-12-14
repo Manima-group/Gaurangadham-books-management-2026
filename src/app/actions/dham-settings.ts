@@ -8,10 +8,10 @@ import { requireUser } from "@/lib/session";
 import { dhamManagers, logActivity, notify } from "@/lib/activity";
 import { inr, toPaise } from "@/lib/format";
 
-const KEYS = { sevak_checks_sales: "sevakChecksSales", transfers_need_approval: "transfersNeedApproval", own_prices_allowed: "ownPricesAllowed" } as const;
-const LABEL = { sevak_checks_sales: "Sector Sevak checks daily sales", transfers_need_approval: "Transfers need Sector Sevak approval", own_prices_allowed: "Dham can set its own book prices" } as const;
+const KEYS = { sevak_checks_sales: "sevakChecksSales", transfers_need_approval: "transfersNeedApproval", own_prices_allowed: "ownPricesAllowed", event_stalls_enabled: "eventStallsEnabled" } as const;
+const LABEL = { sevak_checks_sales: "Sector Sevak checks daily sales", transfers_need_approval: "Transfers need Sector Sevak approval", own_prices_allowed: "Dham can set its own book prices", event_stalls_enabled: "Event Stalls" } as const;
 /** Switches only a Chakra Sevak may change. */
-const ADMIN_ONLY = new Set<string>(["own_prices_allowed"]);
+const ADMIN_ONLY = new Set<string>(["own_prices_allowed", "event_stalls_enabled"]);
 
 /** Per-Dham switches. That Dham's Sector Sevak or a Chakra Sevak. */
 export async function setDhamSwitch(_: ActionState, fd: FormData): Promise<ActionState> {
@@ -26,6 +26,11 @@ export async function setDhamSwitch(_: ActionState, fd: FormData): Promise<Actio
   if (!d) return fail("Dham not found.");
   await logActivity(u.id, `${u.name} turned ${on ? "ON" : "OFF"} "${LABEL[key]}" for ${d.name}`, { dhamId });
   revalidatePath("/dham-settings");
+  if (key === "event_stalls_enabled") {
+    revalidatePath("/", "layout");
+    await notify(await dhamManagers(dhamId), on ? "Event Stalls is turned on for your Dham" : "Event Stalls is turned off for your Dham",
+        on ? "Open Event Stalls in the menu to create an event, add stalls and put devotees on them." : "Events and their teams are kept; they show again if it is turned on.", on ? "/events" : "/dashboard");
+  }
   if (key === "own_prices_allowed") {
     await notify(await dhamManagers(dhamId), on ? "You can now set your Dham's own book prices" : "Dham's own book prices are turned off",
         on ? "Open Dham Settings → Dham book prices. The official price still goes back to the Central Store." : "Everyone in your Dham now collects the official price.", "/dham-settings/prices");

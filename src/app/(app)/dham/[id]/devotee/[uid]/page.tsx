@@ -3,6 +3,7 @@ import { requireUser } from "@/lib/session";
 import { assertDhamAccess, devoteeInDham, dhamOverview } from "@/lib/hierarchy";
 import { DevoteeProfile, type ProfileSP } from "@/components/devotee-profile";
 import { withQuery } from "@/components/tabs";
+import { EventStallHistory } from "@/components/event-stall-history";
 
 /** Level 3 — one devotee of a Dham. Admin: any Dham. Manager: own Dham only (checked on the server). */
 export default async function DevoteeDetail({ params, searchParams }: { params: Promise<{ id: string; uid: string }>; searchParams: Promise<ProfileSP> }) {
@@ -21,6 +22,7 @@ export default async function DevoteeDetail({ params, searchParams }: { params: 
       ? [{ label: "Chakra Sevak", href: "/dashboard" }, { label: "Dhams", href: "/dham" }, { label: dham.name, href: `/dham/${id}` }, { label: "Devotees", href: list }, { label: devotee.name }]
       : [{ label: "Sector Sevak", href: "/dashboard" }, { label: "My Dham", href: `/dham/${id}` }, { label: "Devotees", href: list }, { label: devotee.name }];
   return (
+    <>
     <DevoteeProfile
       devotee={devotee}
       base={withQuery(`/dham/${id}/devotee/${uid}`, {})}
@@ -29,5 +31,7 @@ export default async function DevoteeDetail({ params, searchParams }: { params: 
       canOpenReports
       backHref={list}
     />
+    <EventStallHistory dhamId={id} userId={uid} />
+    </>
   );
 }
