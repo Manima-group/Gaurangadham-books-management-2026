@@ -1,5 +1,5 @@
 import "server-only";
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, isNull, sql } from "drizzle-orm";
 import { db, schema } from "@/db";
 import type { AppUser } from "./session";
 
@@ -98,23 +98,32 @@ export type MemberRow = {
   added_at: string; removed_at: string | null; added_by_name: string | null;
 };
 
+export type GuestRow = { id: number; stall_id: number; name: string; phone: string | null; added_at: string; removed_at: string | null; added_by_name: string | null };
+
 /** Everything the event page needs: stalls, who is on each now, the full history and who is not on any stall. */
 export async function eventBoard(e: BookEvent) {
-  const [stalls, members, people] = await Promise.all([
+  const [stalls, members, people, guestRows] = await Promise.all([
     db.select().from(schema.eventStall).where(eq(schema.eventStall.eventId, e.id)).orderBy(schema.eventStall.isClosed, schema.eventStall.id),
     db.execute(sql`
       select m.id, m.stall_id, m.user_id, u.name, u.phone, m.added_at, m.removed_at, a.name as added_by_name
       from event_stall_member m join "user" u on u.id = m.user_id left join "user" a on a.id = m.added_by
       where m.event_id = ${e.id} order by m.added_at`) as unknown as Promise<MemberRow[]>,
     eligiblePeople(e.dhamId),
+    db.execute(sql`
+      select g.id, g.stall_id, g.name, g.phone, g.added_at, g.removed_at, a.name as added_by_name
+      from event_stall_guest g left join "user" a on a.id = g.added_by
+      where g.event_id = ${e.id} order by g.added_at`) as unknown as Promise<GuestRow[]>,
   ]);
+  const guests = guestRows.filter((g) => !g.removed_at);
+  const guestTeams = new Map<number, GuestRow[]>(stalls.map((s) => [s.id, []]));
+  for (const g of guests) guestTeams.get(g.stall_id)?.push(g);
   const current = members.filter((m) => !m.removed_at);
   const onStall = new Map(current.map((m) => [m.user_id, m.stall_id]));
   const teams = new Map<number, MemberRow[]>(stalls.map((s) => [s.id, []]));
   for (const m of current) teams.get(m.stall_id)?.push(m);
   for (const t of teams.values()) t.sort((a, z) => a.name.localeCompare(z.name));
   const notAssigned = people.filter((p) => !onStall.has(p.id));
-  return { stalls, teams, members, current, onStall, people, notAssigned };
+  return { stalls, teams, members, current, onStall, people, notAssigned, guests, guestRows, guestTeams };
 }
 
 /** Every stall a person was on, across all events (newest first). */
@@ -131,4 +140,113 @@ export async function stallHistory(userId: string, eventId?: number) {
     id: number; added_at: string; removed_at: string | null; event_id: number; event: string; start_date: string; end_date: string; status: "active" | "finished";
     stall_id: number; stall: string; place_note: string | null; in_charge_id: string | null; in_charge: string | null; is_in_charge: boolean;
   }[];
+}
+
+/* ------------------------------------------------------------------ */
+/* Phase 2: stall days — books given, Quick Sell, day close             */
+/* ------------------------------------------------------------------ */
+
+export type StallDay = typeof schema.eventStallDay.$inferSelect;
+export const dayRef = (id: number) => `ES-${String(id).padStart(5, "0")}`;
+export const holderLabel = (h: string, names: Map<string, string>) => (h.startsWith("dham:") ? "Dham store" : names.get(h.slice(8)) ?? "Devotee");
+
+/** The stall's open day, if any (at most one). */
+export async function openDayOf(stallId: number, exec: { select: typeof db.select } = db) {
+  const [d] = await exec.select().from(schema.eventStallDay).where(and(eq(schema.eventStallDay.stallId, stallId), eq(schema.eventStallDay.status, "open")));
+  return d;
+}
+
+export type DayBook = {
+  bookId: number; title: string; language: string; price: number; official: number;
+  fromDham: number; fromDevotees: number; given: number; sold: number; left: number;
+  byHolder: { holder: string; qty: number }[];
+};
+
+/** Books of a stall day: given (Dham shelf + devotees), sold (net of undos), left. Price = the Dham's selling price. */
+export async function dayBooks(dayId: number, dhamId: number): Promise<DayBook[]> {
+  const rows = (await db.execute(sql`
+    select i.book_id, i.holder, sum(i.qty)::int as qty, b.title, b.language, b.price_paise,
+      (select p.price_paise from dham_book_price p join dham dd on dd.id = p.dham_id and dd.own_prices_allowed where p.dham_id = ${dhamId} and p.book_id = i.book_id) as dham_price
+    from event_stall_issue i join book b on b.id = i.book_id
+    where i.day_id = ${dayId}
+    group by i.book_id, i.holder, b.title, b.language, b.price_paise
+    order by b.title, b.language, i.holder`)) as unknown as { book_id: number; holder: string; qty: number; title: string; language: string; price_paise: number; dham_price: number | null }[];
+  const sold = (await db.execute(sql`
+    select book_id, sum(qty)::int as qty from event_stall_sale_line where day_id = ${dayId} group by book_id`)) as unknown as { book_id: number; qty: number }[];
+  const soldOf = new Map(sold.map((s) => [Number(s.book_id), Number(s.qty)]));
+  const out = new Map<number, DayBook>();
+  for (const r of rows) {
+    const id = Number(r.book_id);
+    const official = Number(r.price_paise);
+    const dp = r.dham_price == null ? null : Number(r.dham_price);
+    const b = out.get(id) ?? { bookId: id, title: r.title, language: r.language, price: dp != null && dp > official ? dp : official, official, fromDham: 0, fromDevotees: 0, given: 0, sold: 0, left: 0, byHolder: [] };
+    const q = Number(r.qty);
+    if (r.holder.startsWith("dham:")) b.fromDham += q;
+    else b.fromDevotees += q;
+    b.given += q;
+    b.byHolder.push({ holder: r.holder, qty: q });
+    out.set(id, b);
+  }
+  for (const b of out.values()) {
+    b.sold = soldOf.get(b.bookId) ?? 0;
+    b.left = b.given - b.sold;
+    // Dham shelf first, then devotees by name order of holder id (stable).
+    b.byHolder.sort((a, z) => Number(z.holder.startsWith("dham:")) - Number(a.holder.startsWith("dham:")) || a.holder.localeCompare(z.holder));
+  }
+  return [...out.values()];
+}
+
+export async function daySales(dayId: number) {
+  return (await db.execute(sql`
+    select s.id, s.created_at, s.mode, s.total_paise, s.cash_paise, s.upi_paise, s.reversal_of, s.reversed_by, s.note,
+      s.operator_id, op.name as operator, s.recipient_id, rc.name as recipient,
+      (select string_agg(abs(l.qty) || ' × ' || b.title || ' (' || b.language || ')', ', ' order by b.title) from event_stall_sale_line l join book b on b.id = l.book_id where l.sale_id = s.id) as books,
+      (select sum(l.qty) from event_stall_sale_line l where l.sale_id = s.id)::int as copies
+    from event_stall_sale s join "user" op on op.id = s.operator_id join "user" rc on rc.id = s.recipient_id
+    where s.day_id = ${dayId} order by s.created_at desc, s.id desc`)) as unknown as {
+    id: number; created_at: string; mode: "cash" | "upi" | "split"; total_paise: number; cash_paise: number; upi_paise: number; reversal_of: number | null; reversed_by: number | null; note: string | null;
+    operator_id: string; operator: string; recipient_id: string; recipient: string; books: string | null; copies: number;
+  }[];
+}
+
+/** Every day of a stall (newest first) with its totals. */
+export async function stallDays(stallId: number) {
+  return (await db.execute(sql`
+    select d.id, d.day, d.status, d.closed_at, d.note, ic.name as in_charge, cb.name as closed_by,
+      coalesce((select sum(qty) from event_stall_issue i where i.day_id = d.id), 0)::int as given,
+      coalesce((select sum(qty) from event_stall_sale_line l where l.day_id = d.id), 0)::int as sold,
+      coalesce((select sum(total_paise) from event_stall_sale s where s.day_id = d.id), 0)::bigint as money,
+      coalesce((select sum(missing) from event_stall_close_line c where c.day_id = d.id), 0)::int as missing
+    from event_stall_day d left join "user" ic on ic.id = d.in_charge_id left join "user" cb on cb.id = d.closed_by
+    where d.stall_id = ${stallId} order by d.day desc, d.id desc`)) as unknown as {
+    id: number; day: string; status: "open" | "closed"; closed_at: string | null; note: string | null; in_charge: string | null; closed_by: string | null;
+    given: number; sold: number; money: string; missing: number;
+  }[];
+}
+
+/** Open-day totals for every stall of an event (event page cards). */
+export async function openDayTotals(eventId: number) {
+  const r = (await db.execute(sql`
+    select d.stall_id, d.id, d.day,
+      coalesce((select sum(qty) from event_stall_issue i where i.day_id = d.id), 0)::int as given,
+      coalesce((select sum(qty) from event_stall_sale_line l where l.day_id = d.id), 0)::int as sold,
+      coalesce((select sum(total_paise) from event_stall_sale s where s.day_id = d.id), 0)::bigint as money
+    from event_stall_day d where d.event_id = ${eventId} and d.status = 'open'`)) as unknown as { stall_id: number; id: number; day: string; given: number; sold: number; money: string }[];
+  return new Map(r.map((x) => [Number(x.stall_id), { dayId: Number(x.id), day: x.day, given: Number(x.given), sold: Number(x.sold), left: Number(x.given) - Number(x.sold), money: Number(x.money) }]));
+}
+
+/** Is this person on the stall now? */
+export async function isOnStall(stallId: number, userId: string, exec: { select: typeof db.select } = db) {
+  const [m] = await exec.select({ id: schema.eventStallMember.id }).from(schema.eventStallMember)
+    .where(and(eq(schema.eventStallMember.stallId, stallId), eq(schema.eventStallMember.userId, userId), isNull(schema.eventStallMember.removedAt)));
+  return !!m;
+}
+
+/** Copies a Dham shelf has kept aside for open stall days (the "At event stalls" line). */
+export async function atEventStalls(dhamId: number | null) {
+  const r = (await db.execute(sql`
+    select coalesce(sum(i.qty), 0)::int as qty
+    from event_stall_issue i join event_stall_day d on d.id = i.day_id
+    where d.status = 'open' and i.holder like 'dham:%' ${dhamId != null ? sql`and d.dham_id = ${dhamId}` : sql``}`)) as unknown as { qty: number }[];
+  return Number(r[0]?.qty ?? 0);
 }

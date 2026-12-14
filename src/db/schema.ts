@@ -242,6 +242,8 @@ export const stockMovement = pgTable(
     lotId: integer("lot_id"),
     /** Shared Book Stall this movement was posted for, if any. */
     stallId: integer("stall_id"),
+    /** Event Stalls: the stall day whose closing posted this movement, if any. */
+    eventStallDayId: integer("event_stall_day_id"),
   },
   (t) => [
     index("sm_dham_idx").on(t.dhamId),
@@ -253,6 +255,7 @@ export const stockMovement = pgTable(
     index("sm_report_idx").on(t.reportId),
     index("sm_lot_idx").on(t.lotId),
     index("sm_stall_idx").on(t.stallId),
+    index("sm_event_day_idx").on(t.eventStallDayId),
   ],
 );
 
@@ -1189,4 +1192,125 @@ export const eventStallMember = pgTable(
     index("event_member_user_idx").on(t.userId),
     uniqueIndex("event_member_one_stall").on(t.eventId, t.userId).where(sql`removed_at is null`),
   ],
+);
+
+/** One stall on one day. Books given to it are kept aside (not moved) until the day is closed. One open day per stall. */
+export const eventStallDay = pgTable(
+  "event_stall_day",
+  {
+    id: serial("id").primaryKey(),
+    stallId: integer("stall_id").notNull(),
+    eventId: integer("event_id").notNull(),
+    dhamId: integer("dham_id").notNull(),
+    day: date("day").notNull(),
+    status: text("status", { enum: ["open", "closed"] }).notNull().default("open"),
+    inChargeId: text("in_charge_id"),
+    openedBy: text("opened_by").notNull(),
+    openedAt: timestamp("opened_at").notNull().defaultNow(),
+    closedBy: text("closed_by"),
+    closedAt: timestamp("closed_at"),
+    note: text("note"),
+  },
+  (t) => [index("event_day_stall_idx").on(t.stallId, t.day), uniqueIndex("event_day_one_open").on(t.stallId).where(sql`status = 'open'`)],
+);
+
+/** Books put on a stall day, from the Dham shelf (dham:<id>) or a devotee's own books (devotee:<userId>). */
+export const eventStallIssue = pgTable(
+  "event_stall_issue",
+  {
+    id: serial("id").primaryKey(),
+    dayId: integer("day_id").notNull(),
+    stallId: integer("stall_id").notNull(),
+    holder: text("holder").notNull(),
+    bookId: integer("book_id").notNull(),
+    qty: integer("qty").notNull(),
+    addedBy: text("added_by").notNull(),
+    clientKey: text("client_key"),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (t) => [index("event_issue_day_idx").on(t.dayId), index("event_issue_holder_idx").on(t.holder), uniqueIndex("event_issue_key_uq").on(t.dayId, t.clientKey)],
+);
+
+/** Quick Sell at a stall day. An undo is another row with negative amounts. */
+export const eventStallSale = pgTable(
+  "event_stall_sale",
+  {
+    id: serial("id").primaryKey(),
+    dayId: integer("day_id").notNull(),
+    stallId: integer("stall_id").notNull(),
+    clientKey: text("client_key").notNull(),
+    operatorId: text("operator_id").notNull(),
+    recipientId: text("recipient_id").notNull(),
+    mode: text("mode", { enum: ["cash", "upi", "split"] }).notNull(),
+    totalPaise: integer("total_paise").notNull(),
+    cashPaise: integer("cash_paise").notNull().default(0),
+    upiPaise: integer("upi_paise").notNull().default(0),
+    reversalOf: integer("reversal_of"),
+    reversedBy: integer("reversed_by"),
+    note: text("note"),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("event_sale_key_uq").on(t.dayId, t.clientKey), index("event_sale_recipient_idx").on(t.recipientId)],
+);
+
+export const eventStallSaleLine = pgTable(
+  "event_stall_sale_line",
+  {
+    id: serial("id").primaryKey(),
+    saleId: integer("sale_id").notNull(),
+    dayId: integer("day_id").notNull(),
+    bookId: integer("book_id").notNull(),
+    qty: integer("qty").notNull(),
+    pricePaise: integer("price_paise").notNull(),
+    officialPricePaise: integer("official_price_paise").notNull(),
+    amountPaise: integer("amount_paise").notNull(),
+  },
+  (t) => [index("event_sale_line_day_idx").on(t.dayId, t.bookId)],
+);
+
+/** Day-end result per holder and book. */
+export const eventStallCloseLine = pgTable(
+  "event_stall_close_line",
+  {
+    id: serial("id").primaryKey(),
+    dayId: integer("day_id").notNull(),
+    holder: text("holder").notNull(),
+    bookId: integer("book_id").notNull(),
+    given: integer("given").notNull(),
+    sold: integer("sold").notNull(),
+    back: integer("back").notNull(),
+    missing: integer("missing").notNull(),
+  },
+  (t) => [index("event_close_day_idx").on(t.dayId)],
+);
+
+/** A devotee who brought own books confirms getting them back, or reports a problem. */
+export const eventStallAck = pgTable(
+  "event_stall_ack",
+  {
+    id: serial("id").primaryKey(),
+    dayId: integer("day_id").notNull(),
+    userId: text("user_id").notNull(),
+    status: text("status", { enum: ["ok", "problem"] }).notNull(),
+    note: text("note"),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("event_ack_uq").on(t.dayId, t.userId)],
+);
+
+/** A helper who is not registered in the app, on a stall team (name + optional mobile). Can't sell, hold money or be in-charge. */
+export const eventStallGuest = pgTable(
+  "event_stall_guest",
+  {
+    id: serial("id").primaryKey(),
+    eventId: integer("event_id").notNull(),
+    stallId: integer("stall_id").notNull(),
+    name: text("name").notNull(),
+    phone: text("phone"),
+    addedBy: text("added_by").notNull(),
+    addedAt: timestamp("added_at").notNull().defaultNow(),
+    removedAt: timestamp("removed_at"),
+    removedBy: text("removed_by"),
+  },
+  (t) => [index("event_guest_event_idx").on(t.eventId)],
 );

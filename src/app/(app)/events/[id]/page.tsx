@@ -1,12 +1,13 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/session";
-import { canManageEventsOf, canViewEvent, eventBoard, eventPhase, eventStallsOn, loadEvent, OFF_MESSAGE, PHASE, type MemberRow } from "@/lib/events";
-import { fmtDate, fmtDateTime, num, todayIST } from "@/lib/format";
+import { canManageEventsOf, canViewEvent, eventBoard, eventPhase, eventStallsOn, loadEvent, OFF_MESSAGE, openDayTotals, PHASE, type MemberRow } from "@/lib/events";
+import { fmtDate, fmtDateTime, inr, num, todayIST } from "@/lib/format";
 import { Badge, Card, EmptyState, PageHeader, StatCard } from "@/components/ui";
 import { SearchPaged } from "@/components/search";
 import { TabLinks, withQuery } from "@/components/tabs";
 import { ChipLinks } from "@/components/chips";
+import { AddGuestPanel, GuestActions } from "../stall-forms";
 import { AddPeoplePanel, AddStallPanel, AssignOne, EditEventPanel, EditStallPanel, FinishEventPanel, MemberActions, ReopenStallButton } from "../forms";
 
 type SP = { tab?: string; show?: string };
@@ -31,7 +32,7 @@ export default async function EventPage({ params, searchParams }: { params: Prom
   const phase = eventPhase(e, today);
   const manage = canManageEventsOf(u, e.dhamId) && !u.readOnly;
   const editable = manage && e.status !== "finished";
-  const b = await eventBoard(e);
+  const [b, dayTotals] = await Promise.all([eventBoard(e), openDayTotals(e.id)]);
   const open = b.stalls.filter((s) => !s.isClosed);
   const closed = b.stalls.filter((s) => s.isClosed);
   const stallOpts = open.map((s) => ({ id: s.id, name: s.name }));
@@ -112,7 +113,18 @@ export default async function EventPage({ params, searchParams }: { params: Prom
                       <p className="mb-2 text-sm">
                         {ic ? <>👑 In-charge: <b>{ic.name}</b> {phoneLink(ic.phone)}</> : <Badge tone="amber">No in-charge yet</Badge>}
                       </p>
-                      {team.length === 0 ? (
+                      {(() => {
+                        const t = dayTotals.get(s.id);
+                        return (
+                          <div className="mb-2 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-stone-50 px-3 py-2 text-sm">
+                            <span className="text-ink-600" data-testid={`stall-today-${s.id}`}>
+                              {t ? <>📚 {num(t.given)} given · {num(t.sold)} sold · {num(t.left)} left · {inr(t.money)}{t.day < today ? <Badge tone="amber">Not closed since {fmtDate(t.day)}</Badge> : null}</> : "No books on the stall now"}
+                            </span>
+                            <Link href={`${base}/stall/${s.id}`} className="btn-primary btn-sm" data-testid={`open-stall-${s.id}`}>{t ? "Open stall →" : "Books & selling →"}</Link>
+                          </div>
+                        );
+                      })()}
+                      {team.length + (b.guestTeams.get(s.id)?.length ?? 0) === 0 ? (
                         <p className="text-sm text-ink-500">No devotees on this stall yet.</p>
                       ) : (
                         <ul className="divide-y divide-stone-100 rounded-xl ring-1 ring-stone-200">
@@ -125,10 +137,19 @@ export default async function EventPage({ params, searchParams }: { params: Prom
                               {editable && <MemberActions eventId={e.id} stall={{ id: s.id, name: s.name }} member={{ id: m.id, userId: m.user_id, name: m.name }} isInCharge={m.user_id === s.inChargeId} stalls={stallOpts} />}
                             </li>
                           ))}
+                          {(b.guestTeams.get(s.id) ?? []).map((g) => (
+                            <li key={`g${g.id}`} className="flex flex-wrap items-center gap-2 px-3 py-2" data-testid="guest-row">
+                              <span className="min-w-0 flex-1">
+                                <span className="block text-sm font-semibold [overflow-wrap:anywhere]">{g.name} <Badge tone="gray">Helper · not registered</Badge></span>
+                                {g.phone && <span className="block text-xs text-ink-500">{phoneLink(g.phone)}</span>}
+                              </span>
+                              {editable && <GuestActions eventId={e.id} guest={{ id: g.id, name: g.name }} stalls={stallOpts} current={s.id} />}
+                            </li>
+                          ))}
                         </ul>
                       )}
-                      <p className="mt-2 text-xs text-ink-500">{num(team.length)} {team.length === 1 ? "devotee" : "devotees"}</p>
-                      {editable && <div className="mt-2"><AddPeoplePanel eventId={e.id} stall={{ id: s.id, name: s.name }} people={others} /></div>}
+                      <p className="mt-2 text-xs text-ink-500">{num(team.length)} {team.length === 1 ? "devotee" : "devotees"}{b.guestTeams.get(s.id)?.length ? ` · ${num(b.guestTeams.get(s.id)!.length)} helpers` : ""}</p>
+                      {editable && <div className="mt-2 flex flex-wrap gap-x-4 gap-y-2"><AddPeoplePanel eventId={e.id} stall={{ id: s.id, name: s.name }} people={others} /><AddGuestPanel eventId={e.id} stallId={s.id} stallName={s.name} /></div>}
                     </div>
                   </Card>
                 );
@@ -208,6 +229,19 @@ function PeopleTab({ eventId, base, show, board, stallName, inCharge, editable, 
             );
           })}
         </SearchPaged>
+      )}
+      {board.guestRows.length > 0 && show !== "off" && (
+        <div className="mt-4 border-t border-stone-100 pt-3" data-testid="guests-list">
+          <p className="mb-1 text-sm font-semibold">Helpers who are not registered ({board.guests.length} on stalls now)</p>
+          <ul className="divide-y divide-stone-100 text-sm">
+            {board.guestRows.map((g) => (
+              <li key={g.id} className="py-2">
+                <b>{g.name}</b>{g.phone && <> · {phoneLink(g.phone)}</>} · {stallName.get(g.stall_id)}
+                <span className="block text-xs text-ink-500">{fmtDateTime(g.added_at)}{g.removed_at ? ` → ${fmtDateTime(g.removed_at)}` : " → now"}{g.added_by_name ? ` (added by ${g.added_by_name})` : ""}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
       <p className="mt-3 text-xs text-ink-500">For a devotee's stalls in every event, open them from <Link href="/dham" className="text-brand-700 underline">Dhams & Devotees</Link>.</p>
     </Card>
