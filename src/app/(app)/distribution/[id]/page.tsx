@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { eq } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { requireUser } from "@/lib/session";
-import { bookWise, devoteeWise, PERIOD_LABEL, type Period } from "@/lib/distribution";
+import { bookWise, devoteeWise, PERIOD_LABEL, stallTeamWise, type Period } from "@/lib/distribution";
 import { fmtDate, inr, num } from "@/lib/format";
 import { Badge, Card, EmptyState, PageHeader, StatCard } from "@/components/ui";
 import { ChipLinks } from "@/components/chips";
@@ -27,16 +27,19 @@ export default async function DhamDistribution({
   const sp = await searchParams;
   const period = (PERIODS.includes(sp.period as Period) ? sp.period : "today") as Period;
   const size = sp.size === "big" || sp.size === "small" ? sp.size : undefined;
-  const [people, books, everyone] = await Promise.all([
+  const [people, books, everyone, teams, allTeams] = await Promise.all([
     devoteeWise(id, period, size),
     bookWise(id, period, size),
     size ? devoteeWise(id, period) : Promise.resolve(null),
+    stallTeamWise(id, period, size),
+    size ? stallTeamWise(id, period) : Promise.resolve(null),
   ]);
   const active = people.filter((p) => p.total > 0);
   const idle = people.filter((p) => p.total === 0);
   // The Big / Small cards always show the real split, even while one size is selected
-  const split = (everyone ?? people).reduce((a, p) => ({ big: a.big + p.big, small: a.small + p.small }), { big: 0, small: 0 });
-  const tot = active.reduce((a, p) => ({ big: a.big + p.big, small: a.small + p.small, amt: a.amt + p.amount }), { big: 0, small: 0, amt: 0 });
+  // Event stall teams count too (as one line per stall), so the tiles add up with "Which books?".
+  const split = [...(everyone ?? people), ...(allTeams ?? teams)].reduce((a, p) => ({ big: a.big + p.big, small: a.small + p.small }), { big: 0, small: 0 });
+  const tot = [...active, ...teams].reduce((a, p) => ({ big: a.big + p.big, small: a.small + p.small, amt: a.amt + p.amount }), { big: 0, small: 0, amt: 0 });
   const max = Math.max(...active.map((p) => p.total), 1);
   const q = (o: Record<string, string | undefined>) => {
     const p = new URLSearchParams();
@@ -76,7 +79,7 @@ export default async function DhamDistribution({
       </div>
 
       <Card id="devotees" title={`Devotees · ${PERIOD_LABEL[period]}`} subtitle={`Ranked by ${what} distributed`}>
-        {active.length === 0 ? (
+        {active.length === 0 && teams.length > 0 ? null : active.length === 0 ? (
           <EmptyState icon="🙏" title={`No ${what} distributed ${period === "today" ? "today" : "in this period"} yet.`}>
             Numbers appear here as devotees send their daily sales reports.
           </EmptyState>
@@ -107,6 +110,31 @@ export default async function DhamDistribution({
               </li>
             ))}
           </ol>
+        )}
+        {teams.length > 0 && (
+          <div className="mt-4 border-t border-stone-100 pt-3" data-testid="stall-teams">
+            <p className="mb-2 text-sm font-semibold text-ink-700">🎪 Event stall teams</p>
+            <ul className="space-y-2">
+              {teams.map((t) => (
+                <li key={t.stallId}>
+                  <a href={`/events/${t.eventId}/stall/${t.stallId}`} className="block rounded-xl border border-amber-200 bg-amber-50/40 p-3 transition hover:border-brand-300">
+                    <div className="flex items-center gap-3">
+                      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-amber-100 text-xl" aria-hidden>🎪</span>
+                      <div className="min-w-0 flex-1">
+                        <p className="[overflow-wrap:anywhere] font-semibold">{t.stall} team</p>
+                        <p className="text-xs text-ink-500">{t.event} · 📕 Big {num(t.big)} · 📗 Small {num(t.small)} · {inr(t.amount)}</p>
+                      </div>
+                      <div className="text-right">
+                        <p className="font-display text-2xl font-extrabold tabular-nums text-brand-700">{num(t.total)}</p>
+                        <p className="text-[11px] text-ink-500">{period === "today" ? "books" : `${t.days} day${t.days === 1 ? "" : "s"}`}</p>
+                      </div>
+                    </div>
+                  </a>
+                </li>
+              ))}
+            </ul>
+            <p className="mt-1 text-[11px] text-ink-500">Stall sales are credited to the team, not to each devotee.</p>
+          </div>
         )}
         {active.length > 0 && (
           <p className="mt-3 flex items-center gap-3 text-xs text-ink-500">

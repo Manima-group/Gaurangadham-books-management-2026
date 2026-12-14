@@ -1,7 +1,8 @@
 import "server-only";
-import { and, eq, isNull, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import { db, schema } from "@/db";
 import type { AppUser } from "./session";
+import { fmtDate } from "./format";
 
 /**
  * Event Stalls: an event (festival, big site) of one Dham with any number of stalls,
@@ -216,12 +217,52 @@ export async function stallDays(stallId: number) {
       coalesce((select sum(qty) from event_stall_issue i where i.day_id = d.id), 0)::int as given,
       coalesce((select sum(qty) from event_stall_sale_line l where l.day_id = d.id), 0)::int as sold,
       coalesce((select sum(total_paise) from event_stall_sale s where s.day_id = d.id), 0)::bigint as money,
-      coalesce((select sum(missing) from event_stall_close_line c where c.day_id = d.id), 0)::int as missing
+      coalesce((select sum(missing) from event_stall_close_line c where c.day_id = d.id), 0)::int as missing,
+      coalesce((select sum(amount_paise) from money_submission ms where ms.event_stall_day_id = d.id and ms.status = 'received'), 0)::bigint as handed,
+      coalesce((select sum(amount_paise) from money_submission ms where ms.event_stall_day_id = d.id and ms.status = 'submitted'), 0)::bigint as handing
     from event_stall_day d left join "user" ic on ic.id = d.in_charge_id left join "user" cb on cb.id = d.closed_by
     where d.stall_id = ${stallId} order by d.day desc, d.id desc`)) as unknown as {
     id: number; day: string; status: "open" | "closed"; closed_at: string | null; note: string | null; in_charge: string | null; closed_by: string | null;
-    given: number; sold: number; money: string; missing: number;
+    given: number; sold: number; money: string; missing: number; handed: string; handing: string;
   }[];
+}
+
+/**
+ * Money state of a stall day: "settled" once the day is closed and money handed over for it
+ * (Submit Money "for an event stall", confirmed received by a Sevak) covers all its sales.
+ */
+export function dayMoneyState(d: { status: string; money: string | number; handed: string | number; handing: string | number }) {
+  const money = Number(d.money), handed = Number(d.handed), handing = Number(d.handing);
+  if (money <= 0) return { settled: false, label: "No money", tone: "gray" as const, left: 0 };
+  if (d.status === "closed" && handed >= money) return { settled: true, label: "Settled", tone: "green" as const, left: 0 };
+  const left = Math.max(money - handed, 0);
+  return { settled: false, label: handing > 0 ? "Money being confirmed" : "Money to hand over", tone: "amber" as const, left, handing };
+}
+
+/** Labels "Stall · date" for stall days (money lists). */
+export async function dayLabels(ids: number[]) {
+  if (!ids.length) return new Map<number, string>();
+  const r = await db.select({ id: schema.eventStallDay.id, day: schema.eventStallDay.day, stall: schema.eventStall.name })
+    .from(schema.eventStallDay).innerJoin(schema.eventStall, eq(schema.eventStall.id, schema.eventStallDay.stallId))
+    .where(inArray(schema.eventStallDay.id, ids));
+  return new Map(r.map((x) => [x.id, `${x.stall} · ${fmtDate(x.day)}`]));
+}
+
+/** Event stall days where this person received money, and what is still to hand over for each (newest first). */
+export async function myEventDaysWithMoney(userId: string) {
+  const r = (await db.execute(sql`
+    select d.id, d.day, s.name as stall, e.name as event,
+      coalesce(sum(es.total_paise), 0)::bigint as received,
+      coalesce((select sum(ms.amount_paise) from money_submission ms where ms.devotee_id = ${userId} and ms.event_stall_day_id = d.id and ms.status <> 'disputed'), 0)::bigint as handed
+    from event_stall_sale es
+    join event_stall_day d on d.id = es.day_id
+    join event_stall s on s.id = d.stall_id
+    join book_event e on e.id = d.event_id
+    where es.recipient_id = ${userId}
+    group by d.id, d.day, s.name, e.name
+    having coalesce(sum(es.total_paise), 0) > 0
+    order by d.day desc, d.id desc`)) as unknown as { id: number; day: string; stall: string; event: string; received: string; handed: string }[];
+  return r.map((x) => ({ id: Number(x.id), day: x.day, stall: x.stall, event: x.event, received: Number(x.received), handed: Number(x.handed), left: Math.max(Number(x.received) - Number(x.handed), 0) }));
 }
 
 /** Open-day totals for every stall of an event (event page cards). */

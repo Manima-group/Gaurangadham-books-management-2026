@@ -4,6 +4,7 @@ import { sql, type SQL } from "drizzle-orm";
 import { lostChargedInDham, stallCollectedInDham } from "./stalls";
 import { db } from "@/db";
 import { movementTotals, scopeStock, total } from "./stock";
+import { EVENT_LINES } from "./distribution";
 
 type Row = Record<string, unknown>;
 async function rows<T = Row>(q: SQL): Promise<T[]> {
@@ -63,7 +64,7 @@ export async function moneySummary(f: Filters) {
            coalesce(sum(amount_paise) filter (where status = 'received'),0)::bigint as received,
            count(*) filter (where status = 'submitted')::int as unconfirmed
     from money_submission where ${moneyWhere(f)}`);
-  // Money received at Shared Book Stalls counts as collected by the person who received it (no Drive on stalls).
+  // Money received at Shared Book Stalls and Event Stalls counts as collected by the person who received it (no Drive on stalls).
   const sc: SQL[] = [sql`true`];
   if (f.devoteeId) sc.push(sql`ss.recipient_id = ${f.devoteeId}`);
   if (f.dhamId != null) sc.push(sql`su.dham_id = ${f.dhamId}`);
@@ -71,7 +72,10 @@ export async function moneySummary(f: Filters) {
   if (f.to) sc.push(sql`(ss.created_at at time zone 'Asia/Kolkata')::date <= ${f.to}`);
   const [st] = f.campaignId
     ? [{ c: 0 }]
-    : await rows<{ c: number }>(sql`select coalesce(sum(ss.total_paise),0)::bigint as c from stall_sale ss join "user" su on su.id = ss.recipient_id where ${sql.join(sc, sql` and `)}`);
+    : await rows<{ c: number }>(sql`select coalesce(sum(ss.total_paise),0)::bigint as c from (
+        select recipient_id, total_paise, created_at from stall_sale
+        union all select recipient_id, total_paise, created_at from event_stall_sale
+      ) ss join "user" su on su.id = ss.recipient_id where ${sql.join(sc, sql` and `)}`);
   const stallCollected = Number(st.c);
   // Price of lost books the devotee must pay counts as collected money too (not as a sale).
   const lc: SQL[] = [sql`true`];
@@ -115,12 +119,17 @@ export async function overview(f: Filters) {
 /** Sales value per day for the last `days` days (approved + waiting reports). */
 export async function salesByDay(f: Filters, days = 14, endDate: string) {
   const r = await rows<{ d: string; amount: number; qty: number }>(sql`
-    select to_char(report_date,'YYYY-MM-DD') as d,
-           sum(sales_paise)::bigint as amount, sum(total_sold)::int as qty
-    from daily_report r
-    where ${reportWhere(f)} and status in ('submitted','approved')
-      and report_date > (${endDate}::date - ${days}::int) and report_date <= ${endDate}::date
-    group by 1 order by 1`);
+    select to_char(x.d,'YYYY-MM-DD') as d, sum(x.amount)::bigint as amount, sum(x.qty)::int as qty from (
+      select r.report_date as d, r.sales_paise as amount, r.total_sold as qty
+      from daily_report r
+      where ${reportWhere(f)} and status in ('submitted','approved')
+        and report_date > (${endDate}::date - ${days}::int) and report_date <= ${endDate}::date
+      ${f.devoteeId || f.campaignId ? sql`` : sql`union all
+      -- Event Stalls (team sales): only in Dham / all-Dham views.
+      select e.sale_date, e.amount_paise, e.qty from ${EVENT_LINES} e
+      where e.sale_date > (${endDate}::date - ${days}::int) and e.sale_date <= ${endDate}::date
+        ${f.dhamId != null ? sql`and e.dham_id = ${f.dhamId}` : sql``}`}
+    ) x group by 1 order by 1`);
   const map = new Map(r.map((x) => [x.d, { amount: Number(x.amount), qty: Number(x.qty) }]));
   const out: { date: string; amount: number; qty: number }[] = [];
   const end = new Date(endDate + "T00:00:00Z");

@@ -11,6 +11,7 @@ import { dhamManagers, logActivity, notify } from "@/lib/activity";
 import { lockKey } from "@/lib/stock";
 import { fmtDate, inr, toPaise, todayIST } from "@/lib/format";
 import { METHOD_LABEL } from "@/lib/terms";
+import { myEventDaysWithMoney } from "@/lib/events";
 
 const MoneySchema = z
   .object({
@@ -24,6 +25,7 @@ const MoneySchema = z
     cashPart: z.string().trim().optional(),
     upiPart: z.string().trim().optional(),
     stallId: z.string().trim().optional(),
+    eventDayId: z.string().trim().optional(),
     clientKey: z.string().trim().max(64).optional(),
     submissionDate: z
       .string()
@@ -58,6 +60,20 @@ export async function submitMoney(_: ActionState, fd: FormData): Promise<ActionS
       .where(and(eq(schema.stallSale.stallId, stallId), eq(schema.stallSale.recipientId, u.id))).limit(1);
     if (!x) return fail("You did not receive money at that stall.", undefined, { stallId: "Choose another" });
   }
+  // Event stall day: only a day where this person received money, and not more than is left for that day.
+  const eventDayId = !stallId && p.data.eventDayId ? Number(p.data.eventDayId) || null : null;
+  let eventDayLabel = "";
+  if (eventDayId) {
+    const day = (await myEventDaysWithMoney(u.id)).find((d) => d.id === eventDayId);
+    if (!day) return fail("You did not receive money at that event stall day.", undefined, { eventDayId: "Choose another" });
+    if (amountPaise > day.left)
+      return fail(
+        day.left > 0 ? `Only ${inr(day.left)} is left to hand over for ${day.stall} on ${fmtDate(day.day)}.` : `All money of ${day.stall} on ${fmtDate(day.day)} is already handed over.`,
+        "Lower the amount, or choose “No” in “For an event stall?” to hand over other money.",
+        { amount: day.left > 0 ? `Maximum ${inr(day.left)} for this stall day` : "Nothing left for this stall day" },
+      );
+    eventDayLabel = ` for ${day.stall} (${fmtDate(day.day)})`;
+  }
   // Lock this devotee's money while checking the balance and saving, so a double tap can't submit twice.
   const res = await db.transaction(async (tx) => {
     await lockKey(tx, `money:${u.id}`);
@@ -83,6 +99,7 @@ export async function submitMoney(_: ActionState, fd: FormData): Promise<ActionS
         cashPaise: p.data.method === "split" ? toPaise(p.data.cashPart || "0") : p.data.method === "cash" ? amountPaise : 0,
         upiPaise: p.data.method === "split" ? toPaise(p.data.upiPart || "0") : p.data.method === "upi" ? amountPaise : 0,
         stallId: stallId,
+        eventStallDayId: eventDayId,
         clientKey: p.data.clientKey || null,
         submissionDate: p.data.submissionDate,
         remarks: p.data.remarks || null,
@@ -101,12 +118,12 @@ export async function submitMoney(_: ActionState, fd: FormData): Promise<ActionS
       { amount: remaining > 0 ? `Maximum ${inr(remaining)}` : "Nothing left to submit" },
     );
   const row = res.row;
-  await logActivity(u.id, `${u.name} submitted ${inr(amountPaise)} by ${METHOD_LABEL[p.data.method]}`, {
+  await logActivity(u.id, `${u.name} submitted ${inr(amountPaise)} by ${METHOD_LABEL[p.data.method]}${eventDayLabel}`, {
     dhamId: u.dhamId,
     entity: "money",
     entityId: row.id,
   });
-  await notify(await dhamManagers(u.dhamId), `${u.name} submitted ${inr(amountPaise)}`, `${METHOD_LABEL[p.data.method]} · please confirm you received it`, "/money?status=submitted");
+  await notify(await dhamManagers(u.dhamId), `${u.name} submitted ${inr(amountPaise)}`, `${METHOD_LABEL[p.data.method]}${eventDayLabel} · please confirm you received it`, "/money?status=submitted");
   revalidatePath("/my/money");
   revalidatePath("/dashboard");
   const left = remaining - amountPaise;

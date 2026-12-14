@@ -6,8 +6,12 @@ import { offlineCapable } from "@/lib/offline-queue";
 import { ActionForm, SubmitButton } from "@/components/client";
 import { Field } from "@/components/ui";
 
-export function MoneyForm({ today, remaining, userId, stalls = [] }: { today: string; remaining: number; userId: string; stalls?: { id: number; name: string }[] }) {
+type EventDay = { id: number; label: string; left: number };
+
+export function MoneyForm({ today, remaining, userId, stalls = [], eventDays = [] }: { today: string; remaining: number; userId: string; stalls?: { id: number; name: string }[]; eventDays?: EventDay[] }) {
   const [method, setMethod] = useState("cash");
+  const [amount, setAmount] = useState(remaining > 0 ? String(remaining / 100) : "");
+  const [stall, setStall] = useState("");
   // One key per filled form: a double tap or an offline replay is saved once.
   const [key, setKey] = useState(() => (typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : String(Date.now()) + Math.random()));
   const [action] = useState(() =>
@@ -24,7 +28,7 @@ export function MoneyForm({ today, remaining, userId, stalls = [] }: { today: st
         <>
           <input type="hidden" name="clientKey" value={key} />
           <Field label="Amount you are submitting (₹)" htmlFor="amount" error={s.fieldErrors?.amount} help={`You can submit all or part of ₹${(remaining / 100).toLocaleString("en-IN")}.`}>
-            <input id="amount" name="amount" inputMode="decimal" defaultValue={remaining > 0 ? String(remaining / 100) : ""} className="field-input text-lg font-bold" />
+            <input id="amount" name="amount" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} className="field-input text-lg font-bold" />
           </Field>
           <fieldset>
             <legend className="mb-1.5 text-sm font-semibold">How are you submitting it?</legend>
@@ -51,7 +55,16 @@ export function MoneyForm({ today, remaining, userId, stalls = [] }: { today: st
           )}
           {stalls.length > 0 && (
             <Field label="For a Shared Book Stall?" htmlFor="stallId" optional help="Choose the stall if this money was collected there.">
-              <select id="stallId" name="stallId" className="field-input" defaultValue=""><option value="">No — my own distribution</option>{stalls.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select>
+              <select id="stallId" name="stallId" className="field-input" value={stall} onChange={(e) => setStall(e.target.value)}><option value="">No — my own distribution</option>{stalls.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select>
+            </Field>
+          )}
+          {eventDays.length > 0 && !stall && (
+            <Field label="For an event stall?" htmlFor="eventDayId" optional error={s.fieldErrors?.eventDayId} help="Choose the stall day if this money was received at an event stall.">
+              <select id="eventDayId" name="eventDayId" className="field-input" defaultValue="" data-testid="money-event-day"
+                onChange={(e) => { const d = eventDays.find((x) => String(x.id) === e.target.value); setAmount(String((d ? Math.min(d.left, remaining) : remaining) / 100)); }}>
+                <option value="">No</option>
+                {eventDays.map((d) => <option key={d.id} value={d.id}>{d.label} · ₹{(d.left / 100).toLocaleString("en-IN")} to hand over</option>)}
+              </select>
             </Field>
           )}
           {method !== "cash" && (

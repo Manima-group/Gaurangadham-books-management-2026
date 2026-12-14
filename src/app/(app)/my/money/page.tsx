@@ -11,15 +11,18 @@ import { myStallsWithMoney } from "@/lib/stalls";
 import { DeleteButton } from "@/components/delete";
 import { deleteMoney } from "@/app/actions/money";
 import { extraMoney } from "@/lib/extra-money";
+import { dayRef, myEventDaysWithMoney } from "@/lib/events";
 
 export default async function MyMoney() {
   const u = await requireApproved("devotee", "manager"); // money already collected can be handed over even after Book Distribution is turned off
-  const [m, rows, stalls, extra] = await Promise.all([
+  const [m, rows, stalls, extra, eventDays] = await Promise.all([
     moneySummary({ devoteeId: u.id }),
     db.select().from(schema.moneySubmission).where(eq(schema.moneySubmission.devoteeId, u.id)).orderBy(desc(schema.moneySubmission.createdAt)),
     myStallsWithMoney(u.id),
     extraMoney({ devoteeId: u.id }),
+    myEventDaysWithMoney(u.id),
   ]);
+  const dayLabel = new Map(eventDays.map((d) => [d.id, `${d.stall} · ${fmtDate(d.day)}`]));
   const remaining = Math.max(m.collected - m.submitted, 0);
   const pos = moneyPosition(m.collected, m.submitted);
   return (
@@ -47,7 +50,8 @@ export default async function MyMoney() {
       <div className="grid gap-4 lg:grid-cols-2">
         <Card title="New money submission">
           {remaining > 0 ? (
-            <MoneyForm today={todayIST()} remaining={remaining} userId={u.id} stalls={stalls} />
+            <MoneyForm today={todayIST()} remaining={remaining} userId={u.id} stalls={stalls}
+              eventDays={eventDays.filter((d) => d.left > 0).map((d) => ({ id: d.id, label: `🎪 ${d.stall} · ${fmtDate(d.day)}`, left: d.left }))} />
           ) : (
             <EmptyState icon="✅" title="Nothing to submit right now.">
               All the money you collected has been submitted. After you submit your next sales report, the amount will appear here.
@@ -66,6 +70,7 @@ export default async function MyMoney() {
                     <MoneyStatus status={r.status} />
                   </div>
                   <p className="text-sm text-ink-500">{fmtDate(r.submissionDate)} · {METHOD_LABEL[r.method]}{r.reference ? ` · ${r.reference}` : ""}</p>
+                  {r.eventStallDayId && <p className="text-xs text-ink-500" data-testid="money-for-stall">🎪 For event stall {dayLabel.get(r.eventStallDayId) ?? dayRef(r.eventStallDayId)}</p>}
                   {r.reviewNote && <p className="mt-1 text-sm text-amber-800">Sector Sevak's note: {r.reviewNote}</p>}
                   {r.status !== "received" && <div className="mt-2"><DeleteButton action={deleteMoney} id={r.id} label="Delete" confirm={`Delete this ${inr(r.amountPaise)} entry?`} /></div>}
                 </li>

@@ -19,6 +19,7 @@ import { extraMoney } from "@/lib/extra-money";
 import { ExtraMoneyCard } from "./extra";
 import { moneySplit, moneySplitByBook } from "@/lib/dham-prices";
 import { AllDhamsSplit, DhamMoneySplit } from "./split";
+import { dayLabels, dayRef } from "@/lib/events";
 
 export default async function MoneyPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const u = await requireUser("admin", "manager");
@@ -45,6 +46,7 @@ export default async function MoneyPage({ searchParams }: { searchParams: Promis
   // Show the split only where a Dham uses its own prices (or has Dham extra from earlier) or sold its own books.
   const usesOwn = split.byDham.some((d) => d.ownPrices) || split.total.dhamExtra > 0 || split.total.ownBooks > 0;
   const people = await db.select({ id: schema.user.id, name: schema.user.name }).from(schema.user);
+  const stallDay = await dayLabels([...new Set(rows.map((r) => r.m.eventStallDayId).filter((x): x is number => x != null))]);
   const who = new Map(people.map((p) => [p.id, p.name]));
   const toConfirm = sum.unconfirmedSubmissions;
 
@@ -98,6 +100,7 @@ export default async function MoneyPage({ searchParams }: { searchParams: Promis
                     <div>
                       <p className="font-semibold">{name} <span className="text-lg tabular-nums">· {inr(r.amountPaise)}</span></p>
                       <p className="text-sm text-ink-500">{fmtDate(r.submissionDate)} · {METHOD_LABEL[r.method]}{r.reference ? ` · Ref ${r.reference}` : ""}{u.role === "admin" ? ` · ${dham}` : ""}</p>
+                      {r.eventStallDayId && <p className="text-xs text-ink-500" data-testid="money-for-stall">🎪 For event stall {stallDay.get(r.eventStallDayId) ?? dayRef(r.eventStallDayId)}</p>}
                       {r.remarks && <p className="text-sm text-ink-700">“{r.remarks}”</p>}
                       {r.reviewNote && <p className="text-sm text-amber-800">Note: {r.reviewNote}</p>}
                     </div>
