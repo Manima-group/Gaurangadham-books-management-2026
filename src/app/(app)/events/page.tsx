@@ -78,7 +78,10 @@ async function DevoteeView({ userId }: { userId: string }) {
             <Card key={r.id} title={`🏕️ ${r.stall}`} subtitle={`${r.event} · ${dates(r.start_date, r.end_date)}`}>
               <p className="text-sm">{r.is_in_charge ? <Badge tone="amber">👑 You are the in-charge</Badge> : <>In-charge: <b>{r.in_charge ?? "not chosen yet"}</b></>}</p>
               {r.place_note && <p className="mt-1 text-sm text-ink-500">📍 {r.place_note}</p>}
-              <Link href={`/events/${r.event_id}`} className="btn-secondary btn-sm mt-3">See my team →</Link>
+              <div className="mt-3 flex flex-wrap gap-2">
+                <Link href={`/events/${r.event_id}/stall/${r.stall_id}`} className="btn-primary btn-sm" data-testid="open-my-stall">Open my stall →</Link>
+                <Link href={`/events/${r.event_id}`} className="btn-secondary btn-sm">See all stalls</Link>
+              </div>
             </Card>
           ))}
           {before.length > 0 && (

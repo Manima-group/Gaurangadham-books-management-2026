@@ -247,3 +247,57 @@ export async function setInCharge(_: ActionState, fd: FormData): Promise<ActionS
   refresh(r.e.id);
   return ok(userId ? `${p?.name} is now in-charge of "${res.s.name}".` : "In-charge cleared.");
 }
+
+/* ---------------- Helpers who are not registered ---------------- */
+
+const GuestSchema = z.object({
+  name: z.string().trim().min(2, "Please write the helper's name.").max(80, "Name is too long."),
+  phone: z.string().trim().optional().transform((v) => (v ?? "").replace(/\D/g, "").replace(/^(91|0)(?=\d{10}$)/, "")).refine((v) => v === "" || /^[6-9]\d{9}$/.test(v), "Enter a 10-digit mobile number, or leave it empty."),
+});
+
+/** Put a helper who is not registered on a stall (name + optional mobile). */
+export async function addGuest(_: ActionState, fd: FormData): Promise<ActionState> {
+  const u = await requireUser("manager", "admin");
+  const r = await editableEvent(u, Number(fd.get("eventId")));
+  if ("error" in r) return r.error;
+  const p = GuestSchema.safeParse({ name: fd.get("name") ?? "", phone: fd.get("phone") ?? "" });
+  if (!p.success) return fromZod(p.error);
+  const s = await stallOf(db, r.e.id, Number(fd.get("stallId")));
+  if (!s || s.isClosed) return fail("This stall is closed or not found.");
+  if (p.data.phone) {
+    const [reg] = await db.select({ name: schema.user.name }).from(schema.user).where(and(eq(schema.user.phone, p.data.phone), eq(schema.user.dhamId, r.e.dhamId), eq(schema.user.isActive, true)));
+    if (reg) return fail(`${reg.name} is registered with this mobile number.`, "Put them on the stall from the devotee list instead.", { phone: "Already registered" });
+    const [dup] = await db.select({ id: schema.eventStallGuest.id }).from(schema.eventStallGuest)
+      .where(and(eq(schema.eventStallGuest.eventId, r.e.id), eq(schema.eventStallGuest.phone, p.data.phone), isNull(schema.eventStallGuest.removedAt)));
+    if (dup) return fail("A helper with this mobile number is already on a stall of this event.", undefined, { phone: "Already on a stall" });
+  }
+  await db.insert(schema.eventStallGuest).values({ eventId: r.e.id, stallId: s.id, name: p.data.name, phone: p.data.phone || null, addedBy: u.id });
+  await logActivity(u.id, `${u.name} added helper ${p.data.name} (not registered) to "${s.name}" (${r.e.name})`, { dhamId: r.e.dhamId, entity: "book_event", entityId: r.e.id });
+  refresh(r.e.id);
+  return ok(`${p.data.name} added to "${s.name}".`, "Helpers who are not registered can't use the app, so a registered member records their sales.");
+}
+
+/** Take a helper off (to=0) or move them to another stall of the event (to=<stallId>). History is kept. */
+export async function moveGuest(_: ActionState, fd: FormData): Promise<ActionState> {
+  const u = await requireUser("manager", "admin");
+  const r = await editableEvent(u, Number(fd.get("eventId")));
+  if ("error" in r) return r.error;
+  const to = Number(fd.get("to") || 0);
+  const res = await db.transaction(async (tx) => {
+    await lockKey(tx, `event:${r.e.id}`);
+    const [g] = await tx.update(schema.eventStallGuest).set({ removedAt: new Date(), removedBy: u.id })
+      .where(and(eq(schema.eventStallGuest.id, Number(fd.get("guestId"))), eq(schema.eventStallGuest.eventId, r.e.id), isNull(schema.eventStallGuest.removedAt)))
+      .returning();
+    if (!g) return { error: "Already taken off." };
+    if (to) {
+      const s = await stallOf(tx, r.e.id, to);
+      if (!s || s.isClosed) throw new Error("closed");
+      await tx.insert(schema.eventStallGuest).values({ eventId: r.e.id, stallId: s.id, name: g.name, phone: g.phone, addedBy: u.id });
+      return { g, s };
+    }
+    return { g };
+  }).catch(() => ({ error: "That stall is closed or not found." }));
+  if ("error" in res) return fail(res.error ?? "Could not save.");
+  refresh(r.e.id);
+  return ok("s" in res && res.s ? `${res.g.name} moved to "${res.s.name}".` : `${res.g.name} taken off the stall.`);
+}

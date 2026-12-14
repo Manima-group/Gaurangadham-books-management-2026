@@ -203,7 +203,7 @@ def run(p):
     ctx, pg, errs = login(b, DEVOTEE, PH)
     go(pg, "/events")
     check(pg.get_by_text("You are the in-charge").count() == 1, "Govinda sees he is in-charge")
-    pg.click("a:has-text('See my team')")
+    pg.click("a:has-text('See all stalls')")
     pg.wait_for_load_state("networkidle")
     check(pg.get_by_text("Lakshmi Reddy").count() > 0, "team shows Lakshmi")
     check(pg.locator("[data-testid^=member-]").count() == 0 and pg.locator("[data-testid=add-stall]").count() == 0, "devotee view has no change buttons")

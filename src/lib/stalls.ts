@@ -16,24 +16,39 @@ export const stallReservationsSql = sql`
   select 'devotee:' || c.user_id as holder, c.book_id, sum(c.qty)::int as qty
   from stall_contribution c join book_stall s on s.id = c.stall_id
   where c.status = 'confirmed' and s.status in ('draft','active','closing','disputed','pending_approval')
+  group by 1, 2
+  union all
+  select i.holder, i.book_id, sum(i.qty)::int as qty
+  from event_stall_issue i join event_stall_day d on d.id = i.day_id
+  where d.status = 'open'
   group by 1, 2`;
 
 export async function stallReservedFor(holder: string, exec: Exec = db) {
-  if (!holder.startsWith("devotee:")) return new Map<number, number>();
+  // Event Stalls: books given to a stall day that is still open (Dham shelf or a devotee's own books).
+  const ev = (await exec.execute(sql`
+    select i.book_id, sum(i.qty)::int as qty from event_stall_issue i join event_stall_day d on d.id = i.day_id
+    where d.status = 'open' and i.holder = ${holder}
+    group by i.book_id`)) as unknown as { book_id: number; qty: number }[];
+  const out = new Map(ev.map((x) => [Number(x.book_id), Number(x.qty)]));
+  if (!holder.startsWith("devotee:")) return out;
   const r = (await exec.execute(sql`
     select c.book_id, sum(c.qty)::int as qty from stall_contribution c join book_stall s on s.id = c.stall_id
     where c.status = 'confirmed' and s.status in ('draft','active','closing','disputed','pending_approval') and c.user_id = ${holder.slice(8)}
     group by c.book_id`)) as unknown as { book_id: number; qty: number }[];
-  return new Map(r.map((x) => [Number(x.book_id), Number(x.qty)]));
+  for (const x of r) out.set(Number(x.book_id), (out.get(Number(x.book_id)) ?? 0) + Number(x.qty));
+  return out;
 }
 
-/** Money a person received at stalls (reversals are negative rows). Counted in their "collected" money. */
+/** Money a person received at stalls — Shared Book Stall and Event Stalls (undos are negative rows). Counted in their "collected" money. */
 export const stallCollectedBy = (userIdCol: ReturnType<typeof sql>) =>
-  sql`coalesce((select sum(ss.total_paise) from stall_sale ss where ss.recipient_id = ${userIdCol}), 0)`;
+  sql`(coalesce((select sum(ss.total_paise) from stall_sale ss where ss.recipient_id = ${userIdCol}), 0)
+    + coalesce((select sum(es.total_paise) from event_stall_sale es where es.recipient_id = ${userIdCol}), 0))`;
 /** Stall money received by people of a Dham (optionally up to a date, IST). */
 export const stallCollectedInDham = (dhamIdCol: ReturnType<typeof sql>, upTo?: string) =>
-  sql`coalesce((select sum(ss.total_paise) from stall_sale ss join "user" su on su.id = ss.recipient_id where su.dham_id = ${dhamIdCol}
-    ${upTo ? sql`and (ss.created_at at time zone 'Asia/Kolkata')::date <= ${upTo}` : sql``}), 0)`;
+  sql`(coalesce((select sum(ss.total_paise) from stall_sale ss join "user" su on su.id = ss.recipient_id where su.dham_id = ${dhamIdCol}
+    ${upTo ? sql`and (ss.created_at at time zone 'Asia/Kolkata')::date <= ${upTo}` : sql``}), 0)
+    + coalesce((select sum(es.total_paise) from event_stall_sale es join "user" eu on eu.id = es.recipient_id where eu.dham_id = ${dhamIdCol}
+    ${upTo ? sql`and (es.created_at at time zone 'Asia/Kolkata')::date <= ${upTo}` : sql``}), 0))`;
 
 /** Price of lost books a devotee must pay. Counted in their "collected" money, like a sale. */
 export const lostChargedBy = (userIdCol: ReturnType<typeof sql>) =>

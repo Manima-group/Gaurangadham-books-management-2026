@@ -7,6 +7,7 @@ import { H, devoteeStocksForDham, holderStock, scopeStock, total } from "@/lib/s
 import { allBooks, allDhams, devoteesOf } from "@/lib/lookups";
 import { onTheWayFor, transitByBook } from "@/lib/availability";
 import { ownStock } from "@/lib/lots";
+import { atEventStalls } from "@/lib/events";
 import { db } from "@/db";
 import { inr, num } from "@/lib/format";
 import { BookCover, Card, EmptyState, HelpTip, LinkButton, PageHeader, StatCard } from "@/components/ui";
@@ -16,13 +17,14 @@ export default async function StockPage() {
   const books = await allBooks();
   if (u.role === "admin") return <AdminStock books={books} />;
   const dhamId = u.dhamId!;
-  const [store, scope, devStocks, devotees, ways, own] = await Promise.all([
+  const [store, scope, devStocks, devotees, ways, own, atStalls] = await Promise.all([
     holderStock(H.dham(dhamId)),
     scopeStock(dhamId),
     devoteeStocksForDham(dhamId),
     devoteesOf(dhamId),
     onTheWayFor([dhamId], u),
     ownStock(db, dhamId),
+    u.eventStalls ? atEventStalls(dhamId) : Promise.resolve(0),
   ]);
   const incoming = ways.filter((w) => w.toDhamId === dhamId);
   const incomingQty = incoming.reduce((a, w) => a + w.qty, 0);
@@ -43,7 +45,7 @@ export default async function StockPage() {
       />
       <div className={`mb-5 grid grid-cols-2 gap-3 ${incomingQty ? "lg:grid-cols-4" : "sm:grid-cols-3"}`}>
         <StatCard label="Total books in my Dham" value={num(total(scope))} tone="blue" href="/availability?view=book#books" hint="Tap: book names & counts" />
-        <StatCard label="In the Dham store" value={num(total(store))} hint="Not yet given to devotees" href="/availability?view=book&show=shelf#books" />
+        <StatCard label="In the Dham store" value={num(total(store))} hint={atStalls ? `Not yet given to devotees · incl. ${num(atStalls)} at event stalls today` : "Not yet given to devotees"} href="/availability?view=book&show=shelf#books" />
         <StatCard label="With devotees" value={num(total(scope) - total(store))} tone="purple" href="/availability?view=book&show=devotees#books" hint="Tap: who has which book" />
         {incomingQty > 0 && (
           <StatCard label="On the way to my Dham" value={num(incomingQty)} tone="amber" icon="🚚" href="/availability/on-the-way" hint="Confirm when they arrive — not counted until then" />
