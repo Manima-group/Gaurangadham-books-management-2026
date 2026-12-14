@@ -6,6 +6,8 @@ import { requireUser } from "@/lib/session";
 import { H, devoteeStocksForDham, holderStock, scopeStock, total } from "@/lib/stock";
 import { allBooks, allDhams, devoteesOf } from "@/lib/lookups";
 import { onTheWayFor, transitByBook } from "@/lib/availability";
+import { ownStock } from "@/lib/lots";
+import { db } from "@/db";
 import { inr, num } from "@/lib/format";
 import { BookCover, Card, EmptyState, HelpTip, LinkButton, PageHeader, StatCard } from "@/components/ui";
 
@@ -14,12 +16,13 @@ export default async function StockPage() {
   const books = await allBooks();
   if (u.role === "admin") return <AdminStock books={books} />;
   const dhamId = u.dhamId!;
-  const [store, scope, devStocks, devotees, ways] = await Promise.all([
+  const [store, scope, devStocks, devotees, ways, own] = await Promise.all([
     holderStock(H.dham(dhamId)),
     scopeStock(dhamId),
     devoteeStocksForDham(dhamId),
     devoteesOf(dhamId),
     onTheWayFor([dhamId], u),
+    ownStock(db, dhamId),
   ]);
   const incoming = ways.filter((w) => w.toDhamId === dhamId);
   const incomingQty = incoming.reduce((a, w) => a + w.qty, 0);
@@ -46,6 +49,7 @@ export default async function StockPage() {
           <StatCard label="On the way to my Dham" value={num(incomingQty)} tone="amber" icon="🚚" href="/availability/on-the-way" hint="Confirm when they arrive — not counted until then" />
         )}
       </div>
+      <OwnLine total={total(scope)} own={own} />
       <div className="mb-4"><DownloadReport kind="stock" /></div>
       <Card title="Books in my Dham" actions={<Link href="/stock/history" className="tap text-sm font-semibold text-brand-700 hover:underline">Book Movement History →</Link>}>
         {rows.length === 0 ? (
@@ -123,7 +127,7 @@ export default async function StockPage() {
 
 async function AdminStock({ books }: { books: Awaited<ReturnType<typeof allBooks>> }) {
   const dhams = await allDhams();
-  const [central, org, transit, ...perDham] = await Promise.all([holderStock(H.central), scopeStock(null), transitByBook(), ...dhams.map((d) => scopeStock(d.id))]);
+  const [own, central, org, transit, ...perDham] = await Promise.all([ownStock(db, null), holderStock(H.central), scopeStock(null), transitByBook(), ...dhams.map((d) => scopeStock(d.id))]);
   const rows = books.filter((b) => (org.get(b.id) ?? 0) !== 0);
   const inDhams = perDham.reduce((a, m) => a + total(m), 0);
   const sumOf = (m: Map<number, number>) => rows.reduce((a, b) => a + (m.get(b.id) ?? 0), 0);
@@ -147,6 +151,7 @@ async function AdminStock({ books }: { books: Awaited<ReturnType<typeof allBooks
         <StatCard label="In all Dhams" value={num(inDhams)} tone="purple" hint="Dham stores + with devotees" href="/availability?view=dham" />
         <StatCard label="On the way" value={num(total(transit))} tone="amber" icon="🚚" hint="Tap: which books, to which Dham" href="/availability/on-the-way" />
       </div>
+      <OwnLine total={total(org)} own={own} />
       <div className="mb-4"><DownloadReport kind="stock" /></div>
       <Card
         id="central"
@@ -212,5 +217,15 @@ async function AdminStock({ books }: { books: Awaited<ReturnType<typeof allBooks
         )}
       </Card>
     </>
+  );
+}
+
+/** "Temple books · Dham's own books" split under the stock totals (only when a Dham has own books). */
+function OwnLine({ total: all, own }: { total: number; own: number }) {
+  if (!own) return null;
+  return (
+    <Link href="/stock/sources?source=dham_own" className="mb-4 -mt-2 block rounded-xl bg-teal-50 px-4 py-2.5 text-sm text-teal-900 ring-1 ring-teal-200 hover:underline" data-testid="own-line">
+      🏠 Of these {num(all)} books: <b>{num(all - own)} temple books</b> · <b>{num(own)} Dham&apos;s own books</b> (their money is not owed to the temple) →
+    </Link>
   );
 }

@@ -28,7 +28,7 @@ export function ReceiveForm({ books, dhams, today, isAdmin, dhamName }: { books:
             </Field>
             {isAdmin && (
               <Field label="Where did they arrive?" htmlFor="destination" help="Choose Central Store if the books came to the main office. Choose a Dham if they were delivered straight to it.">
-                <select id="destination" name="destination" className="field-input" value={v.destination} onChange={(e) => setV({ ...v, destination: e.target.value })}>
+                <select id="destination" name="destination" className="field-input" value={v.destination} onChange={(e) => setV({ ...v, destination: e.target.value, source: (e.target.value === "central" && v.source === "dham_own") || (e.target.value !== "central" && v.source === "external_central") ? "" : v.source })}>
                   <option value="central">Central Store</option>
                   {dhams.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
                 </select>
@@ -36,11 +36,12 @@ export function ReceiveForm({ books, dhams, today, isAdmin, dhamName }: { books:
             )}
             <fieldset>
               <legend className="mb-1.5 text-sm font-semibold text-ink-900">Where did these books come from?</legend>
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
                 {[
                   ["temple_store", "🛕 Temple Store"],
                   ["external_central", "📦 External"],
-                ].filter(([val]) => val !== "external_central" || (isAdmin && v.destination === "central")).map(([val, l]) => (
+                  ["dham_own", "🏠 Dham's own books"],
+                ].filter(([val]) => (val !== "external_central" || (isAdmin && v.destination === "central")) && (val !== "dham_own" || !isAdmin || v.destination !== "central")).map(([val, l]) => (
                   <label key={val} data-testid={`source-${val}`} className={`flex min-h-12 cursor-pointer items-center justify-center rounded-xl border text-sm font-semibold ${v.source === val ? "border-brand-500 bg-brand-50 text-brand-800 ring-2 ring-brand-200" : "border-stone-300 bg-white"}`}>
                     <input type="radio" name="source" value={val} checked={v.source === val} onChange={() => setV({ ...v, source: val })} className="sr-only" />
                     {l}
@@ -48,7 +49,9 @@ export function ReceiveForm({ books, dhams, today, isAdmin, dhamName }: { books:
                 ))}
               </div>
               {s.fieldErrors?.source && <p className="mt-1 text-sm font-medium text-red-700">{s.fieldErrors.source}</p>}
-              <p className="mt-1 text-xs text-ink-500">Saved with these copies so every report can show their origin. Devotees never see it.</p>
+              {v.source === "dham_own"
+                ? <p className="mt-1 rounded-lg bg-amber-50 px-2.5 py-1.5 text-xs text-amber-900 ring-1 ring-amber-200" data-testid="own-note">The Dham&apos;s own books (for example last year&apos;s stock). They count in all book totals and sales, but their money stays with the Dham and is not owed to the temple. They are given out and sold first.</p>
+                : <p className="mt-1 text-xs text-ink-500">Saved with these copies so every report can show their origin. Devotees never see it.</p>}
             </fieldset>
             <Field label="3. Date received" htmlFor="date" error={s.fieldErrors?.date}>
               <input id="date" type="date" name="date" defaultValue={today} max={today} className="field-input" />
@@ -69,7 +72,7 @@ export function ReceiveForm({ books, dhams, today, isAdmin, dhamName }: { books:
                 <p className="text-sm text-ink-500">5. Please confirm</p>
                 <p className="mt-1 text-lg font-semibold">
                   Receive <span className="text-brand-800">{Number(v.qty).toLocaleString("en-IN")} copies</span> of {book?.title} ({book?.language}) at {place}?
-                  <span className="mt-1 block text-sm font-normal text-ink-700">Source: {v.source === "temple_store" ? "Temple Store" : "External"}</span>
+                  <span className="mt-1 block text-sm font-normal text-ink-700">Source: {v.source === "temple_store" ? "Temple Store" : v.source === "dham_own" ? `${place}'s own books (money stays with the Dham)` : "External"}</span>
                 </p>
               </div>
               <div className="flex flex-col-reverse gap-2 sm:flex-row">

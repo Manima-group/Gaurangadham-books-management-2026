@@ -12,6 +12,8 @@ import type { Exec } from "./stock";
  *    that holder's lots, oldest first. Stock from before lots existed (lot_id null = "Unknown / legacy")
  *    counts as the oldest. Totals per holder/book never change — only the lot labels are added.
  *  - Corrections copy the lot of the movement they reverse.
+ *  - Exception: a Dham's own books (source dham_own) always go out first, before any temple copies
+ *    (user rule 2026-12-13: old own stock is sold first; leftover temple copies go back at the end of a drive).
  * This is bookkeeping allocation of identical copies, not physical identification of a copy.
  */
 
@@ -19,7 +21,7 @@ import type { Exec } from "./stock";
 type Tx = any;
 export type MovementRow = typeof schema.stockMovement.$inferInsert;
 
-export const SOURCE_LABEL = { external_central: "External", temple_store: "Temple Store", unknown: "Unknown / legacy" } as const;
+export const SOURCE_LABEL = { external_central: "External", temple_store: "Temple Store", unknown: "Unknown / legacy", dham_own: "Dham's own" } as const;
 export type Source = keyof typeof SOURCE_LABEL;
 export const SOURCES = ["external_central", "temple_store"] as const;
 
@@ -68,7 +70,11 @@ export async function insertMovements(tx: Tx, rows: MovementRow[], opts: { sourc
   for (const [holder, books] of need) {
     const bal = await lotBalances(tx, holder, [...books]);
     // opts.sources: take only copies of these sources (still oldest first), e.g. End of Drive returns.
-    for (const b of books) cache.set(`${holder}|${b}`, (bal.get(b) ?? []).filter((x) => x.qty > 0 && (!opts.sources || opts.sources.includes(x.source))));
+    for (const b of books) {
+      const ls = (bal.get(b) ?? []).filter((x) => x.qty > 0 && (!opts.sources || opts.sources.includes(x.source)));
+      // Own books first (stable: oldest first within each group).
+      cache.set(`${holder}|${b}`, [...ls.filter((x) => x.source === "dham_own"), ...ls.filter((x) => x.source !== "dham_own")]);
+    }
   }
   const out: MovementRow[] = [];
   for (const r of rows) {
@@ -95,12 +101,27 @@ export async function insertMovements(tx: Tx, rows: MovementRow[], opts: { sourc
 }
 
 /** Create a lot for a receipt. */
-export async function createLot(tx: Tx, v: { bookId: number; source: Source; qty: number; into: string; reference?: string | null; by: string }) {
+export async function createLot(tx: Tx, v: { bookId: number; source: Source; qty: number; into: string; reference?: string | null; by: string; ownerDhamId?: number | null }) {
   const [l] = await tx
     .insert(schema.stockLot)
-    .values({ bookId: v.bookId, source: v.source, qtyReceived: v.qty, receivedInto: v.into, reference: v.reference ?? null, createdBy: v.by })
+    .values({ bookId: v.bookId, source: v.source, qtyReceived: v.qty, receivedInto: v.into, reference: v.reference ?? null, createdBy: v.by, ownerDhamId: v.source === "dham_own" ? (v.ownerDhamId ?? null) : null })
     .returning({ id: schema.stockLot.id });
   return l.id as number;
 }
 
 export const lotCode = (id: number | null) => (id == null ? "Legacy" : `LOT-${String(id).padStart(5, "0")}`);
+
+/**
+ * Copies of Dhams' own books not yet sold, per Dham where they are now (store, damaged shelf, devotees, or sent from it).
+ * dhamId = one Dham; null = every Dham. Used for the "Temple · Own" line under stock totals.
+ */
+export async function ownStock(exec: Exec, dhamId: number | null) {
+  const r = (await exec.execute(sql`
+    select coalesce(sum(case when m.to_holder = h.holder then m.qty else -m.qty end), 0)::int qty
+    from stock_movement m
+    join stock_lot l on l.id = m.lot_id and l.source = 'dham_own'
+    cross join lateral (select unnest(array[m.to_holder, m.from_holder]) holder) h
+    where h.holder ~ '^(central|dham:|devotee:|transit:)'
+      ${dhamId == null ? sql`` : sql`and (h.holder = ${"dham:" + dhamId} or h.holder in (select 'devotee:' || id from "user" where dham_id = ${dhamId}))`}`)) as unknown as { qty: number }[];
+  return Number(r[0]?.qty ?? 0);
+}

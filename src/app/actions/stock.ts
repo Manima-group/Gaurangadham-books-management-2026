@@ -6,7 +6,7 @@ import { z } from "zod";
 import { db, schema } from "@/db";
 import { fail, fromZod, ok, type ActionState } from "@/lib/action";
 import { requireApproved, requireUser } from "@/lib/session";
-import { logActivity, notify, dhamManagers } from "@/lib/activity";
+import { logActivity, notify, dhamManagers, admins } from "@/lib/activity";
 import { H, holderStock, lockHolders, pendingReportedQty } from "@/lib/stock";
 import { findCampaign } from "@/lib/campaign";
 import { reverseMovements } from "@/lib/ledger";
@@ -51,7 +51,7 @@ export async function receiveBooks(_: ActionState, fd: FormData): Promise<Action
       qty: z.coerce.number({ invalid_type_error: "Enter how many copies arrived." }).int("Enter a whole number.").positive("Enter how many copies arrived."),
       date: dateField,
       destination: z.string().default("central"),
-      source: z.enum(["external_central", "temple_store"], { errorMap: () => ({ message: "Please choose where these books came from." }) }),
+      source: z.enum(["external_central", "temple_store", "dham_own"], { errorMap: () => ({ message: "Please choose where these books came from." }) }),
       reference: z.string().trim().optional(),
       note: z.string().trim().optional(),
     })
@@ -69,6 +69,9 @@ export async function receiveBooks(_: ActionState, fd: FormData): Promise<Action
   // External books come only through the Central Store.
   if (dhamId && d.source === "external_central")
     return fail("External books come only through the Central Store.", "Into a Dham, choose Temple Store — or request the books from Central.", { source: "Temple Store only" });
+  // A Dham's own books (e.g. last year's stock) belong to that Dham, so they can only be received into a Dham.
+  if (!dhamId && d.source === "dham_own")
+    return fail("Dham's own books can only be received into a Dham.", "Choose the Dham these books belong to.", { source: "Choose a Dham" });
 
   const [b] = await db.select().from(schema.book).where(eq(schema.book.id, d.bookId));
   if (!b) return fail("Please choose a book from the list.");
@@ -82,7 +85,7 @@ export async function receiveBooks(_: ActionState, fd: FormData): Promise<Action
   const into = dhamId ? H.dham(dhamId) : H.central;
   await db.transaction(async (tx) => {
     // Every receipt is its own source lot, so its origin follows the copies everywhere.
-    const lotId = await createLot(tx, { bookId: b.id, source: d.source, qty: d.qty, into, reference: d.reference || null, by: u.id });
+    const lotId = await createLot(tx, { bookId: b.id, source: d.source, qty: d.qty, into, reference: d.reference || null, by: u.id, ownerDhamId: dhamId });
     await insertMovements(tx, [
       {
         kind: "received",
@@ -101,6 +104,10 @@ export async function receiveBooks(_: ActionState, fd: FormData): Promise<Action
     ]);
   });
   await logActivity(u.id, `${u.name} received ${num(d.qty)} copies of "${b.title}" at ${placeName} (${SOURCE_LABEL[d.source]})`, { dhamId });
+  // Own books are recorded at once; the Chakra Sevak is told (user rule 2026-12-13: notification, no approval).
+  if (d.source === "dham_own")
+    await notify((await admins()).filter((id) => id !== u.id), `${placeName} added its own books`,
+      `${num(d.qty)} × ${b.title} (${b.language}) — Dham's own copies: counted in stock and sales, money not owed to the temple.`, "/stock/sources?source=dham_own");
   revalidatePath("/stock");
   const stock = await holderStock(dhamId ? H.dham(dhamId) : H.central);
   return ok(

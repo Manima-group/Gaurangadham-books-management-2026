@@ -42,8 +42,8 @@ export default async function MoneyPage({ searchParams }: { searchParams: Promis
     moneySplit({ dhamId }),
     u.role === "manager" && dhamId != null ? moneySplitByBook(dhamId) : Promise.resolve([]),
   ]);
-  // Own Dham prices: show the split only where a Dham uses them (or has Dham extra from earlier).
-  const usesOwn = split.byDham.some((d) => d.ownPrices) || split.total.dhamExtra > 0;
+  // Show the split only where a Dham uses its own prices (or has Dham extra from earlier) or sold its own books.
+  const usesOwn = split.byDham.some((d) => d.ownPrices) || split.total.dhamExtra > 0 || split.total.ownBooks > 0;
   const people = await db.select({ id: schema.user.id, name: schema.user.name }).from(schema.user);
   const who = new Map(people.map((p) => [p.id, p.name]));
   const toConfirm = sum.unconfirmedSubmissions;

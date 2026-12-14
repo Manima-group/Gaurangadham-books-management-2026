@@ -10,7 +10,7 @@ import { FilterBar } from "@/components/filters";
 
 type R = Record<string, unknown>;
 const rows = async <T = R>(q: SQL) => (await db.execute(q)) as unknown as T[];
-const TONE: Record<Source, "blue" | "purple" | "gray"> = { external_central: "blue", temple_store: "purple", unknown: "gray" };
+const TONE: Record<Source, "blue" | "purple" | "gray" | "amber"> = { external_central: "blue", temple_store: "purple", unknown: "gray", dham_own: "amber" };
 const SRC = sql`coalesce(l.source, 'unknown')`;
 /** Where a movement really started: copies arriving from "on the way" count from their sender, so a hand-over inside one Dham is not an arrival. */
 const ORIGIN = sql`(case when m.from_holder ~ '^transit:[0-9]+$' then (select t.from_holder from dham_transfer t where t.id = substring(m.from_holder from 9)::int)
@@ -24,7 +24,7 @@ export default async function SourcesPage({ searchParams }: { searchParams: Prom
   const u = await requireUser("manager", "admin");
   const sp = await searchParams;
   const dhamId = u.role === "admin" ? (sp.dham ? Number(sp.dham) : null) : u.dhamId!;
-  const source = ["external_central", "temple_store", "unknown"].includes(sp.source ?? "") ? (sp.source as Source) : null;
+  const source = ["external_central", "temple_store", "unknown", "dham_own"].includes(sp.source ?? "") ? (sp.source as Source) : null;
   const from = /^\d{4}-\d{2}-\d{2}$/.test(sp.from ?? "") ? sp.from : undefined;
   const to = /^\d{4}-\d{2}-\d{2}$/.test(sp.to ?? "") ? sp.to : undefined;
 
@@ -93,7 +93,9 @@ export default async function SourcesPage({ searchParams }: { searchParams: Prom
   // "Unknown / legacy" (stock from before sources were recorded) is shown only where such copies actually exist.
   const hasUnknown = source === "unknown" || balance.some((b) => b.source === "unknown" && Number(b.qty)) || dmgBySource("unknown") > 0
     || flows.some((f) => f.source === "unknown" && (f.came || f.sold || f.damaged || f.lost || f.moved || f.returned));
-  const SHOWN: Source[] = hasUnknown ? ["external_central", "temple_store", "unknown"] : ["external_central", "temple_store"];
+  // A Dham's own books show as their own tile wherever they exist (temple books vs own books at a glance).
+  const hasOwn = source === "dham_own" || balance.some((b) => b.source === "dham_own" && Number(b.qty)) || flows.some((f) => f.source === "dham_own");
+  const SHOWN: Source[] = [...(["external_central", "temple_store"] as Source[]), ...(hasUnknown ? (["unknown"] as Source[]) : []), ...(hasOwn ? (["dham_own"] as Source[]) : [])];
   const totals = SHOWN.map((s) => {
     const d = dmgBySource(s);
     return { s, d, qty: balance.filter((b) => b.source === s).reduce((a, b) => a + Number(b.qty), 0) + d };
@@ -102,16 +104,16 @@ export default async function SourcesPage({ searchParams }: { searchParams: Prom
   return (
     <>
       <PageHeader title="Stock Sources" crumbs={[{ label: "Home", href: "/dashboard" }, { label: "Stock", href: "/stock" }, { label: "Stock Sources" }]}
-        doHere={`Where the books ${dhamId == null ? "in all Dhams" : "of this Dham"} came from: External Central or Temple Store${hasUnknown ? ", or Unknown (stock from before sources were recorded)" : ""}.`}
+        doHere={`Where the books ${dhamId == null ? "in all Dhams" : "of this Dham"} came from: External Central, Temple Store or the Dham's own books${hasUnknown ? ", or Unknown (stock from before sources were recorded)" : ""}.`}
         next="Every movement keeps its source, oldest stock first. Devotees never see sources." />
       <div className="mb-4">
         <FilterBar action="/stock/sources" values={sp} dhams={u.role === "admin" ? dhams.map((d) => ({ value: d.id, label: d.name })) : undefined}
           extra={<label className="flex flex-col gap-1 text-xs font-semibold text-ink-500">Source
             <select name="source" defaultValue={sp.source ?? ""} className="field-input py-2.5 text-sm font-normal">
-              <option value="">All sources</option>{(hasUnknown || anyUnknown?.yes ? (["external_central", "temple_store", "unknown"] as Source[]) : SHOWN).map((k) => <option key={k} value={k}>{SOURCE_LABEL[k]}</option>)}
+              <option value="">All sources</option>{(hasUnknown || anyUnknown?.yes ? ([...new Set([...SHOWN, "unknown"])] as Source[]) : SHOWN).concat(hasOwn ? [] : ["dham_own"]).map((k) => <option key={k} value={k}>{SOURCE_LABEL[k]}</option>)}
             </select></label>} />
       </div>
-      <div className={`mb-4 grid gap-3 ${SHOWN.length === 3 ? "grid-cols-3" : "grid-cols-2"}`} data-testid="source-totals">
+      <div className={`mb-4 grid gap-3 ${SHOWN.length === 4 ? "grid-cols-2 lg:grid-cols-4" : SHOWN.length === 3 ? "grid-cols-3" : "grid-cols-2"}`} data-testid="source-totals">
         {totals.map((t) => <StatCard key={t.s} label={`Balance · ${SOURCE_LABEL[t.s]}`} value={num(t.qty)} hint={t.d ? `incl. ${num(t.d)} damaged` : undefined} />)}
       </div>
       <div className="grid gap-4">

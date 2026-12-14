@@ -15,6 +15,7 @@ export const DMG = (dhamId: number) => `damaged:${dhamId}`;
 /**
  * What a Dham can return at the end of a drive, per book, split by source (FIFO lots).
  * central = External + Unknown/legacy copies (they go back to Central); temple = Temple Store copies.
+ * A Dham's own books (dham_own) are never returned: they stay at the Dham.
  * free = copies on the shelf not reserved for a transfer or stall. If reservations cut into a source, Central is trimmed first.
  */
 export async function shelfForReturn(dhamId: number, exec: Exec = db): Promise<ShelfRow[]> {
@@ -27,13 +28,13 @@ export async function shelfForReturn(dhamId: number, exec: Exec = db): Promise<S
   for (const b of books) {
     const id = Number(b.id);
     const ls = lots.get(id) ?? [];
-    let central = ls.filter((l) => l.source !== "temple_store").reduce((a, l) => a + Math.max(l.qty, 0), 0);
+    let central = ls.filter((l) => l.source !== "temple_store" && l.source !== "dham_own").reduce((a, l) => a + Math.max(l.qty, 0), 0);
     let temple = ls.filter((l) => l.source === "temple_store").reduce((a, l) => a + Math.max(l.qty, 0), 0);
     const f = Math.max(free.get(id) ?? 0, 0);
     let over = central + temple - f;
     if (over > 0) { const c = Math.min(central, over); central -= c; over -= c; temple -= Math.min(temple, over); }
     const dl = dlots.get(id) ?? [];
-    const dCentral = dl.filter((l) => l.source !== "temple_store").reduce((a, l) => a + Math.max(l.qty, 0), 0);
+    const dCentral = dl.filter((l) => l.source !== "temple_store" && l.source !== "dham_own").reduce((a, l) => a + Math.max(l.qty, 0), 0);
     const dTemple = dl.filter((l) => l.source === "temple_store").reduce((a, l) => a + Math.max(l.qty, 0), 0);
     if (central + temple + dCentral + dTemple > 0 || f > 0) out.push({ bookId: id, title: b.title, language: b.language, free: f, central, temple, dCentral, dTemple });
   }
