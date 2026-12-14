@@ -6,7 +6,7 @@ export const maxDuration = 60;
 
 /**
  * Daily WhatsApp sales report trigger. Needs "Authorization: Bearer <CRON_SECRET>".
- * - Plain call (cron-job.org every 15 min; Vercel Cron nightly as backup): sends once a day,
+ * - Plain call (cron-job.org every 15 min; Vercel Cron daily ~9:30-10:30 AM IST): sends once a day,
  *   at or after the time set in the app. Extra calls do nothing.
  * - ?dry=1&date=YYYY-MM-DD: returns that day's messages without sending (for checking).
  */

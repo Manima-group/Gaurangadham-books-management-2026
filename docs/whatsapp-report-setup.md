@@ -83,7 +83,7 @@ Create a free cron-job.org job:
 - Advanced → Headers: `Authorization: Bearer <CRON_SECRET>`
 
 The endpoint sends **once per IST day**, at or after the time set in the app. Extra calls do nothing.
-`vercel.json` also has a nightly Vercel Cron (about 10:30–11:30 PM IST) as a backup, in case cron-job.org misses a day.
+`vercel.json` also has a daily Vercel Cron at 04:00 UTC (Vercel free plan: runs some time between 9:30 and 10:30 AM IST). On its own it is enough for a send time of 09:30 or earlier; cron-job.org is only needed to send at an exact other time.
 
 ## 5. In the app (Chakra Sevak / Admin → Setup → WhatsApp Daily Report)
 - **Add a person**: anyone in the people list with a phone number (Chakra Sevak, Sector Sevak or devotee).

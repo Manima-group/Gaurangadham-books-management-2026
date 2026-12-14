@@ -368,7 +368,7 @@ export async function sendDailyReports(date: string, opts: { dryRun?: boolean; o
 }
 
 /**
- * Called by the schedulers (cron-job.org every 15 min, Vercel once a night as backup).
+ * Called by the schedulers (cron-job.org every 15 min, Vercel once a day, ~9:30-10:30 AM IST).
  * Sends once per IST day, at or after the time the admin set. Safe to call any number of times.
  */
 export async function runScheduled(now = new Date()) {
