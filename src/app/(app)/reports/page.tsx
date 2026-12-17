@@ -77,7 +77,10 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
           ]}
         />
       </Card>
-      <div className="mb-4"><DownloadReport kind="reports" params={sp} /></div>
+      <div className="mb-4 flex flex-wrap items-center gap-2">
+        <DownloadReport kind="reports" params={sp} />
+        {u.role === "manager" && <Link href="/reports/add" className="btn-secondary btn-sm" data-testid="add-missed-sales">➕ Add missed sales for a devotee</Link>}
+      </div>
       {list.length === 0 ? (
         <EmptyState icon="📝" title={sp.status === "submitted" ? "No reports are waiting for review. 🙏" : "No reports found."}>
           {sp.status === "submitted" ? "When devotees submit their daily sales, they will appear here and you'll get a notification." : "Try changing the filters."}

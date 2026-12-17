@@ -59,6 +59,7 @@ export function SalesForm({
   userId,
   pastVenues,
   dhamName,
+  forDevotee,
 }: {
   books: B[];
   date: string;
@@ -71,13 +72,15 @@ export function SalesForm({
   pastVenues: string[];
   /** Set when this Dham sells at its own prices: shows what goes back and what is Dham extra. */
   dhamName?: string | null;
+  /** Sector Sevak adding a missed day for one of their devotees: that devotee's id. */
+  forDevotee?: string;
 }) {
   const [action] = useState(() =>
     offlineCapable(saveSalesReport, {
       kind: "sales",
       userId,
       label: (fd) => `Sales for ${new Date(String(fd.get("reportDate")) + "T00:00:00").toLocaleDateString("en-IN", { day: "numeric", month: "short" })}`,
-      link: (fd) => `/my/sales?date=${fd.get("reportDate")}`,
+      link: (fd) => `/my/sales?date=${fd.get("reportDate")}${fd.get("forDevotee") ? `&for=${fd.get("forDevotee")}` : ""}`,
     }),
   );
   const { state, onSubmit, pending } = useFormAction(action);
@@ -144,6 +147,7 @@ export function SalesForm({
       <form onSubmit={onSubmit} className="space-y-4" noValidate>
         <input type="hidden" name="reportDate" value={date} />
         <input type="hidden" name="venueCount" value={venues.length} />
+        {forDevotee && <input type="hidden" name="forDevotee" value={forDevotee} />}
         <datalist id="past-venues">{pastVenues.map((v) => <option key={v} value={v} />)}</datalist>
         <ActionMessage state={state} />
 
@@ -363,11 +367,11 @@ export function SalesForm({
             </SubmitButton>
           </div>
         </div>
-        <div className="flex justify-center">
+        {!forDevotee && <div className="flex justify-center">
           <SubmitButton name="intent" value="draft" variant="secondary" size="sm" pending="Saving…">
             Save without sending
           </SubmitButton>
-        </div>
+        </div>}
       </form>
     </PendingProvider>
   );

@@ -12,6 +12,7 @@ import { dhamManagers, logActivity, notify } from "@/lib/activity";
 import { H, holderStock, lockHolders, pendingReportedQty } from "@/lib/stock";
 import { deleteReportTx, holdsEnough, postReport, reverseMovements } from "@/lib/ledger";
 import { BACKDATE_DAYS, canAuthorEdit } from "@/lib/report-edit";
+import { mayHoldBooks } from "@/lib/access";
 import { findCampaign } from "@/lib/campaign";
 import { dhamPrices, effectivePrice } from "@/lib/dham-prices";
 import { addDays, fmtDate, inr, num, toPaise, todayIST } from "@/lib/format";
@@ -26,11 +27,23 @@ export async function saveSalesReport(_: ActionState, fd: FormData): Promise<Act
   if (!u.dhamId) return fail("You are not linked to a Dham yet.", "Please ask your Chakra Sevak to add you to a Dham.");
   const dhamId = u.dhamId;
   const intent = fd.get("intent") === "draft" ? "draft" : "submit";
+  // A Sector Sevak may add a missed day (any past date) for a devotee of their own Dham.
+  const forId = String(fd.get("forDevotee") || "");
+  let who = { id: u.id, name: u.name };
+  if (forId && forId !== u.id) {
+    if (u.role !== "manager") return fail("Only a Sector Sevak can add sales for another devotee.");
+    const [d] = await db.select().from(schema.user).where(eq(schema.user.id, forId));
+    if (!d || d.dhamId !== dhamId || d.role !== "devotee" || !mayHoldBooks(d))
+      return fail("This devotee can't be chosen.", "Only devotees of your Dham with Book Distribution turned on can have sales added.");
+    if (intent === "draft") return fail("Please press Send to save these sales.");
+    who = { id: d.id, name: d.name };
+  }
+  const forOther = who.id !== u.id;
   const date = String(fd.get("reportDate") || todayIST());
   const today = todayIST();
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || date > today)
     return fail("Please choose a valid date.", "You can't add sales for a future date.");
-  if (date < addDays(today, -BACKDATE_DAYS)) return fail(`This date is more than ${BACKDATE_DAYS} days ago.`, "Sales can only be added for recent days.");
+  if (!forOther && date < addDays(today, -BACKDATE_DAYS)) return fail(`This date is more than ${BACKDATE_DAYS} days ago.`, "Sales can only be added for recent days.");
 
   const [books, own] = await Promise.all([db.select().from(schema.book), dhamPrices(dhamId)]);
   const byId = new Map(books.map((b) => [b.id, b]));
@@ -81,11 +94,13 @@ export async function saveSalesReport(_: ActionState, fd: FormData): Promise<Act
   const remarks = String(fd.get("remarks") || "").trim() || null;
 
   const result = await db.transaction(async (tx) => {
-    await lockHolders(tx, [H.devotee(u.id)]);
+    await lockHolders(tx, [H.devotee(who.id)]);
     const [existing] = await tx
       .select()
       .from(schema.dailyReport)
-      .where(and(eq(schema.dailyReport.devoteeId, u.id), eq(schema.dailyReport.reportDate, date)));
+      .where(and(eq(schema.dailyReport.devoteeId, who.id), eq(schema.dailyReport.reportDate, date)));
+    if (forOther && existing && (existing.status === "submitted" || existing.status === "approved"))
+      return fail(`${who.name} already has sales for ${fmtDate(date)}.`, "Open that report from Daily Reports to review or correct it.");
     // Editing a sent report: allowed in the edit window; old stock movements are reversed first (same transaction).
     let before: Record<string, unknown> | null = null;
     if (existing && (existing.status === "submitted" || existing.status === "approved")) {
@@ -106,9 +121,9 @@ export async function saveSalesReport(_: ActionState, fd: FormData): Promise<Act
       }
     }
 
-    const hold = await holderStock(H.devotee(u.id), tx);
-    const pending = await pendingReportedQty(u.id, existing?.id, tx);
-    for (const [b, q] of await stallReservedFor(H.devotee(u.id), tx)) pending.set(b, (pending.get(b) ?? 0) + q);
+    const hold = await holderStock(H.devotee(who.id), tx);
+    const pending = await pendingReportedQty(who.id, existing?.id, tx);
+    for (const [b, q] of await stallReservedFor(H.devotee(who.id), tx)) pending.set(b, (pending.get(b) ?? 0) + q);
     const lineErrors: Record<string, string> = {};
     const totals = new Map<number, { sold: number; returned: number; damaged: number; opening: number }>();
     for (const bookId of bookIds) {
@@ -118,7 +133,7 @@ export async function saveSalesReport(_: ActionState, fd: FormData): Promise<Act
       const returned = readInt(`returned_${bookId}`);
       const damaged = readInt(`damaged_${bookId}`);
       if (sold + returned + damaged > opening)
-        lineErrors[`book_${bookId}`] = `You have only ${num(opening)} ${opening === 1 ? "copy" : "copies"} of ${byId.get(bookId)!.title}. All places together + returned + damaged can't be more.`;
+        lineErrors[`book_${bookId}`] = `${forOther ? `${who.name} has` : "You have"} only ${num(opening)} ${opening === 1 ? "copy" : "copies"} of ${byId.get(bookId)!.title}. All places together + returned + damaged can't be more.`;
       totals.set(bookId, { sold, returned, damaged, opening });
     }
     if (Object.keys(lineErrors).length)
@@ -145,10 +160,10 @@ export async function saveSalesReport(_: ActionState, fd: FormData): Promise<Act
     // An edit can't make collected money smaller than money already handed over.
     if (before) {
       const [m] = (await tx.execute(sql`select
-        (coalesce((select sum(collected_paise) from daily_report where devotee_id = ${u.id} and id <> ${existing!.id} and status in ('submitted','approved','changes_required')),0)
-         + ${stallCollectedBy(sql`${u.id}`)}
-         + coalesce((select sum(amount_paise) from lost_charge where devotee_id = ${u.id}),0))::bigint as other,
-        coalesce((select sum(amount_paise) from money_submission where devotee_id = ${u.id} and status <> 'disputed'),0)::bigint as given`)) as unknown as { other: number; given: number }[];
+        (coalesce((select sum(collected_paise) from daily_report where devotee_id = ${who.id} and id <> ${existing!.id} and status in ('submitted','approved','changes_required')),0)
+         + ${stallCollectedBy(sql`${who.id}`)}
+         + coalesce((select sum(amount_paise) from lost_charge where devotee_id = ${who.id}),0))::bigint as other,
+        coalesce((select sum(amount_paise) from money_submission where devotee_id = ${who.id} and status <> 'disputed'),0)::bigint as given`)) as unknown as { other: number; given: number }[];
       if (Number(m.other) + collectedPaise < Number(m.given))
         return fail("You have already handed over more money than this.", `Money collected can't be less than ${inr(Number(m.given) - Number(m.other))}.`, { collected: "Too low" });
     }
@@ -166,7 +181,7 @@ export async function saveSalesReport(_: ActionState, fd: FormData): Promise<Act
     const selfApprove = intent === "submit" && (u.role === "manager" || direct);
     const status = intent === "draft" ? "draft" : selfApprove ? "approved" : "submitted";
     const values = {
-      devoteeId: u.id,
+      devoteeId: who.id,
       dhamId,
       campaignId: campaign?.id ?? null,
       reportDate: date,
@@ -181,7 +196,7 @@ export async function saveSalesReport(_: ActionState, fd: FormData): Promise<Act
       submittedAt: status === "draft" ? null : new Date(),
       reviewedBy: selfApprove && !direct ? u.id : null,
       reviewedAt: selfApprove ? new Date() : null,
-      reviewNote: selfApprove ? (direct ? "Recorded directly (no Sevak check in this Dham)" : "Recorded by the Sector Sevak (own distribution)") : null,
+      reviewNote: forOther ? `Added by the Sector Sevak ${u.name} (missed day)` : selfApprove ? (direct ? "Recorded directly (no Sevak check in this Dham)" : "Recorded by the Sector Sevak (own distribution)") : null,
       updatedAt: new Date(),
       ...(before && existing ? { revision: existing.revision + 1 } : {}),
     };
@@ -231,6 +246,20 @@ export async function saveSalesReport(_: ActionState, fd: FormData): Promise<Act
   revalidatePath("/my/sales");
   revalidatePath("/my/books");
   revalidatePath("/dashboard");
+  revalidatePath("/reports");
+  if (forOther) {
+    await logActivity(u.id, `${u.name} added missed sales of ${who.name} for ${fmtDate(date)}: ${num(totalSold)} books at ${places} place${places === 1 ? "" : "s"}, ${inr(salesPaise)}`, {
+      dhamId,
+      entity: "report",
+      entityId: reportId,
+    });
+    await notify([who.id], `Your Sector Sevak added your sales for ${fmtDate(date)}`, `${num(totalSold)} books · ${inr(salesPaise)}`, `/my/sales?date=${date}`);
+    return ok(
+      `Sales of ${who.name} for ${fmtDate(date)} saved. 🙏`,
+      `${num(totalSold)} book${totalSold === 1 ? "" : "s"} at ${places} place${places === 1 ? "" : "s"}, worth ${inr(salesPaise)}. Approved, and ${who.name}'s stock is updated.`,
+      { label: "Back to Daily Reports", href: "/reports" },
+    );
+  }
   if (status === "draft") return ok("Saved on the server, not sent yet.", "Press “Send Today's Sales” when you're ready.");
   await logActivity(u.id, `${u.name} added sales for ${fmtDate(date)}: ${num(totalSold)} books at ${places} place${places === 1 ? "" : "s"}, ${inr(salesPaise)}`, {
     dhamId,

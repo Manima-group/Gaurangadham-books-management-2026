@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
+import { mayHoldBooks } from "@/lib/access";
 import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { requireUser } from "@/lib/session";
@@ -13,22 +15,39 @@ import { SalesForm, type VenueInit } from "./form";
 import { VenueBreakdown } from "@/components/venues";
 import { dhamPrices, effectivePrice } from "@/lib/dham-prices";
 
-export default async function SalesPage({ searchParams }: { searchParams: Promise<{ date?: string; edit?: string }> }) {
+export default async function SalesPage({ searchParams }: { searchParams: Promise<{ date?: string; edit?: string; for?: string }> }) {
   const u = await requireUser("devotee", "manager");
   const sp = await searchParams;
   const today = todayIST();
-  const date = sp.date && /^\d{4}-\d{2}-\d{2}$/.test(sp.date) && sp.date <= today && sp.date >= addDays(today, -BACKDATE_DAYS) ? sp.date : today;
+  // A Sector Sevak can add a missed day (any past date) for one of their own Dham's devotees.
+  if (sp.for === "" && u.role === "manager") redirect("/reports/add?missing=1");
+  let who = { id: u.id, name: u.name };
+  if (sp.for && sp.for !== u.id) {
+    if (u.role !== "manager") redirect("/my/sales");
+    const [d] = await db.select().from(schema.user).where(eq(schema.user.id, sp.for));
+    if (!d || d.dhamId !== u.dhamId || d.role !== "devotee" || !mayHoldBooks(d))
+      return (
+        <>
+          <PageHeader title="Add sales for a devotee" crumbs={[{ label: "Home", href: "/dashboard" }, { label: "Daily Reports", href: "/reports" }, { label: "Add sales" }]} />
+          <Alert tone="amber" title="This devotee can't be chosen">Only devotees of your Dham with Book Distribution turned on can have sales added. Go back to Daily Reports and choose another devotee.</Alert>
+        </>
+      );
+    who = { id: d.id, name: d.name };
+  }
+  const forOther = who.id !== u.id;
+  const minDate = forOther ? "2000-01-01" : addDays(today, -BACKDATE_DAYS);
+  const date = sp.date && /^\d{4}-\d{2}-\d{2}$/.test(sp.date) && sp.date <= today && sp.date >= minDate ? sp.date : today;
   const isToday = date === today;
 
   const [[report], books, past, own] = await Promise.all([
-    db.select().from(schema.dailyReport).where(and(eq(schema.dailyReport.devoteeId, u.id), eq(schema.dailyReport.reportDate, date))),
-    devoteeBooks(u.id),
+    db.select().from(schema.dailyReport).where(and(eq(schema.dailyReport.devoteeId, who.id), eq(schema.dailyReport.reportDate, date))),
+    devoteeBooks(who.id),
     // Places this person used before, most recent first — offered as suggestions
     db
       .select({ name: schema.dailyReportVenue.name, last: sql<string>`max(${schema.dailyReport.reportDate})` })
       .from(schema.dailyReportVenue)
       .innerJoin(schema.dailyReport, eq(schema.dailyReport.id, schema.dailyReportVenue.reportId))
-      .where(eq(schema.dailyReport.devoteeId, u.id))
+      .where(eq(schema.dailyReport.devoteeId, who.id))
       .groupBy(schema.dailyReportVenue.name)
       .orderBy(desc(sql`max(${schema.dailyReport.reportDate})`))
       .limit(20),
@@ -42,7 +61,7 @@ export default async function SalesPage({ searchParams }: { searchParams: Promis
     : [[], []];
   const sent = report && (report.status === "submitted" || report.status === "approved");
   let editable = false;
-  if (sent) {
+  if (sent && !forOther) {
     const [[d0], [closed]] = await Promise.all([
       db.select({ checks: schema.dham.sevakChecksSales }).from(schema.dham).where(eq(schema.dham.id, report.dhamId)),
       db.select({ id: schema.dailyClosing.id }).from(schema.dailyClosing).where(and(eq(schema.dailyClosing.dhamId, report.dhamId), eq(schema.dailyClosing.closingDate, date))),
@@ -54,7 +73,14 @@ export default async function SalesPage({ searchParams }: { searchParams: Promis
     ? new Map((await db.select().from(schema.book).where(inArray(schema.book.id, [...new Set(lines.map((l) => l.bookId))]))).map((b) => [b.id, `${b.title} (${b.language})`]))
     : new Map<number, string>();
 
-  const header = (
+  const header = forOther ? (
+    <PageHeader
+      title={`Sales of ${who.name} · ${fmtDate(date)}`}
+      crumbs={[{ label: "Home", href: "/dashboard" }, { label: "Daily Reports", href: "/reports" }, { label: "Add sales" }]}
+      doHere={`Add the places and books ${who.name} distributed on this day, and the money they collected.`}
+      next={`It is saved as approved: ${who.name}'s books and money update at once, and ${who.name} is told.`}
+    />
+  ) : (
     <PageHeader
       title={isToday ? "Today's Sales" : `Sales · ${fmtDate(date)}`}
       crumbs={[{ label: "Home", href: "/dashboard" }, { label: "Sales" }]}
@@ -64,20 +90,22 @@ export default async function SalesPage({ searchParams }: { searchParams: Promis
   );
   const otherDay = (
     <form className="flex flex-wrap items-end gap-2 text-sm" action="/my/sales">
+      {forOther && <input type="hidden" name="for" value={who.id} />}
       <label className="flex flex-col gap-1">
-        <span className="text-ink-500">Add for another day (last {BACKDATE_DAYS} days)</span>
-        <input type="date" name="date" defaultValue={date} min={addDays(today, -BACKDATE_DAYS)} max={today} className="field-input py-2" />
+        <span className="text-ink-500">{forOther ? `Add for another day of ${who.name}` : `Add for another day (last ${BACKDATE_DAYS} days)`}</span>
+        <input type="date" name="date" defaultValue={date} min={forOther ? undefined : minDate} max={today} className="field-input py-2" data-testid="other-day" />
       </label>
       <button className="btn-secondary btn-sm">Open</button>
     </form>
   );
 
+  const addedBySevak = !!report?.reviewNote?.startsWith("Added by the Sector Sevak");
   if (locked) {
     return (
       <>
         {header}
-        <Alert tone={report.status === "approved" ? "green" : "blue"} title={report.status === "approved" ? `Sales for ${fmtDate(date)} are approved ✅` : `Sales for ${fmtDate(date)} are sent 🙏`}>
-          {REPORT_STATUS[report.status].help}
+        <Alert tone={report.status === "approved" ? "green" : "blue"} title={forOther ? (addedBySevak ? `Sales of ${who.name} for ${fmtDate(date)} are saved ✅` : `${who.name} already has sales for ${fmtDate(date)}`) : report.status === "approved" ? `Sales for ${fmtDate(date)} are approved ✅` : `Sales for ${fmtDate(date)} are sent 🙏`}>
+          {forOther ? (addedBySevak ? `Approved. ${who.name}'s books and money are updated, and ${who.name} has been told.` : "Open the report to review or correct it, or choose another day below.") : REPORT_STATUS[report.status].help}
         </Alert>
         <Card className="mt-4" title={`${num(report.totalSold)} books · ${inr(report.salesPaise)}`} subtitle={`${venues.length || 1} place${venues.length === 1 ? "" : "s"}`} actions={<ReportStatus status={report.status} />}>
           <VenueBreakdown venues={venues} lines={lines} titles={titles} />
@@ -85,10 +113,12 @@ export default async function SalesPage({ searchParams }: { searchParams: Promis
           {report.remarks && <p className="mt-2 rounded-xl bg-stone-50 px-3 py-2 text-sm">“{report.remarks}”</p>}
         </Card>
         <div className="mt-4 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center [&>*]:min-w-0 [&>a]:px-2 max-sm:[&>a]:text-sm sm:[&>a]:px-5 [&>:first-child]:col-span-2 [&>div]:col-span-2 [&>div>button]:w-full sm:[&>div>button]:w-auto">
-          <Link href="/my/books" className="btn-primary">📚 See my books</Link>
-          <Link href="/my/money" className="btn-secondary">💰 Hand over money</Link>
+          {!forOther && <Link href="/my/books" className="btn-primary">📚 See my books</Link>}
+          {!forOther && <Link href="/my/money" className="btn-secondary">💰 Hand over money</Link>}
+          {forOther && <Link href="/reports/add" className="btn-primary" data-testid="add-another">➕ Add another missed day</Link>}
+          {forOther && <Link href={`/reports/${report.id}`} className="btn-secondary" data-testid="open-report">📄 Open this report</Link>}
           {editable && <Link href={`/my/sales?date=${date}&edit=1`} className="btn-secondary" data-testid="edit-report">✏️ Edit this report</Link>}
-          {(report.status === "submitted" || u.role === "manager") && (
+          {!forOther && (report.status === "submitted" || u.role === "manager") && (
             <DeleteButton action={deleteReport} id={report.id} label="Delete this report" confirm={report.status === "approved" ? "Delete? Stock goes back to you." : "Delete this report? You can add it again."} />
           )}
         </div>
@@ -136,7 +166,7 @@ export default async function SalesPage({ searchParams }: { searchParams: Promis
         </div>
       ) : null}
       {usable.length === 0 ? (
-        <EmptyState title="You have no books to sell right now.">
+        <EmptyState title={forOther ? `${who.name} has no books right now.` : "You have no books to sell right now."}>
           {books.length === 0 ? "Once your Sector Sevak gives you books, they will appear here." : "All your books are sold or waiting for review. Ask your Sector Sevak for more books."}
         </EmptyState>
       ) : (
@@ -150,11 +180,12 @@ export default async function SalesPage({ searchParams }: { searchParams: Promis
           initRemarks={report?.remarks ?? undefined}
           initPay={report?.paymentMode ? { mode: report.paymentMode, cash: report.cashPaise, upi: report.upiPaise } : undefined}
           userId={u.id}
+          forDevotee={forOther ? who.id : undefined}
           pastVenues={past.map((p) => p.name)}
           dhamName={own.map.size ? own.name : null}
         />
       )}
-      {report && report.status !== "approved" && (
+      {!forOther && report && report.status !== "approved" && (
         <div className="mt-4 flex justify-center">
           <DeleteButton action={deleteReport} id={report.id} label="Delete this day's report" confirm="Delete this report?" />
         </div>
