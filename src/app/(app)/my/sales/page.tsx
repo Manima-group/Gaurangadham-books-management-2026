@@ -5,7 +5,7 @@ import { requireUser } from "@/lib/session";
 import { devoteeBooks } from "@/lib/devotee";
 import { addDays, fmtDate, inr, num, todayIST } from "@/lib/format";
 import { REPORT_STATUS } from "@/lib/terms";
-import { canAuthorEdit } from "@/lib/report-edit";
+import { BACKDATE_DAYS, canAuthorEdit } from "@/lib/report-edit";
 import { Alert, Card, EmptyState, PageHeader, ReportStatus } from "@/components/ui";
 import { DeleteButton } from "@/components/delete";
 import { deleteReport } from "@/app/actions/reports";
@@ -17,7 +17,7 @@ export default async function SalesPage({ searchParams }: { searchParams: Promis
   const u = await requireUser("devotee", "manager");
   const sp = await searchParams;
   const today = todayIST();
-  const date = sp.date && /^\d{4}-\d{2}-\d{2}$/.test(sp.date) && sp.date <= today && sp.date >= addDays(today, -7) ? sp.date : today;
+  const date = sp.date && /^\d{4}-\d{2}-\d{2}$/.test(sp.date) && sp.date <= today && sp.date >= addDays(today, -BACKDATE_DAYS) ? sp.date : today;
   const isToday = date === today;
 
   const [[report], books, past, own] = await Promise.all([
@@ -65,8 +65,8 @@ export default async function SalesPage({ searchParams }: { searchParams: Promis
   const otherDay = (
     <form className="flex flex-wrap items-end gap-2 text-sm" action="/my/sales">
       <label className="flex flex-col gap-1">
-        <span className="text-ink-500">Add for another day (last 7 days)</span>
-        <input type="date" name="date" defaultValue={date} min={addDays(today, -7)} max={today} className="field-input py-2" />
+        <span className="text-ink-500">Add for another day (last {BACKDATE_DAYS} days)</span>
+        <input type="date" name="date" defaultValue={date} min={addDays(today, -BACKDATE_DAYS)} max={today} className="field-input py-2" />
       </label>
       <button className="btn-secondary btn-sm">Open</button>
     </form>

@@ -11,7 +11,7 @@ import { requireUser } from "@/lib/session";
 import { dhamManagers, logActivity, notify } from "@/lib/activity";
 import { H, holderStock, lockHolders, pendingReportedQty } from "@/lib/stock";
 import { deleteReportTx, holdsEnough, postReport, reverseMovements } from "@/lib/ledger";
-import { canAuthorEdit } from "@/lib/report-edit";
+import { BACKDATE_DAYS, canAuthorEdit } from "@/lib/report-edit";
 import { findCampaign } from "@/lib/campaign";
 import { dhamPrices, effectivePrice } from "@/lib/dham-prices";
 import { addDays, fmtDate, inr, num, toPaise, todayIST } from "@/lib/format";
@@ -30,7 +30,7 @@ export async function saveSalesReport(_: ActionState, fd: FormData): Promise<Act
   const today = todayIST();
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || date > today)
     return fail("Please choose a valid date.", "You can't add sales for a future date.");
-  if (date < addDays(today, -7)) return fail("This date is more than 7 days ago.", "Please ask your Sector Sevak to help with older days.");
+  if (date < addDays(today, -BACKDATE_DAYS)) return fail(`This date is more than ${BACKDATE_DAYS} days ago.`, "Sales can only be added for recent days.");
 
   const [books, own] = await Promise.all([db.select().from(schema.book), dhamPrices(dhamId)]);
   const byId = new Map(books.map((b) => [b.id, b]));

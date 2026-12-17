@@ -2,7 +2,7 @@
 
 Needs the app with demo data (Hyderabad Dham, devotee Govinda holding BG-EN and BG-TE) and a DB url:
   BASE_URL=http://localhost:3000 DATABASE_URL=postgres://... python3 e2e/dham_prices.py
-Optional SALE_DATE (YYYY-MM-DD, within the last 7 days, no report yet for the devotee).
+Optional SALE_DATE (YYYY-MM-DD, within the last 15 days, no report yet for the devotee).
 """
 import os, re, subprocess, sys
 from playwright.sync_api import sync_playwright
