@@ -93,6 +93,10 @@ export function SalesForm({
   const [cashPart, setCashPart] = useState(initPay?.mode === "split" && initPay.cash != null ? String(initPay.cash / 100) : "");
   const [upiPart, setUpiPart] = useState(initPay?.mode === "split" && initPay.upi != null ? String(initPay.upi / 100) : "");
   const [open, setOpen] = useState(0); // which place card is expanded
+  // "Dirty" = numbers typed that are not saved yet; the date bar asks before leaving the day.
+  const [typed, setTyped] = useState(false);
+  const [start] = useState(() => JSON.stringify([initVenues.length ? initVenues : [{ name: "", area: "", slot: "", sold: {} }], initDay]));
+  const dirty = typed || JSON.stringify([venues, day]) !== start;
   // Book search: rows that don't match are only hidden, so their numbers stay in the form.
   const [bq, setBq] = useState("");
   const canSearch = books.length > 6;
@@ -144,7 +148,13 @@ export function SalesForm({
 
   return (
     <PendingProvider pending={pending}>
-      <form onSubmit={onSubmit} className="space-y-4" noValidate>
+      <form
+        onSubmit={onSubmit}
+        className="space-y-4"
+        noValidate
+        data-dirty={dirty && state.status !== "success" ? "true" : "false"}
+        onInput={(e) => { if ((e.target as HTMLInputElement).name) setTyped(true); }}
+      >
         <input type="hidden" name="reportDate" value={date} />
         <input type="hidden" name="venueCount" value={venues.length} />
         {forDevotee && <input type="hidden" name="forDevotee" value={forDevotee} />}
