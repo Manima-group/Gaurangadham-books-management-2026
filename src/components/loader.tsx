@@ -43,7 +43,7 @@ export function PageSkeleton() {
         <Shimmer className="h-56" />
         <Shimmer className="h-40" />
       </div>
-      <div className="pointer-events-none absolute inset-x-0 top-24 flex justify-center">
+      <div className="pointer-events-none fixed inset-0 z-40 flex items-center justify-center">
         <div className="rounded-3xl bg-navy-900/95 px-9 py-6 shadow-lift ring-1 ring-white/10 backdrop-blur">
           <BookLoader />
         </div>

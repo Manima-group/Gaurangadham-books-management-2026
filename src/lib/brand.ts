@@ -6,10 +6,10 @@ export const PRABHUPADA_IMG = "/brand/prabhupada.webp";
 
 /**
  * Developer branding shown in the intro animation, login page and sidebar.
- * Logo files live in /public/brand/ (HD vector traced from the Manima logo).
+ * Logo files live in /public/brand/ (emblem cut from the Manima logo, Dec 2026 version).
  */
-export const MANIMA_LOGO = "/brand/manima-logo.svg"; // navy — for light backgrounds
-export const MANIMA_LOGO_LIGHT_SVG = "/brand/manima-logo-light.svg"; // ivory — for dark backgrounds
+export const MANIMA_LOGO = "/brand/manima-logo@2x.webp"; // navy — for light backgrounds
+export const MANIMA_LOGO_LIGHT_SVG = "/brand/manima-logo-light@2x.webp"; // ivory — for dark backgrounds
 export const MANIMA_LOGO_LIGHT = "/brand/manima-logo-light@2x.webp"; // intro face layer
 export const MANIMA_LOGO_DEPTH = "/brand/manima-logo-depth@2x.webp"; // intro 3D thickness layers
 export const MANIMA_NAME = "Manima AI-Tech Solutions";
