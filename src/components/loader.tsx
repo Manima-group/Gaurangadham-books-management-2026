@@ -1,8 +1,8 @@
-import { MANIMA_LOGO, MANIMA_NAME } from "@/lib/brand";
+import { MANIMA_LOGO_DEPTH, MANIMA_LOGO_LIGHT, MANIMA_NAME } from "@/lib/brand";
 
 const LAYERS = 6;
 
-/** The Manima emblem turning in 3D (stacked layers give it thickness) — shown while a page loads. */
+/** The glowing Manima emblem (same look as the intro) turning in 3D, on no background — shown while a page loads. */
 export function BookLoader({ label = "Loading…" }: { label?: string }) {
   return (
     <div className="flex flex-col items-center gap-3" role="status" aria-live="polite">
@@ -11,12 +11,12 @@ export function BookLoader({ label = "Loading…" }: { label?: string }) {
         <div className="logo3d-spin">
           {Array.from({ length: LAYERS }, (_, i) => (
             // eslint-disable-next-line @next/next/no-img-element
-            <img key={i} src={MANIMA_LOGO} alt="" className="logo3d-layer" style={{ transform: `translateZ(${-(i + 1) * 1.2}px)`, opacity: 0.45 - i * 0.05 }} />
+            <img key={i} src={MANIMA_LOGO_DEPTH} alt="" className="logo3d-layer" style={{ transform: `translateZ(${-(i + 1) * 1.4}px)`, opacity: 1 - i * 0.08 }} />
           ))}
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={MANIMA_LOGO} alt="" className="logo3d-layer logo3d-face" />
+          <img src={MANIMA_LOGO_LIGHT} alt="" className="logo3d-layer logo3d-face" />
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={MANIMA_LOGO} alt="" className="logo3d-layer logo3d-back" style={{ transform: `rotateY(180deg) translateZ(${LAYERS * 1.2 + 1}px)` }} />
+          <img src={MANIMA_LOGO_LIGHT} alt="" className="logo3d-layer logo3d-face logo3d-back" style={{ transform: `rotateY(180deg) translateZ(${LAYERS * 1.4 + 1}px)` }} />
         </div>
         <div className="logo3d-shadow" />
       </div>
@@ -44,9 +44,7 @@ export function PageSkeleton() {
         <Shimmer className="h-40" />
       </div>
       <div className="pointer-events-none fixed inset-0 z-40 flex items-center justify-center">
-        <div className="rounded-3xl bg-white/95 px-9 py-6 shadow-lift ring-1 ring-stone-200 backdrop-blur">
-          <BookLoader />
-        </div>
+        <BookLoader />
       </div>
     </div>
   );
