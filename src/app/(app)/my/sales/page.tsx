@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { mayHoldBooks } from "@/lib/access";
-import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, sql } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { requireUser } from "@/lib/session";
 import { devoteeBooks } from "@/lib/devotee";
@@ -12,6 +12,7 @@ import { Alert, Card, EmptyState, PageHeader, ReportStatus } from "@/components/
 import { DeleteButton } from "@/components/delete";
 import { deleteReport } from "@/app/actions/reports";
 import { SalesForm, type VenueInit } from "./form";
+import { DateBar, type DayState } from "./date-bar";
 import { VenueBreakdown } from "@/components/venues";
 import { dhamPrices, effectivePrice } from "@/lib/dham-prices";
 
@@ -39,7 +40,7 @@ export default async function SalesPage({ searchParams }: { searchParams: Promis
   const date = sp.date && /^\d{4}-\d{2}-\d{2}$/.test(sp.date) && sp.date <= today && sp.date >= minDate ? sp.date : today;
   const isToday = date === today;
 
-  const [[report], books, past, own] = await Promise.all([
+  const [[report], books, past, own, recent] = await Promise.all([
     db.select().from(schema.dailyReport).where(and(eq(schema.dailyReport.devoteeId, who.id), eq(schema.dailyReport.reportDate, date))),
     devoteeBooks(who.id),
     // Places this person used before, most recent first — offered as suggestions
@@ -52,6 +53,11 @@ export default async function SalesPage({ searchParams }: { searchParams: Promis
       .orderBy(desc(sql`max(${schema.dailyReport.reportDate})`))
       .limit(20),
     dhamPrices(u.dhamId),
+    // Report state of recent days, for the dots in the date bar
+    db
+      .select({ d: schema.dailyReport.reportDate, status: schema.dailyReport.status })
+      .from(schema.dailyReport)
+      .where(and(eq(schema.dailyReport.devoteeId, who.id), gte(schema.dailyReport.reportDate, addDays(today, -62)))),
   ]);
   const [lines, venues] = report
     ? await Promise.all([
@@ -88,15 +94,19 @@ export default async function SalesPage({ searchParams }: { searchParams: Promis
       next={u.role === "manager" ? "Your own sales are saved and your stock updates at once." : "Your Sector Sevak checks it. Money can be handed over any time."}
     />
   );
+  const dayStates: Record<string, DayState> = {};
+  for (const r of recent) dayStates[String(r.d)] = r.status === "approved" ? "approved" : r.status === "submitted" ? "sent" : "open";
   const otherDay = (
-    <form className="flex flex-wrap items-end gap-2 text-sm" action="/my/sales">
-      {forOther && <input type="hidden" name="for" value={who.id} />}
-      <label className="flex flex-col gap-1">
-        <span className="text-ink-500">{forOther ? `Add for another day of ${who.name}` : `Add for another day (last ${BACKDATE_DAYS} days)`}</span>
-        <input type="date" name="date" defaultValue={date} min={forOther ? undefined : minDate} max={today} className="field-input py-2" data-testid="other-day" />
-      </label>
-      <button className="btn-secondary btn-sm">Open</button>
-    </form>
+    <DateBar
+      date={date}
+      today={today}
+      minDate={minDate}
+      stripDays={BACKDATE_DAYS}
+      states={dayStates}
+      forDevotee={forOther ? who.id : undefined}
+      limitNote={forOther ? "Any past day" : `You can add the last ${BACKDATE_DAYS} days`}
+      olderNote={!forOther && u.role === "devotee" ? "Need an older day? Ask your Sector Sevak to add it for you." : undefined}
+    />
   );
 
   const addedBySevak = !!report?.reviewNote?.startsWith("Added by the Sector Sevak");
@@ -104,6 +114,7 @@ export default async function SalesPage({ searchParams }: { searchParams: Promis
     return (
       <>
         {header}
+        {otherDay}
         <Alert tone={report.status === "approved" ? "green" : "blue"} title={forOther ? (addedBySevak ? `Sales of ${who.name} for ${fmtDate(date)} are saved ✅` : `${who.name} already has sales for ${fmtDate(date)}`) : report.status === "approved" ? `Sales for ${fmtDate(date)} are approved ✅` : `Sales for ${fmtDate(date)} are sent 🙏`}>
           {forOther ? (addedBySevak ? `Approved. ${who.name}'s books and money are updated, and ${who.name} has been told.` : "Open the report to review or correct it, or choose another day below.") : REPORT_STATUS[report.status].help}
         </Alert>
@@ -122,7 +133,6 @@ export default async function SalesPage({ searchParams }: { searchParams: Promis
             <DeleteButton action={deleteReport} id={report.id} label="Delete this report" confirm={report.status === "approved" ? "Delete? Stock goes back to you." : "Delete this report? You can add it again."} />
           )}
         </div>
-        <div className="mt-6">{otherDay}</div>
       </>
     );
   }
@@ -150,6 +160,7 @@ export default async function SalesPage({ searchParams }: { searchParams: Promis
   return (
     <>
       {header}
+      {otherDay}
       {report?.status === "changes_required" || report?.status === "rejected" ? (
         <div className="mb-4">
           <Alert tone="amber" title={report.status === "rejected" ? "Your Sector Sevak rejected this report" : "Your Sector Sevak asked for changes"}>
@@ -190,7 +201,6 @@ export default async function SalesPage({ searchParams }: { searchParams: Promis
           <DeleteButton action={deleteReport} id={report.id} label="Delete this day's report" confirm="Delete this report?" />
         </div>
       )}
-      <div className="mt-8 border-t border-stone-200 pt-4">{otherDay}</div>
     </>
   );
 }

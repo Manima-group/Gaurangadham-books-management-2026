@@ -12,7 +12,7 @@ def check(name, ok, extra=""):
     global fails
     print(("PASS " if ok else "FAIL ") + name, extra if not ok else ""); fails += (not ok)
 with sync_playwright() as p:
-    b = p.chromium.launch()
+    b = p.chromium.launch(executable_path=os.environ.get("CHROME_PATH") or None)
     users = USERS if MODE == "on" else USERS[:1]
     for i, (ph, pw) in enumerate(users):
         rating = i + 1
