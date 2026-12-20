@@ -30,7 +30,7 @@ export function FilterBar({
   dates?: boolean;
   extra?: ReactNode;
 }) {
-  const otherKeys = ["dham", "drive", "devotee", "from", "to", "book", "kind"];
+  const otherKeys = ["dham", "drive", "devotee", "from", "to", "book", "kind", "by"];
   const activeCount = otherKeys.filter((k) => values[k]).length;
   const [open, setOpen] = useState(false);
   const hasOther = !!(dhams || drives || devotees || dates || extra);
