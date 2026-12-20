@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { after } from "next/server";
+import { cookies } from "next/headers";
 import { maybeCheckpoint } from "@/lib/stock";
 import { and, count, eq } from "drizzle-orm";
 import { requireSignedIn } from "@/lib/session";
@@ -24,6 +25,8 @@ import { PricesButton, PricesHost } from "@/components/price-list";
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const u = await requireSignedIn();
   const items = navFor(u);
+  // Folded or open side menu, saved in a cookie so the first paint is already right (no open-then-fold jump).
+  const menuFolded = (await cookies()).get("gb-sidebar")?.value === "compact";
   const [[{ unread }], [org], badges, [fb]] = await Promise.all([
     db
       .select({ unread: count() })
@@ -63,6 +66,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     <div className="app-shell min-h-dvh lg:grid">
       <DesktopSidebar
         items={items}
+        folded={menuFolded}
         brand={
           <Link href="/dashboard" className="flex min-w-0 items-center gap-2.5 px-1">
             <BrandMark size={40} />
@@ -118,7 +122,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         {u.readOnly && <><ReadOnlyBanner until={u.accessUntil ? fmtDate(u.accessUntil) : null} level={u.viewAs === "manager" ? `Sector Sevak view · ${u.dhamName ?? ""}` : u.viewAs === "devotee" ? `Devotee view · watching ${u.name}` : "Chakra Sevak view · all Dhams"} /><ReadOnlyGuard /></>}
         {!u.readOnly && <OfflineSync userId={u.id} role={u.role} />}
         {!u.readOnly && <PushSync publicKey={pushPublicKey()} userId={u.selfId} />}
-        <main className="mx-auto w-full max-w-[1240px] flex-1 animate-fade-up px-4 pb-[calc(6rem+env(safe-area-inset-bottom))] pt-4 sm:px-6 sm:pt-6 lg:px-8 lg:pb-12">
+        <main className="mx-auto w-full max-w-[1560px] flex-1 animate-fade-up px-4 pb-[calc(6rem+env(safe-area-inset-bottom))] pt-4 sm:px-6 sm:pt-6 lg:px-8 lg:pb-12">
           <NavLoader>{children}</NavLoader>
         </main>
       </div>

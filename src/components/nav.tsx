@@ -310,15 +310,26 @@ export function SideNav({ items, badges = {}, compact, logout, footer }: { items
   );
 }
 
-/** Desktop sidebar that can fold down to the section strip. The choice is remembered on this device. */
-export function DesktopSidebar({ items, brand, brandSmall, footer, logout, badges }: { items: NavItem[]; brand: React.ReactNode; brandSmall: React.ReactNode; footer: React.ReactNode; logout?: React.ReactNode; badges?: Badges }) {
-  const [compact, setCompact] = useState(false);
+/**
+ * Desktop sidebar that can fold down to the section strip. The choice is kept in a cookie that the server reads,
+ * so every page is drawn folded or open from the start and the page never jumps. Only the « » button changes it.
+ */
+export function DesktopSidebar({ items, brand, brandSmall, footer, logout, badges, folded = false }: { items: NavItem[]; brand: React.ReactNode; brandSmall: React.ReactNode; footer: React.ReactNode; logout?: React.ReactNode; badges?: Badges; folded?: boolean }) {
+  const [compact, setCompact] = useState(folded);
+  const save = (c: boolean) => {
+    document.cookie = `gb-sidebar=${c ? "compact" : "full"}; path=/; max-age=31536000; samesite=lax`;
+    try { localStorage.removeItem("gb-sidebar"); } catch {}
+  };
   useEffect(() => {
-    try { setCompact(localStorage.getItem("gb-sidebar") === "compact"); } catch {}
+    // One-time move of the old setting (kept in this browser only) into the cookie.
+    try {
+      const old = localStorage.getItem("gb-sidebar");
+      if (old && !document.cookie.includes("gb-sidebar=")) { const c = old === "compact"; setCompact(c); save(c); }
+    } catch {}
   }, []);
   const toggle = () => {
     setCompact((c) => {
-      try { localStorage.setItem("gb-sidebar", c ? "full" : "compact"); } catch {}
+      save(!c);
       return !c;
     });
   };
