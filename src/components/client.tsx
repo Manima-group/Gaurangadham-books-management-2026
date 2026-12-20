@@ -75,6 +75,11 @@ export function SubmitButton({
   const ctx = useContext(PendingCtx);
   const { pending: fsPending } = useFormStatus();
   const isPending = ctx || fsPending;
+  // Only the button that was tapped shows the spinner; any other button in the same form just waits, dimmed.
+  // (Pressing Enter also "clicks" the form's first button, so that one spins then.)
+  const [tapped, setTapped] = useState(false);
+  useEffect(() => { if (!isPending) setTapped(false); }, [isPending]);
+  const spinning = isPending && (tapped || !name); // a lone unnamed button may be submitted without a tap
   const panel = usePanel();
   const button = (
     <button
@@ -82,9 +87,11 @@ export function SubmitButton({
         name={name}
         value={value}
         disabled={isPending}
-        className={`btn-${variant} ${size === "sm" ? "btn-sm" : ""} ${className}`}
+        aria-busy={spinning || undefined}
+        onClick={() => setTapped(true)}
+        className={`btn-${variant} ${size === "sm" ? "btn-sm" : ""} ${spinning ? "disabled:opacity-100 disabled:cursor-wait" : ""} ${className}`}
       >
-        {isPending ? (
+        {spinning ? (
           <>
             <span className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" aria-hidden />
             {pending ?? "Please wait…"}
