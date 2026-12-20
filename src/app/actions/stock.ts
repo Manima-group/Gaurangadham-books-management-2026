@@ -313,17 +313,20 @@ export async function takeBack(_: ActionState, fd: FormData): Promise<ActionStat
 /* ---------------- Undo a book movement ---------------- */
 
 export async function undoMovement(_: ActionState, fd: FormData): Promise<ActionState> {
-  const u = await requireUser("admin", "manager");
+  const u = await requireApproved("admin", "manager", "devotee");
   const id = Number(fd.get("id"));
   const [m] = await db.select().from(schema.stockMovement).where(eq(schema.stockMovement.id, id));
   if (!m) return fail("This entry was not found.");
+  // A Central Store Sevak may undo their own receipt at the Central Store; other undos stay with Sevaks.
+  const ownCentral = u.isCentral && m.kind === "received" && m.toHolder === H.central && m.dhamId == null && m.createdBy === u.id;
+  if (u.role === "devotee" && !ownCentral) return fail("Only your own Central Store entries can be undone.");
   if (m.reversedBy) return fail("This was already undone.");
   if (m.kind === "correction") return fail("An undo can't be undone. Record the books again instead.");
   if (m.kind === "lost") return fail("Lost books can't be undone here.", "The devotee was already charged for them. Ask the Chakra Sevak.");
   if (m.kind === "damaged_return") return fail("This is part of an End of Drive return.", "It can't be undone here.");
   if (m.kind.startsWith("transfer_")) return fail("This is part of a Dham transfer.", "Transfers can't be undone here. Ask the other Dham to send the books back with a new transfer.");
   if (m.reportId) return fail("This came from a daily report.", "Delete that report instead — its stock is reversed with it.");
-  if (u.role === "manager" && m.dhamId !== u.dhamId) return fail("This belongs to another Dham.");
+  if (u.role === "manager" && m.dhamId !== u.dhamId && !ownCentral) return fail("This belongs to another Dham.");
   if (u.role === "manager" && m.kind === "assign_dham") return fail("Only the Chakra Sevak can undo books sent to a Dham.");
   if (m.reference?.startsWith("central:")) return fail("Central shipments can't be undone here.", "Use Books from Central (short copies go back to Central).");
   const err = await db.transaction((tx) => reverseMovements(tx, [id], u.id, `Undone by ${u.name}`));
