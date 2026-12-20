@@ -88,8 +88,8 @@ export default async function CentralPage() {
             </>
           ) : (
             <>
-              <Link className="btn-secondary btn-sm" href={`/stock/history?by=${encodeURIComponent(u.id)}`}>📒 My entries</Link>
-              <Link className="btn-secondary btn-sm" href="/stock/history">All Central Store entries</Link>
+              <Link className="btn-secondary btn-sm" href={`/stock/history?dham=central&by=${encodeURIComponent(u.id)}`}>📒 My entries (undo a wrong one here)</Link>
+              <Link className="btn-secondary btn-sm" href="/stock/history?dham=central">All Central Store entries</Link>
             </>
           )}
         </div>

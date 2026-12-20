@@ -26,7 +26,9 @@ export default async function HistoryPage({ searchParams }: { searchParams: Prom
   const sm = schema.stockMovement;
   const conds: SQL[] = [];
   // Central Store entries belong to no Dham (dham_id is empty).
-  if (centralOnly) conds.push(isNull(sm.dhamId));
+  // A Sector Sevak who is also a Central Store Sevak can switch to the Central Store's entries.
+  const managerCentral = u.role === "manager" && u.isCentral && sp.dham === "central";
+  if (centralOnly || managerCentral) conds.push(isNull(sm.dhamId));
   else if (u.role === "manager") conds.push(eq(sm.dhamId, u.dhamId!));
   else if (sp.dham === "central") conds.push(isNull(sm.dhamId));
   else if (sp.dham) conds.push(eq(sm.dhamId, Number(sp.dham)));
@@ -41,7 +43,7 @@ export default async function HistoryPage({ searchParams }: { searchParams: Prom
 
   const where = conds.length ? and(...conds) : undefined;
   // People who have entered movements here (same scope as the list, without the other filters).
-  const scope = centralOnly ? isNull(sm.dhamId) : u.role === "manager" ? eq(sm.dhamId, u.dhamId!) : undefined;
+  const scope = centralOnly || managerCentral ? isNull(sm.dhamId) : u.role === "manager" ? eq(sm.dhamId, u.dhamId!) : undefined;
   const [rows, [agg], books, dhams, enterers] = await Promise.all([
     db.select().from(sm).where(where).orderBy(desc(sm.movementDate), desc(sm.id)).limit(PAGE + 1).offset((page - 1) * PAGE),
     // Totals for the whole filter (all pages), so a tile that opens this list can be checked against it.
@@ -79,7 +81,11 @@ export default async function HistoryPage({ searchParams }: { searchParams: Prom
     h === "central" ? "Central Store" : h === "external" ? "Supplier" : h === "sold" ? "Sold to public" : h === "damaged" ? "Damaged / lost" :
     h.startsWith("dham:") ? `${dhamName.get(Number(h.slice(5))) ?? "Dham"} store` : h.startsWith("devotee:") ? name.get(h.slice(8)) ?? "Devotee" : h.startsWith("transit:") ? `On the way (transfer #${h.slice(8)})` : h;
   const more = rows.length > PAGE;
+  // A Central Store Sevak may undo their own wrong receipt at the Central Store (if the copies are still there).
+  const ownCentralReceipt = (r: (typeof rows)[number]) =>
+    u.isCentral && r.kind === "received" && r.toHolder === "central" && r.dhamId == null && r.createdBy === u.id && !r.reference?.startsWith("central:");
   const canUndo = (r: (typeof rows)[number]) =>
+    (!r.reversedBy && u.role !== "admin" && ownCentralReceipt(r)) ||
     !centralOnly && !r.reversedBy && r.kind !== "correction" && !r.kind.startsWith("transfer_") && !r.reportId && (u.role === "admin" || (r.dhamId === u.dhamId && r.kind !== "assign_dham"));
   const qs = (p: number) => "?" + new URLSearchParams({ ...Object.fromEntries(Object.entries(sp).filter(([, v]) => v)) as Record<string, string>, page: String(p) }).toString();
 
@@ -87,7 +93,7 @@ export default async function HistoryPage({ searchParams }: { searchParams: Prom
     <>
       <PageHeader
         title="Book Movement History"
-        crumbs={[{ label: "Home", href: "/dashboard" }, centralOnly ? { label: "Central Store", href: "/central" } : { label: "Book Stock", href: "/stock" }, { label: "Book Movement History" }]}
+        crumbs={[{ label: "Home", href: "/dashboard" }, centralOnly || managerCentral ? { label: "Central Store", href: "/central" } : { label: "Book Stock", href: "/stock" }, { label: "Book Movement History" }]}
         doHere="See every time books were received, given out, sold, returned or damaged. Made a mistake? Press Undo — a correction is added and both stay in the history."
         next="Use the filters to find a particular book, type of movement or date."
       />
@@ -95,7 +101,8 @@ export default async function HistoryPage({ searchParams }: { searchParams: Prom
         <FilterBar
           action="/stock/history"
           values={sp}
-          dhams={u.role === "admin" ? [{ value: "central", label: "Central Store only" }, ...dhams.map((d) => ({ value: d.id, label: d.name }))] : undefined}
+          dhams={u.role === "admin" ? [{ value: "central", label: "Central Store only" }, ...dhams.map((d) => ({ value: d.id, label: d.name }))]
+            : u.role === "manager" && u.isCentral ? [{ value: "central", label: "Central Store" }] : undefined}
           extra={
             <>
               <label className="flex flex-col gap-1 text-xs font-semibold text-ink-500">
@@ -129,7 +136,7 @@ export default async function HistoryPage({ searchParams }: { searchParams: Prom
           <p className="mb-3 text-sm text-ink-500" data-testid="history-total">
             <span className="font-semibold text-ink-800">{num(Number(agg?.qty ?? 0))} copies</span> in {num(Number(agg?.n ?? 0))} {Number(agg?.n) === 1 ? "entry" : "entries"}
             {byName ? ` · entered by ${byName}` : ""}
-            {sp.dham === "central" || centralOnly ? " · Central Store" : ""}
+            {(sp.dham === "central" && u.role !== "manager") || centralOnly || managerCentral ? " · Central Store" : ""}
             {sp.kind ? ` · ${sp.kind === "arrivals" ? "Arrived at a Dham" : MOVEMENT_LABEL[sp.kind as keyof typeof MOVEMENT_LABEL] ?? sp.kind}` : ""}
             {Number(agg?.n) > PAGE ? ` · page ${page}` : ""}
           </p>
