@@ -68,7 +68,7 @@ export default async function CentralPage() {
             <Paged as="ul" className="space-y-2 text-sm" testId="central-activity" pageSize={10} label="entries">
               {ships.map((x) => (
                 <li key={x.s.id} className="rounded-lg bg-stone-50 px-3 py-2">
-                  <p><b>{refC(x.s.id)}</b> → {x.dham} <Badge tone={SHIP[x.s.status][1]}>{SHIP[x.s.status][0]}</Badge></p>
+                  <p><Link href={`/central/batch/${x.s.id}`} className="font-bold underline decoration-stone-300 underline-offset-2 hover:decoration-brand-600">{refC(x.s.id)}</Link> → {x.dham} <Badge tone={SHIP[x.s.status][1]}>{SHIP[x.s.status][0]}</Badge></p>
                   <p className="text-xs text-ink-500">{x.lines.map((l) => `${l.l.qtySent} × ${l.title}`).join(", ")} · by {x.by} · {fmtDateTime(x.s.sentAt)}</p>
                 </li>
               ))}

@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Paged, PagedTable } from "@/components/paged";
 import { and, asc, desc, eq, gte, inArray, isNull, like, lte, sql, type SQL } from "drizzle-orm";
 import { redirect } from "next/navigation";
@@ -77,6 +78,21 @@ export default async function HistoryPage({ searchParams }: { searchParams: Prom
   const byWho = (id: string) => (id === u.id ? `${name.get(id) ?? "You"} (you)` : name.get(id) ?? "—");
   const byName = sp.by ? name.get(sp.by) : undefined;
   const dhamName = new Map(dhams.map((d) => [d.id, d.name]));
+  // Batches and transfers on the page: name the Dham and link to the batch / transfer itself.
+  const csIds = [...new Set(rows.flatMap((r) => [r.fromHolder, r.toHolder]).filter((h) => h.startsWith("transit:c")).map((h) => Number(h.slice(9))))];
+  const cs = csIds.length ? await db.select({ id: schema.centralShipment.id, dhamId: schema.centralShipment.dhamId }).from(schema.centralShipment).where(inArray(schema.centralShipment.id, csIds)) : [];
+  const csDham = new Map(cs.map((x) => [x.id, x.dhamId]));
+  const pad = (n: string) => n.padStart(5, "0");
+  const transitLink = (h: string): { label: string; href: string } | null =>
+    h.startsWith("transit:c") ? { label: `On the way to ${dhamName.get(csDham.get(Number(h.slice(9))) ?? 0) ?? "a Dham"} · batch CS-${pad(h.slice(9))}`, href: `/central/batch/${h.slice(9)}` }
+    : h.startsWith("transit:r") ? { label: `End-of-drive return RT-${pad(h.slice(9))}`, href: "/returns" }
+    : h.startsWith("transit:") ? { label: `On the way · Books Transfer #${h.slice(8)}`, href: `/transfers/${h.slice(8)}` }
+    : null;
+  const place = (h: string) => {
+    const t = transitLink(h);
+    return t ? <Link href={t.href} className="font-medium text-brand-700 underline decoration-brand-300 underline-offset-2 hover:decoration-brand-600">{t.label} ›</Link> : holder(h);
+  };
+  const noteOf = (r: (typeof rows)[number]) => [r.reference?.startsWith("central:") ? null : r.reference, r.note].filter(Boolean).join(" · ");
   const holder = (h: string) =>
     h === "central" ? "Central Store" : h === "external" ? "Supplier" : h === "sold" ? "Sold to public" : h === "damaged" ? "Damaged / lost" :
     h.startsWith("dham:") ? `${dhamName.get(Number(h.slice(5))) ?? "Dham"} store` : h.startsWith("devotee:") ? name.get(h.slice(8)) ?? "Devotee" : h.startsWith("transit:") ? `On the way (transfer #${h.slice(8)})` : h;
@@ -156,8 +172,8 @@ export default async function HistoryPage({ searchParams }: { searchParams: Prom
                   <p className="font-medium leading-snug">{bookName.get(r.bookId)}</p>
                   <p className="font-display text-lg font-extrabold tabular-nums">{num(r.qty)}</p>
                 </div>
-                <p className="text-sm text-ink-700">{holder(r.fromHolder)} → {holder(r.toHolder)}</p>
-                {(r.reference || r.note || r.reportId) && <p className="text-xs text-ink-500">{[r.reference, r.note].filter(Boolean).join(" · ") || "From daily report"}</p>}
+                <p className="text-sm text-ink-700">{place(r.fromHolder)} → {place(r.toHolder)}</p>
+                {(noteOf(r) || r.reportId) && <p className="text-xs text-ink-500">{noteOf(r) || "From daily report"}</p>}
                 <p className="text-xs text-ink-500">Entered by {byWho(r.createdBy)} · {fmtDateTime(r.createdAt)}</p>
                 {r.reversedBy && <Badge>Undone</Badge>}
                 {canUndo(r) && <div className="mt-2"><DeleteButton action={undoMovement} id={r.id} label="Undo" confirm={`Undo ${r.qty} × ${bookName.get(r.bookId) ?? "book"}?`} /></div>}
@@ -172,8 +188,8 @@ export default async function HistoryPage({ searchParams }: { searchParams: Prom
                       <td><Badge tone={TONE[r.kind]}>{MOVEMENT_LABEL[r.kind]}</Badge></td>
                       <td>{bookName.get(r.bookId)}</td>
                       <td className="text-right font-bold tabular-nums">{num(r.qty)}</td>
-                      <td className="text-ink-700">{holder(r.fromHolder)} → {holder(r.toHolder)}</td>
-                      <td className="text-ink-500">{[r.reference, r.note].filter(Boolean).join(" · ") || (r.reportId ? "From daily report" : "")}</td>
+                      <td className="text-ink-700">{place(r.fromHolder)} → {place(r.toHolder)}</td>
+                      <td className="text-ink-500">{noteOf(r) || (r.reportId ? "From daily report" : "")}</td>
                       <td className="text-ink-700">{byWho(r.createdBy)}<span className="block text-xs text-ink-500">{fmtDateTime(r.createdAt)}</span></td>
                       <td className="text-right">{r.reversedBy ? <Badge>Undone</Badge> : canUndo(r) ? <DeleteButton action={undoMovement} id={r.id} label="Undo" confirm="Undo this?" /> : null}</td>
                     </tr>
