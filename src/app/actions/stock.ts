@@ -10,10 +10,11 @@ import { logActivity, notify, dhamManagers, admins } from "@/lib/activity";
 import { H, holderStock, lockHolders, pendingReportedQty } from "@/lib/stock";
 import { findCampaign } from "@/lib/campaign";
 import { reverseMovements } from "@/lib/ledger";
+import { CENTRAL_FIX } from "@/lib/central-fix";
 import { availableFor } from "@/lib/transfers";
 import { mayHoldBooks } from "@/lib/access";
 import { createLot, insertMovements, SOURCE_LABEL } from "@/lib/lots";
-import { inr, num, todayIST } from "@/lib/format";
+import { fmtDate, inr, num, todayIST } from "@/lib/format";
 
 const dateField = z
   .string()
@@ -329,6 +330,16 @@ export async function undoMovement(_: ActionState, fd: FormData): Promise<Action
   if (err) return fail("This can't be undone.", err);
   const [b] = await db.select({ title: schema.book.title }).from(schema.book).where(eq(schema.book.id, m.bookId));
   await logActivity(u.id, `${u.name} undid: ${num(m.qty)} × ${b?.title ?? "book"} (${m.kind.replace("_", " ")}, ${m.movementDate})`, { dhamId: m.dhamId });
+  // Someone else's book receipt at the Central Store was wrong: caution them (notification + reminder on Receive Books).
+  if (m.kind === "received" && m.toHolder === H.central && m.dhamId == null && m.createdBy !== u.id) {
+    const [who] = await db.select({ id: schema.user.id, name: schema.user.name }).from(schema.user).where(eq(schema.user.id, m.createdBy));
+    const what = `${num(m.qty)} × ${b?.title ?? "book"} received on ${fmtDate(m.movementDate)}${m.reference ? ` (invoice ${m.reference})` : ""}`;
+    await logActivity(u.id, `${u.name} undid a wrong Central Store entry by ${who?.name ?? "someone"} — ${what}`, { entity: CENTRAL_FIX, entityId: m.createdBy });
+    if (who)
+      await notify([who.id], "⚠️ Please be careful: your Central Store entry was undone",
+        `${u.name} undid your entry of ${what} because it was wrong. Please enter it again correctly. Next time, check the book, the number of copies, the date and the invoice before you press Confirm.`,
+        "/stock/receive");
+  }
   revalidatePath("/stock");
   return ok("Undone.", `${num(m.qty)} × ${b?.title ?? "book"} moved back. Both entries stay in the history.`);
 }
