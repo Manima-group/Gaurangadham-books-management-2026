@@ -1,3 +1,6 @@
+import Link from "next/link";
+import { and, asc, eq } from "drizzle-orm";
+import { db, schema } from "@/db";
 import { Paged } from "@/components/paged";
 import { requireCentral } from "@/lib/session";
 import { activeDhams } from "@/lib/lookups";
@@ -10,7 +13,14 @@ const SHIP = { on_the_way: ["On the way", "amber"], received: ["Received", "gree
 
 export default async function CentralPage() {
   const u = await requireCentral();
-  const [books, dhams, reqs, ships] = await Promise.all([centralBooks(), activeDhams(), requests(), shipments()]);
+  const [books, dhams, reqs, ships, sevaks] = await Promise.all([
+    centralBooks(), activeDhams(), requests(), shipments(),
+    // Chakra Sevak: who works the Central Store, to open each one's entry history.
+    u.role === "admin"
+      ? db.select({ id: schema.user.id, name: schema.user.name }).from(schema.user)
+          .where(and(eq(schema.user.isCentralStoreSevak, true), eq(schema.user.isActive, true))).orderBy(asc(schema.user.name))
+      : Promise.resolve([]),
+  ]);
   const open = reqs.filter((x) => x.r.status === "requested" || x.r.status === "partly_sent");
   const total = books.reduce((a, b) => a + b.inCentral, 0);
   const dl = dhams.map((d) => ({ id: d.id, name: d.name }));
@@ -54,6 +64,25 @@ export default async function CentralPage() {
           )}
         </Card>
       </div>
+      <Card title="Entry history" subtitle="Every book entry made at the Central Store: who entered it, what and when" className="mt-4" id="entry-history">
+        <div className="flex flex-wrap gap-2">
+          {u.role === "admin" ? (
+            <>
+              <Link className="btn-secondary btn-sm" href="/stock/history?dham=central">📒 All Central Store entries</Link>
+              {sevaks.map((s) => (
+                <Link key={s.id} className="btn-secondary btn-sm" href={`/stock/history?by=${encodeURIComponent(s.id)}`}>👤 {s.name}&apos;s entries</Link>
+              ))}
+              <Link className="btn-secondary btn-sm" href="/activity?dham=central">🕘 Central activity (sent, declined, returns)</Link>
+            </>
+          ) : (
+            <>
+              <Link className="btn-secondary btn-sm" href={`/stock/history?by=${encodeURIComponent(u.id)}`}>📒 My entries</Link>
+              <Link className="btn-secondary btn-sm" href="/stock/history">All Central Store entries</Link>
+            </>
+          )}
+        </div>
+        {u.role === "admin" && sevaks.length === 0 && <p className="mt-2 text-xs text-ink-500">No one has the Central Store Sevak permission yet.</p>}
+      </Card>
       <p className="mt-4 text-xs text-ink-500">Receive new books into Central with Receive Books.</p>
     </>
   );

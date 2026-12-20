@@ -1,22 +1,30 @@
 import { Paged } from "@/components/paged";
-import { and, desc, eq, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, isNull, type SQL } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { requireUser } from "@/lib/session";
 import { allDhams } from "@/lib/lookups";
 import { fmtDateTime } from "@/lib/format";
 import { Card, EmptyState, PageHeader } from "@/components/ui";
 
-export default async function ActivityPage({ searchParams }: { searchParams: Promise<{ dham?: string; page?: string }> }) {
+export default async function ActivityPage({ searchParams }: { searchParams: Promise<{ dham?: string; by?: string; page?: string }> }) {
   const u = await requireUser("admin", "manager");
   const sp = await searchParams;
   const page = Math.max(1, Number(sp.page) || 1);
   const c: SQL[] = [];
   if (u.role === "manager") c.push(eq(schema.activityLog.dhamId, u.dhamId!));
+  // "central": organisation-level actions with no Dham (Central Store receipts, imports, ...).
+  else if (sp.dham === "central") c.push(isNull(schema.activityLog.dhamId));
   else if (sp.dham) c.push(eq(schema.activityLog.dhamId, Number(sp.dham)));
-  const [rows, dhams] = await Promise.all([
+  if (sp.by) c.push(eq(schema.activityLog.userId, sp.by));
+  const al = schema.activityLog;
+  const [rows, dhams, people] = await Promise.all([
     db.select().from(schema.activityLog).where(c.length ? and(...c) : undefined).orderBy(desc(schema.activityLog.createdAt)).limit(61).offset((page - 1) * 60),
     u.role === "admin" ? allDhams() : Promise.resolve([]),
+    // Everyone who has done something here, to see one person's actions (e.g. a Central Store Sevak).
+    db.selectDistinct({ id: schema.user.id, name: schema.user.name }).from(schema.user).innerJoin(al, eq(al.userId, schema.user.id))
+      .where(u.role === "manager" ? eq(al.dhamId, u.dhamId!) : undefined).orderBy(asc(schema.user.name)),
   ]);
+  const q = (p: number) => "?" + new URLSearchParams({ ...(sp.dham ? { dham: sp.dham } : {}), ...(sp.by ? { by: sp.by } : {}), page: String(p) }).toString();
   return (
     <>
       <PageHeader
@@ -24,15 +32,20 @@ export default async function ActivityPage({ searchParams }: { searchParams: Pro
         crumbs={[{ label: "Home", href: "/dashboard" }, { label: "Activity History" }]}
         doHere="See who did what and when. Every important action is recorded here and cannot be changed."
       />
-      {u.role === "admin" && (
-        <form className="mb-4 flex gap-2" action="/activity">
+      <form className="mb-4 flex flex-wrap gap-2" action="/activity">
+        {u.role === "admin" && (
           <select name="dham" defaultValue={sp.dham ?? ""} className="field-input max-w-xs py-2 text-sm" aria-label="Dham">
             <option value="">All Dhams and organisation-level</option>
+            <option value="central">Central Store and organisation-level only</option>
             {dhams.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
           </select>
-          <button className="btn-secondary btn-sm">Filter</button>
-        </form>
-      )}
+        )}
+        <select name="by" defaultValue={sp.by ?? ""} className="field-input max-w-xs py-2 text-sm" aria-label="Person">
+          <option value="">Everyone</option>
+          {people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+        </select>
+        <button className="btn-secondary btn-sm">Filter</button>
+      </form>
       <Card>
         {rows.length === 0 ? (
           <EmptyState icon="🕘" title="No activity yet.">Actions such as receiving books or approving reports will appear here.</EmptyState>
@@ -47,8 +60,8 @@ export default async function ActivityPage({ searchParams }: { searchParams: Pro
           </Paged>
         )}
         <div className="mt-4 flex justify-between">
-          {page > 1 ? <a className="btn-secondary btn-sm" href={`?page=${page - 1}${sp.dham ? `&dham=${sp.dham}` : ""}`}>← Newer</a> : <span />}
-          {rows.length > 60 && <a className="btn-secondary btn-sm" href={`?page=${page + 1}${sp.dham ? `&dham=${sp.dham}` : ""}`}>Older →</a>}
+          {page > 1 ? <a className="btn-secondary btn-sm" href={q(page - 1)}>← Newer</a> : <span />}
+          {rows.length > 60 && <a className="btn-secondary btn-sm" href={q(page + 1)}>Older →</a>}
         </div>
       </Card>
     </>
