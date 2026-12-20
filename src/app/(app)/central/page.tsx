@@ -5,7 +5,8 @@ import { Paged } from "@/components/paged";
 import { requireCentral } from "@/lib/session";
 import { activeDhams } from "@/lib/lookups";
 import { centralBooks, refC, refR, requests, shipments } from "@/lib/central";
-import { fmtDateTime, num } from "@/lib/format";
+import { fmtDateTime, inr, num } from "@/lib/format";
+import { centralSummary } from "@/lib/central-summary";
 import { Badge, Card, EmptyState, PageHeader, StatCard } from "@/components/ui";
 import { DeclineForm, SendForm } from "./forms";
 
@@ -13,23 +14,34 @@ const SHIP = { on_the_way: ["On the way", "amber"], received: ["Received", "gree
 
 export default async function CentralPage() {
   const u = await requireCentral();
-  const [books, dhams, reqs, ships, sevaks] = await Promise.all([
+  const [books, dhams, reqs, ships, sevaks, { total: t }] = await Promise.all([
     centralBooks(), activeDhams(), requests(), shipments(),
     // Chakra Sevak: who works the Central Store, to open each one's entry history.
     u.role === "admin"
       ? db.select({ id: schema.user.id, name: schema.user.name }).from(schema.user)
           .where(and(eq(schema.user.isCentralStoreSevak, true), eq(schema.user.isActive, true))).orderBy(asc(schema.user.name))
       : Promise.resolve([]),
+    centralSummary(),
   ]);
   const open = reqs.filter((x) => x.r.status === "requested" || x.r.status === "partly_sent");
-  const total = books.reduce((a, b) => a + b.inCentral, 0);
   const dl = dhams.map((d) => ({ id: d.id, name: d.name }));
   return (
     <>
       <PageHeader title="Central Store" crumbs={[{ label: "Home", href: "/dashboard" }, { label: "Central Store" }]}
         doHere="Books for all Dhams. Send what Dhams ask for, or send on your own." next="Books are “on the way” until the Dham's Sector Sevak confirms. No approval needed." />
-      <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
-        <StatCard label="Copies in Central" value={num(total)} href={u.role === "admin" ? "/stock#central" : undefined} hint={u.role === "admin" ? "Tap: book by book" : undefined} />
+      {/* Tap a number to see what makes it up. These four always add up (line below). */}
+      <div className="mb-3 grid grid-cols-2 gap-3 lg:grid-cols-4" data-testid="central-tiles">
+        <StatCard icon="📥" label="Received so far" value={num(t.received)} href="/central/received" hint={`${inr(t.receivedValue)} · Tap: what came in`} />
+        <StatCard icon="📦" label="Left in Central" value={num(t.left)} tone="green" href="/central/stock" hint={`${inr(t.leftValue)} · Tap: book by book`} />
+        <StatCard icon="🚚" label="Sent to Dhams" value={num(t.sent)} href="/central/dhams" hint={`${inr(t.sentValue)} · Tap: to which Dham`} />
+        <StatCard icon="↩️" label="Returned to Central" value={num(t.returned)} href="/central/dhams?kind=returned" hint={`${inr(t.returnedValue)} · Tap: from which Dham`} />
+      </div>
+      <p className="mb-4 rounded-xl bg-stone-100 px-3 py-2 text-sm text-ink-700" data-testid="central-sum">
+        🧮 <b>{num(t.received)}</b> received − <b>{num(t.sent)}</b> sent to Dhams + <b>{num(t.returned)}</b> returned
+        {t.other ? <> {t.other > 0 ? "+" : "−"} <b>{num(Math.abs(t.other))}</b> other</> : null} = <b>{num(t.left)}</b> left in Central
+        <span className="text-ink-500"> · values at today&apos;s book prices</span>
+      </p>
+      <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatCard label="Requests waiting" value={num(open.length)} tone={open.length ? "amber" : undefined} href="#requests" hint="Tap: send or decline" />
         <StatCard label="Batches on the way" value={num(ships.filter((x) => x.s.status === "on_the_way").length)} tone="amber" href="/availability/on-the-way" hint="Tap: books, Dham, date, who confirms" />
       </div>
