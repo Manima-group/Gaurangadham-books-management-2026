@@ -11,7 +11,7 @@ import { BottomNav, DesktopSidebar, MobileMenu } from "@/components/nav";
 import { FeedbackHost, LogoutButton } from "@/components/feedback";
 import { APP_VERSION } from "@/lib/version";
 import { googleReviewUrl } from "@/lib/google-review";
-import { APP_NAME, APP_TAGLINE, MANIMA_LOGO_LIGHT_SVG, MANIMA_NAME, MANIMA_URL } from "@/lib/brand";
+import { APP_NAME, APP_TAGLINE, MANIMA_LOGO, MANIMA_NAME, MANIMA_URL } from "@/lib/brand";
 import { BrandMark } from "@/components/brandmark";
 import { OfflineSync } from "@/components/pwa";
 import { PushSync } from "@/components/push";
@@ -39,31 +39,22 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   after(() => maybeCheckpoint().catch(() => {}));
   const place = u.role === "admin" ? "All Dhams" : u.dhamName ?? "No Dham assigned";
 
-  const account = (
-    <div className="mt-4 space-y-0.5 border-t border-stone-200 pt-3">
-      <Link href="/account" className="block rounded-xl px-3 py-2 text-sm font-medium text-ink-700 transition hover:bg-stone-50 hover:text-ink-900 active:bg-stone-100">
-        🔑 My Account &amp; Password
-      </Link>
-      <Link href="/welcome?again=1" className="block rounded-xl px-3 py-2 text-sm font-medium text-ink-700 transition hover:bg-stone-50 hover:text-ink-900 active:bg-stone-100">
-        🧭 Show the guided tour again
-      </Link>
-      <LogoutButton feedbackDue={feedbackDue} />
-    </div>
-  );
+  // Account pages live in the menu's "Me" section; Log out is its own button at the bottom of the menu.
+  const logout = <LogoutButton feedbackDue={feedbackDue} icon />;
 
   const credit = (
-    <a href={MANIMA_URL} target="_blank" rel="noopener noreferrer" className="mt-3 flex items-center gap-2.5 rounded-xl bg-navy-900 px-3 py-2.5 transition hover:bg-navy-800">
+    <a href={MANIMA_URL} target="_blank" rel="noopener noreferrer" data-testid="menu-footer" className="flex items-center gap-2 rounded-xl border border-stone-200 bg-stone-50 px-2.5 py-1.5 transition hover:border-stone-300 hover:bg-white">
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={MANIMA_LOGO_LIGHT_SVG} alt="" className="h-9 w-12 shrink-0 object-contain drop-shadow-[0_0_6px_rgb(253_177_116/0.45)]" />
-      <span className="leading-tight">
-        <span className="block text-[10px] uppercase tracking-[0.18em] text-blue-200/60">Developed by</span>
-        <span className="block text-xs font-semibold text-white/90">{MANIMA_NAME}</span>
+      <img src={MANIMA_LOGO} alt="" className="h-7 w-9 shrink-0 object-contain opacity-90" />
+      <span className="min-w-0 leading-tight">
+        <span className="block text-[10px] uppercase tracking-[0.16em] text-ink-400">Developed by</span>
+        <span className="block text-xs font-semibold text-ink-700">{MANIMA_NAME}</span>
       </span>
     </a>
   );
   const version = (
-    <p className="mt-2 px-1 text-center text-[11px] text-ink-500 tabular-nums" data-testid="app-version" title="App version: tell this when asking for help">
-      App version {APP_VERSION}
+    <p className="mt-1.5 px-1 text-center text-[11px] text-ink-500 tabular-nums text-balance" data-testid="app-version" title="App version: tell this when asking for help">
+      App {APP_VERSION}
     </p>
   );
 
@@ -86,14 +77,15 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             <BrandMark size={36} />
           </Link>
         }
-        footer={<>{account}{credit}{version}</>}
+        footer={<>{credit}{version}</>}
+        logout={logout}
         badges={badges}
       />
 
       <div className="flex min-w-0 flex-col">
         <header className="sticky top-0 z-30 flex min-h-16 items-center justify-between gap-3 border-b border-stone-200/80 bg-white/90 px-3 py-2 backdrop-blur-md sm:px-6">
           <div className="flex min-w-0 items-center gap-3">
-            <MobileMenu items={items} badges={badges}>{account}{credit}{version}</MobileMenu>
+            <MobileMenu items={items} badges={badges} logout={logout} footer={<>{credit}{version}</>} />
             <span className="hidden shrink-0 min-[420px]:inline-flex lg:hidden"><BrandMark size={34} /></span>
             <div className="min-w-0">
               <p className="[overflow-wrap:anywhere] font-display text-[15px] font-bold text-ink-900">Hare Krishna, {u.selfName.split(" ")[0]} 🙏</p>
