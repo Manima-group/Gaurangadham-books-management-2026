@@ -10,7 +10,7 @@ const HELP: TourStep = {
   icon: "ⓘ",
   title: "Stuck? Tap Help on any page",
   body: "Every page has an ⓘ Help button next to its title. It says what the page is for and what to do next. You can see this tour again any time.",
-  path: ["☰ Menu", "🧭 Show the guided tour again"],
+  path: ["☰ Menu", "Me", "🧭 Show the guided tour again"],
 };
 
 const ADMIN: TourStep[] = [
@@ -32,7 +32,7 @@ const ADMIN: TourStep[] = [
   },
   {
     icon: "🏬", title: "Requests from Dhams (Central Store)", body: "Sector Sevaks can ask the Central Store for books. Their requests wait here.",
-    path: ["☰ Menu", "Central Store", "🏬 Central Store"], href: "/central",
+    path: ["☰ Menu", "Central", "🏬 Central Store"], href: "/central",
     how: ["Open a request under Requests from Dhams.", "Check the copies and tap Send to Dham.", "The Dham confirms when the books arrive."],
   },
   {
@@ -51,17 +51,17 @@ const MANAGER: TourStep[] = [
   { icon: "🙏", title: "Welcome, Sector Sevak", body: "You look after the books and money of your Dham. You only ever see your own Dham. Each step below shows exactly where to tap. On a phone, the menu is the ☰ button at the top left." },
   {
     icon: "📥", title: "Receive books at your Dham", body: "When books arrive at your Dham, record them. They are added to your Dham's stock.",
-    path: ["☰ Menu", "Books", "📦 Book Stock", "📥 Receive Books"], href: "/stock/receive",
+    path: ["☰ Menu", "Stock", "📦 Book Stock", "📥 Receive Books"], href: "/stock/receive",
     how: ["Which book arrived? Choose the book.", "Type how many copies arrived.", "Check the date, then tap Confirm Receipt."],
   },
   {
     icon: "🚚", title: "Need more books? Ask the Central Store", body: "Request copies from the Central Store. You are told when they are sent.",
-    path: ["☰ Menu", "Books", "🚚 Books from Central"], href: "/central/request",
+    path: ["☰ Menu", "Stock", "🚚 Books from Central"], href: "/central/request",
     how: ["Type how many copies of each book you need.", "Tap Request from Central.", "When the books arrive, tap ✓ Confirm received."],
   },
   {
     icon: "🤲", title: "Give books to devotees", body: "Devotees see the books on their phone right away.",
-    path: ["☰ Menu", "Books", "🤲 Assign Books"], href: "/stock/assign-devotees",
+    path: ["☰ Menu", "Stock", "🤲 Assign Books"], href: "/stock/assign-devotees",
     how: ["Choose the devotee.", "Type how many copies of each book to give.", "Tap Confirm — Give to (devotee's name)."],
   },
   {
@@ -76,11 +76,11 @@ const MANAGER: TourStep[] = [
   },
   {
     icon: "⏳", title: "Who still has to report or pay?", body: "See who has not sent today's report and who still holds money. Tap 📞 to call them.",
-    path: ["☰ Menu", "Daily work", "⏳ Pending Submissions"], href: "/pending",
+    path: ["☰ Menu", "Today", "⏳ Pending Submissions"], href: "/pending",
   },
   {
     icon: "🔒", title: "End of the day: Daily Closing", body: "Check that books and money for the day match.",
-    path: ["☰ Menu", "Daily work", "🔒 Daily Closing"], href: "/closing",
+    path: ["☰ Menu", "Today", "🔒 Daily Closing"], href: "/closing",
   },
   HELP,
 ];
@@ -103,7 +103,7 @@ const DEVOTEE: TourStep[] = [
   },
   {
     icon: "🚚", title: "Books sent to you by another devotee", body: "When someone sends you books, you get a notification.",
-    path: ["☰ Menu", "🚚 Books Transfer"], href: "/transfers",
+    path: ["☰ Menu", "Books", "🚚 Books Transfer"], href: "/transfers",
     how: ["Open the transfer waiting for you.", "Tap ✓ Yes, I received (or 📥 Confirm received), or Not received."],
   },
   { icon: "🔔", title: "You'll be told what happens", body: "When your Sector Sevak approves your report or receives your money, you get a notification on the 🔔 bell at the top." },
@@ -125,17 +125,17 @@ const OUTREACH: TourStep[] = [
 const CENTRAL: TourStep[] = [
   {
     icon: "📥", title: "Central Store: receive books", body: "You look after the Central Store. Record every batch that arrives.",
-    path: ["☰ Menu", "Central Store", "📥 Receive into Central"], href: "/stock/receive",
+    path: ["☰ Menu", "Central", "📥 Receive into Central"], href: "/stock/receive",
     how: ["Which book arrived? Choose the book.", "Type how many copies arrived.", "Check the date, then tap Confirm Receipt."],
   },
   {
     icon: "🏬", title: "Central Store: send books to Dhams", body: "Sector Sevaks ask for books. Their requests wait on the Central Store page.",
-    path: ["☰ Menu", "Central Store", "🏬 Central Store"], href: "/central",
+    path: ["☰ Menu", "Central", "🏬 Central Store"], href: "/central",
     how: ["Open a request under Requests from Dhams and tap Send to Dham.", "Or use Send without a request: choose the Dham, type copies, tap Send to Dham."],
   },
   {
     icon: "📦", title: "Central Store: books coming back", body: "At the end of a drive, Dhams send books back.",
-    path: ["☰ Menu", "Central Store", "📦 Returns to Central"], href: "/returns",
+    path: ["☰ Menu", "Central", "📦 Returns to Central"], href: "/returns",
     how: ["Open the batch on its way to Central.", "Count the copies and tap ✓ Confirm received at Central."],
   },
 ];

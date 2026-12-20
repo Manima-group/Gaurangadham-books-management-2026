@@ -8,6 +8,7 @@ import { logoutAction } from "@/app/actions/auth";
 import { FEEDBACK_TAGS, MANIMA_INSTA, MANIMA_PHONE, MANIMA_TEL, RATING_WORD } from "@/lib/feedback";
 import { MANIMA_NAME, MANIMA_SITE, MANIMA_URL } from "@/lib/brand";
 import { PendingButton } from "./client";
+import { LineIcon } from "./nav";
 
 const EVENT = "gb:feedback-logout";
 
@@ -45,20 +46,33 @@ export function FeedbackHost({ due, loginCount, reviewUrl = null }: { due: boole
 }
 
 /** Log-out button: if feedback is still due, the popup comes first. */
-export function LogoutButton({ feedbackDue }: { feedbackDue: boolean }) {
+/** Log out. `icon`: the side menu's button (door + person walking out + arrow, small "Log out" under it). */
+export function LogoutButton({ feedbackDue, icon }: { feedbackDue: boolean; icon?: boolean }) {
   return (
     <form action={logoutAction} data-allow-ro>
       <PendingButton
-        pending="Logging out…"
+        pending={icon ? "…" : "Logging out…"}
         data-testid="logout"
+        title="Log out"
         onClick={(e) => {
           if (!feedbackDue) return;
           e.preventDefault();
           window.dispatchEvent(new Event(EVENT));
         }}
-        className="w-full rounded-xl px-3 py-2 text-left text-sm font-medium text-red-700 hover:bg-red-50"
+        className={
+          icon
+            ? "flex w-[60px] flex-col items-center justify-center gap-px rounded-xl border border-red-200 bg-red-50 px-0 pb-0.5 pt-[3px] text-red-700 transition hover:border-red-300 hover:bg-red-100 active:scale-95"
+            : "w-full rounded-xl px-3 py-2 text-left text-sm font-medium text-red-700 hover:bg-red-50"
+        }
       >
-        ⎋ Log out
+        {icon ? (
+          <>
+            <LineIcon name="logout" size={22} />
+            <span className="text-[11.5px] font-semibold leading-[1.15]">Log out</span>
+          </>
+        ) : (
+          "⎋ Log out"
+        )}
       </PendingButton>
     </form>
   );
