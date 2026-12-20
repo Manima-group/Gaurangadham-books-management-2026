@@ -79,15 +79,42 @@ export default async function HistoryPage({ searchParams }: { searchParams: Prom
   const byName = sp.by ? name.get(sp.by) : undefined;
   const dhamName = new Map(dhams.map((d) => [d.id, d.name]));
   // Batches and transfers on the page: name the Dham and link to the batch / transfer itself.
-  const csIds = [...new Set(rows.flatMap((r) => [r.fromHolder, r.toHolder]).filter((h) => h.startsWith("transit:c")).map((h) => Number(h.slice(9))))];
-  const cs = csIds.length ? await db.select({ id: schema.centralShipment.id, dhamId: schema.centralShipment.dhamId }).from(schema.centralShipment).where(inArray(schema.centralShipment.id, csIds)) : [];
-  const csDham = new Map(cs.map((x) => [x.id, x.dhamId]));
+  const transitIds = (pre: string) => [...new Set(rows.flatMap((r) => [r.fromHolder, r.toHolder]).filter((h) => h.startsWith(pre) && /^\d+$/.test(h.slice(pre.length))).map((h) => Number(h.slice(pre.length))))];
+  const [csIds, rtIds, dtIds] = [transitIds("transit:c"), transitIds("transit:r"), transitIds("transit:")];
+  const [cs, rt, dt] = await Promise.all([
+    csIds.length ? db.select({ id: schema.centralShipment.id, dhamId: schema.centralShipment.dhamId, status: schema.centralShipment.status }).from(schema.centralShipment).where(inArray(schema.centralShipment.id, csIds)) : [],
+    rtIds.length ? db.select({ id: schema.dhamReturn.id, status: schema.dhamReturn.status }).from(schema.dhamReturn).where(inArray(schema.dhamReturn.id, rtIds)) : [],
+    dtIds.length ? db.select({ id: schema.dhamTransfer.id, status: schema.dhamTransfer.status }).from(schema.dhamTransfer).where(inArray(schema.dhamTransfer.id, dtIds)) : [],
+  ]);
+  const csMap = new Map(cs.map((x) => [x.id, x]));
+  const rtMap = new Map(rt.map((x) => [x.id, x.status]));
+  const dtMap = new Map(dt.map((x) => [x.id, x.status]));
   const pad = (n: string) => n.padStart(5, "0");
-  const transitLink = (h: string): { label: string; href: string } | null =>
-    h.startsWith("transit:c") ? { label: `On the way to ${dhamName.get(csDham.get(Number(h.slice(9))) ?? 0) ?? "a Dham"} · batch CS-${pad(h.slice(9))}`, href: `/central/batch/${h.slice(9)}` }
-    : h.startsWith("transit:r") ? { label: `End-of-drive return RT-${pad(h.slice(9))}`, href: "/returns" }
-    : h.startsWith("transit:") ? { label: `On the way · Books Transfer #${h.slice(8)}`, href: `/transfers/${h.slice(8)}` }
-    : null;
+  /** Name a transit holder by what is true NOW: once the batch/transfer is confirmed, it no longer says "On the way". */
+  const transitLink = (h: string): { label: string; href: string } | null => {
+    if (h.startsWith("transit:c")) {
+      const b = csMap.get(Number(h.slice(9)));
+      const to = dhamName.get(b?.dhamId ?? 0) ?? "a Dham";
+      const ref = `batch CS-${pad(h.slice(9))}`;
+      const label = b?.status === "received" ? `Sent to ${to} · ${ref} · received ✓`
+        : b?.status === "partly_received" ? `Sent to ${to} · ${ref} · received with differences`
+        : `On the way to ${to} · ${ref}`;
+      return { label, href: `/central/batch/${h.slice(9)}` };
+    }
+    if (h.startsWith("transit:r")) {
+      const st = rtMap.get(Number(h.slice(9)));
+      return { label: `End-of-drive return RT-${pad(h.slice(9))}${st === "on_the_way" ? " · on the way" : st ? " · received ✓" : ""}`, href: "/returns" };
+    }
+    if (h.startsWith("transit:")) {
+      const st = dtMap.get(Number(h.slice(8)));
+      const n = h.slice(8);
+      const label = st === "received" || st === "completed" ? `Books Transfer #${n} · received ✓`
+        : st === "partially_received" || st === "disputed" ? `Books Transfer #${n} · received with differences`
+        : `On the way · Books Transfer #${n}`;
+      return { label, href: `/transfers/${n}` };
+    }
+    return null;
+  };
   const place = (h: string) => {
     const t = transitLink(h);
     return t ? <Link href={t.href} className="font-medium text-brand-700 underline decoration-brand-300 underline-offset-2 hover:decoration-brand-600">{t.label} ›</Link> : holder(h);
