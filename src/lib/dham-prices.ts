@@ -34,6 +34,8 @@ export type MoneySplit = {
   dhamExtra: number;
   /** Full price × copies of a Dham's own books sold: never owed to the temple. */
   ownBooks: number;
+  /** Official price × copies sold that came from a Temple Store send: goes to the Temple Store Sevak, not Central. */
+  toTemple: number;
 };
 
 /**
@@ -43,13 +45,22 @@ export type MoneySplit = {
  * Reports whose stock is not posted yet (waiting for Sevak approval) count as temple copies until approved.
  */
 async function ownSold(scope: { dhamId?: number | null }) {
+  return lotSold(scope, sql`lot.source = 'dham_own'`);
+}
+
+/** Copies sold that came from Temple Store sends (recorded by the Temple Store Sevak): their money goes to the Temple Store. */
+export async function templeStoreSold(scope: { dhamId?: number | null }) {
+  return lotSold(scope, sql`lot.temple_send_id is not null`);
+}
+
+async function lotSold(scope: { dhamId?: number | null }, lotCond: ReturnType<typeof sql>) {
   const rows = (await db.execute(sql`
     select r.dham_id as "dhamId", m.book_id as "bookId", lot.owner_dham_id as "ownerDhamId", od.name as owner,
       sum(m.qty)::int as qty,
       sum(m.qty * p.price)::bigint as sales,
       sum(m.qty * p.official)::bigint as official
     from stock_movement m
-    join stock_lot lot on lot.id = m.lot_id and lot.source = 'dham_own'
+    join stock_lot lot on lot.id = m.lot_id and ${lotCond}
     join daily_report r on r.id = m.report_id
     left join dham od on od.id = lot.owner_dham_id
     join lateral (
@@ -66,7 +77,7 @@ async function ownSold(scope: { dhamId?: number | null }) {
       sum(m.qty * p.price)::bigint as sales,
       sum(m.qty * p.official)::bigint as official
     from stock_movement m
-    join stock_lot lot on lot.id = m.lot_id and lot.source = 'dham_own'
+    join stock_lot lot on lot.id = m.lot_id and ${lotCond}
     join event_stall_day d on d.id = m.event_stall_day_id
     left join dham od on od.id = lot.owner_dham_id
     join lateral (
@@ -94,7 +105,7 @@ const SOLD_LINES = (dhamId?: number | null) => sql`(
  * Donations (collected above the price) stay in extra-money.ts.
  */
 export async function moneySplit(scope: { dhamId?: number | null }) {
-  const own = await ownSold(scope);
+  const [own, temple] = await Promise.all([ownSold(scope), templeStoreSold(scope)]);
   const rows = (await db.execute(sql`
     select x.dham_id as "dhamId", d.name as dham, coalesce(d.own_prices_allowed, false) as "ownPrices",
       coalesce(sum(x.sales), 0)::bigint as sales,
@@ -106,7 +117,9 @@ export async function moneySplit(scope: { dhamId?: number | null }) {
   const byDham = rows.map((r) => {
     const mine = own.filter((o) => o.dhamId === Number(r.dhamId));
     const ownBooks = mine.reduce((a, o) => a + o.sales, 0), ownOfficial = mine.reduce((a, o) => a + o.official, 0);
-    const sales = Number(r.sales), handBack = Number(r.handBack) - ownOfficial;
+    const tm = temple.filter((o) => o.dhamId === Number(r.dhamId));
+    const toTemple = tm.reduce((a, o) => a + o.official, 0);
+    const sales = Number(r.sales), handBack = Number(r.handBack) - ownOfficial - toTemple;
     // Own books sold here that belong to another Dham: that Dham's money (shown so it can be handed over).
     const others = new Map<number, { dhamId: number; dham: string; amount: number }>();
     for (const o of mine) if (o.ownerDhamId != null && o.ownerDhamId !== Number(r.dhamId)) {
@@ -114,15 +127,15 @@ export async function moneySplit(scope: { dhamId?: number | null }) {
       x.amount += o.sales;
       others.set(o.ownerDhamId, x);
     }
-    return { dhamId: r.dhamId, dham: r.dham ?? "—", ownPrices: !!r.ownPrices, sales, handBack, dhamExtra: sales - handBack - ownBooks, ownBooks, ownCopies: mine.reduce((a, o) => a + o.qty, 0), ownOfOthers: [...others.values()] };
+    return { dhamId: r.dhamId, dham: r.dham ?? "—", ownPrices: !!r.ownPrices, sales, handBack, dhamExtra: sales - handBack - toTemple - ownBooks, ownBooks, toTemple, templeCopies: tm.reduce((a, o) => a + o.qty, 0), ownCopies: mine.reduce((a, o) => a + o.qty, 0), ownOfOthers: [...others.values()] };
   });
-  const total: MoneySplit = byDham.reduce((a, r) => ({ sales: a.sales + r.sales, handBack: a.handBack + r.handBack, dhamExtra: a.dhamExtra + r.dhamExtra, ownBooks: a.ownBooks + r.ownBooks }), { sales: 0, handBack: 0, dhamExtra: 0, ownBooks: 0 });
+  const total: MoneySplit = byDham.reduce((a, r) => ({ sales: a.sales + r.sales, handBack: a.handBack + r.handBack, dhamExtra: a.dhamExtra + r.dhamExtra, ownBooks: a.ownBooks + r.ownBooks, toTemple: a.toTemple + r.toTemple }), { sales: 0, handBack: 0, dhamExtra: 0, ownBooks: 0, toTemple: 0 });
   return { total, byDham };
 }
 
 /** Book-wise: what each book owes back, for one Dham (Sector Sevak's Collected Money). */
 export async function moneySplitByBook(dhamId: number) {
-  const own = await ownSold({ dhamId });
+  const [own, temple] = await Promise.all([ownSold({ dhamId }), templeStoreSold({ dhamId })]);
   const rows = (await db.execute(sql`
     select b.id, b.title, b.language,
       sum(x.qty)::int as sold,
@@ -136,8 +149,10 @@ export async function moneySplitByBook(dhamId: number) {
   return rows.map((r) => {
     const mine = own.filter((o) => o.bookId === Number(r.id));
     const ownBooks = mine.reduce((a, o) => a + o.sales, 0), ownOfficial = mine.reduce((a, o) => a + o.official, 0);
-    const sales = Number(r.sales), handBack = Number(r.handBack) - ownOfficial;
-    return { ...r, sold: Number(r.sold), ownSold: mine.reduce((a, o) => a + o.qty, 0), sales, handBack, dhamExtra: sales - handBack - ownBooks, ownBooks };
+    const tm = temple.filter((o) => o.bookId === Number(r.id));
+    const toTemple = tm.reduce((a, o) => a + o.official, 0);
+    const sales = Number(r.sales), handBack = Number(r.handBack) - ownOfficial - toTemple;
+    return { ...r, sold: Number(r.sold), ownSold: mine.reduce((a, o) => a + o.qty, 0), templeSold: tm.reduce((a, o) => a + o.qty, 0), sales, handBack, dhamExtra: sales - handBack - toTemple - ownBooks, ownBooks, toTemple };
   });
 }
 

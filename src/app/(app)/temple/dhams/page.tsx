@@ -9,7 +9,9 @@ import { refTsd, SEND_STATUS, sendTotals, templeSends } from "@/lib/temple-send"
 import { Badge, Card, EmptyState, PageHeader, StatCard } from "@/components/ui";
 import { Paged } from "@/components/paged";
 import { withQuery } from "@/components/tabs";
-import { CancelSend, SendToDhamForm } from "../send-forms";
+import { CancelSend, ReturnConfirmForm, SendToDhamForm } from "../send-forms";
+import { and as dand, eq as deq, inArray } from "drizzle-orm";
+import { refRet } from "@/lib/returns";
 
 /** Temple Store → Dhams: the Temple Store Sevak (or Chakra Sevak) sends books to a Dham; its Sector Sevak accepts. */
 export default async function TempleDhamsPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
@@ -26,6 +28,10 @@ export default async function TempleDhamsPage({ searchParams }: { searchParams: 
     canSend ? db.select({ id: schema.book.id, title: schema.book.title, language: schema.book.language, price: schema.book.pricePaise }).from(schema.book).where(eq(schema.book.isActive, true)).orderBy(asc(schema.book.title), asc(schema.book.language)) : Promise.resolve([]),
   ]);
   const t = sendTotals(all);
+  const rets = await db.select({ r: schema.dhamReturn, dham: schema.dham.name }).from(schema.dhamReturn).innerJoin(schema.dham, deq(schema.dham.id, schema.dhamReturn.dhamId))
+    .where(dand(deq(schema.dhamReturn.target, "temple"), deq(schema.dhamReturn.status, "on_the_way")));
+  const retLines = rets.length ? await db.select({ l: schema.dhamReturnLine, title: schema.book.title, language: schema.book.language }).from(schema.dhamReturnLine)
+    .innerJoin(schema.book, deq(schema.book.id, schema.dhamReturnLine.bookId)).where(inArray(schema.dhamReturnLine.returnId, rets.map((x) => x.r.id))) : [];
   const list = status === "done" ? all.filter((x) => x.status === "received" || x.status === "partly_received") : status ? all.filter((x) => x.status === status) : all.filter((x) => x.status !== "cancelled");
   const q = (extra: Record<string, string | undefined>) => withQuery("/temple/dhams", { dham: sp.dham, ...extra });
   return (
@@ -37,6 +43,18 @@ export default async function TempleDhamsPage({ searchParams }: { searchParams: 
       {canSend && (
         <Card title="Send books to a Dham" className="mb-4" id="send">
           <SendToDhamForm dhams={dhams} books={books} today={todayIST()} />
+        </Card>
+      )}
+      {rets.length > 0 && (
+        <Card title={`Books given back by Dhams · ${rets.length} to confirm`} className="mb-4" id="returns">
+          <ul className="divide-y divide-stone-100">
+            {rets.map(({ r, dham }) => (
+              <li key={r.id} className="py-3" data-testid={`ret-${r.id}`}>
+                <p className="mb-2 font-semibold">{dham} <span className="text-sm font-normal text-ink-500">· {refRet(r.id)} · {fmtDate(new Date(r.sentAt.getTime() + 19800000).toISOString().slice(0, 10))}{r.note ? ` · ${r.note}` : ""}</span></p>
+                {!u.readOnly && <ReturnConfirmForm id={r.id} lines={retLines.filter((x) => x.l.returnId === r.id).map((x) => ({ bookId: x.l.bookId, title: x.title, language: x.language, sent: x.l.qtySent, damaged: x.l.qtySentDamaged }))} />}
+              </li>
+            ))}
+          </ul>
         </Card>
       )}
       <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4" data-testid="send-tiles">

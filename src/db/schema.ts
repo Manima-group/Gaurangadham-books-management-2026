@@ -1459,3 +1459,20 @@ export const templeSendLine = pgTable(
   },
   (t) => [index("tsl_send_idx").on(t.sendId)],
 );
+
+/** Money a Dham paid to the Temple Store Sevak for books from Temple Store sends. */
+export const templePayment = pgTable(
+  "temple_payment",
+  {
+    id: serial("id").primaryKey(),
+    dhamId: integer("dham_id").notNull(),
+    payDate: date("pay_date").notNull(),
+    cashPaise: integer("cash_paise").notNull().default(0),
+    upiPaise: integer("upi_paise").notNull().default(0),
+    upiRef: text("upi_ref"),
+    note: text("note"),
+    receivedBy: text("received_by").notNull(),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (t) => [index("tp_dham_idx").on(t.dhamId)],
+);

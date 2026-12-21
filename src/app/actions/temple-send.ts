@@ -8,7 +8,7 @@ import { requireApproved } from "@/lib/session";
 import { dhamManagers, logActivity, notify } from "@/lib/activity";
 import { H, lockHolders, lockKey } from "@/lib/stock";
 import { createLot, insertMovements } from "@/lib/lots";
-import { fmtDate, inr, num, todayIST } from "@/lib/format";
+import { fmtDate, inr, num, toPaise, todayIST } from "@/lib/format";
 import { templeSettings } from "@/lib/temple";
 import { refTsd } from "@/lib/temple-send";
 
@@ -132,4 +132,42 @@ export async function acceptTempleSend(_: ActionState, fd: FormData): Promise<Ac
   await notify([res.s.sentBy], `${refTsd(id)} accepted${res.diff ? " with differences" : " ✓"}`, res.diff ? (note ?? undefined) : `${num(res.got)} books added to the Dham.`, "/temple/dhams");
   refresh();
   return ok(`${num(res.got)} books added to your Dham ✓`, `Counted as Temple Store books, dated ${fmtDate(res.s.sendDate)}.`);
+}
+
+/** Temple Store Sevak: money a Dham paid for Temple Store books (cash and/or UPI). */
+export async function recordTemplePayment(_: ActionState, fd: FormData): Promise<ActionState> {
+  const u = await requireStore();
+  if (!u) return fail("Only the Temple Store Sevak can record payments.");
+  const dhamId = Number(fd.get("dhamId"));
+  const date = String(fd.get("date") || "").trim() || todayIST();
+  const cash = String(fd.get("cash") ?? "").trim() ? toPaise(String(fd.get("cash"))) : 0;
+  const upi = String(fd.get("upi") ?? "").trim() ? toPaise(String(fd.get("upi"))) : 0;
+  if (!dhamId) return fail("Choose the Dham.", undefined, { dhamId: "Choose" });
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || date > todayIST()) return fail("Choose a date up to today.", undefined, { date: "Not in the future" });
+  if (!Number.isFinite(cash) || cash < 0) return fail("Enter the cash amount in rupees.", undefined, { cash: "e.g. 500" });
+  if (!Number.isFinite(upi) || upi < 0) return fail("Enter the UPI amount in rupees.", undefined, { upi: "e.g. 500" });
+  if (cash + upi <= 0) return fail("Enter the amount received.", undefined, { cash: "Cash or UPI" });
+  const upiRef = String(fd.get("upiRef") || "").trim().slice(0, 60) || null;
+  const note = String(fd.get("note") || "").trim().slice(0, 300) || null;
+  const [d] = await db.select({ name: schema.dham.name }).from(schema.dham).where(eq(schema.dham.id, dhamId));
+  if (!d) return fail("Dham not found.");
+  await db.insert(schema.templePayment).values({ dhamId, payDate: date, cashPaise: cash, upiPaise: upi, upiRef, note, receivedBy: u.id });
+  await logActivity(u.id, `${u.name} received ${inr(cash + upi)} from ${d.name} for Temple Store books`, { dhamId });
+  await notify(await dhamManagers(dhamId), `Temple Store received ${inr(cash + upi)} ✓`, `Payment for Temple Store books, ${fmtDate(date)}.`, "/temple/from-store");
+  refresh();
+  revalidatePath("/temple/accounts");
+  return ok(`${inr(cash + upi)} from ${d.name} recorded ✓`);
+}
+
+/** Temple Store Sevak: remove a payment typed by mistake. */
+export async function deleteTemplePayment(_: ActionState, fd: FormData): Promise<ActionState> {
+  const u = await requireStore();
+  if (!u) return fail("Only the Temple Store Sevak can do this.");
+  const id = Number(fd.get("id"));
+  const [p] = await db.delete(schema.templePayment).where(eq(schema.templePayment.id, id)).returning();
+  if (!p) return fail("Already removed.");
+  await logActivity(u.id, `${u.name} removed a Temple Store payment of ${inr(p.cashPaise + p.upiPaise)} (${fmtDate(p.payDate)})`, { dhamId: p.dhamId });
+  refresh();
+  revalidatePath("/temple/accounts");
+  return ok("Payment removed.");
 }

@@ -46,8 +46,8 @@ export function filterLines(lines: ReturnLine[], view?: ReturnView | null, dhamI
 const dmgNote = (l: ReturnLine) => (Number(l.sentDamaged) ? ` · +${l.sentDamaged} damaged` : "");
 export const statusText = (l: ReturnLine) => baseStatus(l) + dmgNote(l);
 const baseStatus = (l: ReturnLine) =>
-  l.target === "temple" ? "Given back"
-  : l.status === "on_the_way" ? "On the way"
+  l.target === "temple" && l.status === "recorded" ? "Given back"
+  : l.status === "on_the_way" ? (l.target === "temple" ? "On the way to Temple Store" : "On the way")
   : l.status === "partly_received" ? [`${l.received} ok`, l.damaged ? `${l.damaged} damaged` : "", l.short ? `${l.short} short` : ""].filter(Boolean).join(" · ")
   : "Received";
 
@@ -71,7 +71,7 @@ export async function returnsExport(u: AppUser, q: Record<string, string>): Prom
       rows: lines.map((l) => ({
         ...l, ref: refRet(l.returnId), book: `${l.title}${l.language ? ` (${l.language})` : ""}`,
         source: l.target === "central" ? "External" : "Temple Store", to: l.target === "central" ? "Central" : "Temple", status: statusText(l),
-        received: l.target === "temple" ? l.sent : l.received,
+        received: l.target === "temple" && l.status === "recorded" ? l.sent : l.received,
       })),
     }],
   };
