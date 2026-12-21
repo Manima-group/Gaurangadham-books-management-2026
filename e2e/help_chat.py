@@ -211,6 +211,18 @@ def main():
                 ask(pg, "dhams not reported", "Dhams with no report yet")
                 ask(pg, "how many left in central", "Left in Central")
                 shot(pg, f"10-chakra-live-{form}", sheet=form == "desktop")
+                # bug 2026-12-21: "Sales" answered Notifications; no suggestions while typing
+                pg.fill("input[aria-label='Type your question']", "sal")
+                check(pg.locator("[role=listbox] [role=option]:has-text(\"Today's sales in all Dhams\")").count() == 1, f"Chakra {form}: typing 'sal' suggests today's sales")
+                shot(pg, f"12-chakra-suggestions-{form}", sheet=form == "desktop")
+                pg.fill("input[aria-label='Type your question']", "")
+                before = pg.locator("section[role=dialog] a:has-text('Open Notifications')").count()
+                ask(pg, "Sales", "Today's sales in all Dhams")
+                check(pg.locator("section[role=dialog] a:has-text('Open Notifications')").count() == before, f"Chakra {form}: 'Sales' does not answer Notifications")
+                pg.locator("section[role=dialog] button:has-text(\"Today's sales in all Dhams\")").last.click()
+                pg.get_by_text("All Dhams today").last.wait_for(timeout=8000)
+                ask(pg, "are you able to understand my questions", "I answer questions about this app")
+                shot(pg, f"13-chakra-sales-{form}", sheet=form == "desktop")
             for k in ("books", "waiting", "contacts"):
                 check(api(pg, f"/api/help?live={k}")["status"] == 403, f"chakra live {k} refused")
             pg.goto(BASE + "/help-insights")

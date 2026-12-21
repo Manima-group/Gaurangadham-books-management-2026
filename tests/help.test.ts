@@ -83,6 +83,89 @@ expect(chk, "dhams not reported", "norep-live");
 expect(chk, "whatsapp report time", "wa-report");
 expect(con, "how many contacts", "contacts-live");
 ok(match(buildIndex(topicsFor(dev)), "xyz flibber").length === 0, "nonsense matches nothing");
+/* --- real phrasings (bug 2026-12-21: "Sales" answered Notifications, a question about the help answered Help insights) --- */
+const never = (u: AppUser, q: string, id: string) => {
+  const m = match(buildIndex(topicsFor(u)), q);
+  ok(!m.some((x) => x.t.id === id), `"${q}" must not offer ${id} (got ${m.map((x) => x.t.id).join(",")})`);
+};
+for (const u of [dev, sec, chk, cenDev]) for (const q of ["Sales", "sales", "sale", "sell", "sold", "sales report", "dham sales", "sell book"]) never(u, q, "notif");
+for (const q of ["bell", "notification", "notifications", "notfication", "turn on alerts", "popup not coming"]) expect(dev, q, "notif");
+for (const u of [dev, sec, chk, con]) for (const q of ["are you able to understand my questions", "hi", "hello", "hare krishna", "who are you", "can you help", "help"]) expect(u, q, "about-bot");
+never(chk, "are you able to understand my questions", "insights");
+expect(chk, "help insights", "insights");
+expect(chk, "what are people asking", "insights");
+never(sec, "help me enter sales", "about-bot");
+never(dev, "help me enter sales", "about-bot");
+expect(dev, "help me enter sales", "sales-enter");
+// Chakra Sevak: one word should land on something useful
+expect(chk, "Sales", "today-all-live");
+expect(chk, "today sales", "today-all-live");
+expect(chk, "how many books sold", "today-all-live");
+expect(chk, "sold books today", "today-all-live");
+expect(chk, "sales this week", "top-live");
+expect(chk, "money", "chk-money");
+expect(chk, "my mony", "chk-money");
+expect(chk, "stock", "chk-stock");
+expect(chk, "books", "chk-books");
+expect(chk, "change book price", "chk-books");
+expect(chk, "reports", "chk-reports");
+expect(chk, "devotees", "chk-people");
+expect(chk, "find devotee", "chk-people");
+expect(chk, "where is gita available", "chk-avail");
+expect(chk, "sankalp target", "chk-sankalp");
+expect(chk, "who changed", "chk-activity");
+expect(chk, "central stock left", "left-live");
+expect(chk, "new registrations", "regs-live");
+// Sector Sevak
+expect(sec, "Sales", "dham-live");
+expect(sec, "today sales", "dham-live");
+expect(sec, "how many books sold", "dham-live");
+expect(sec, "stock", "sec-stock");
+expect(sec, "money", "sec-money");
+expect(sec, "reports", "approve");
+expect(sec, "approve report", "approve");
+// Devotee
+expect(dev, "Sales", "sales-enter");
+expect(dev, "sale", "sales-enter");
+expect(dev, "entr sales", "sales-enter");
+expect(dev, "sell book", "sales-enter");
+expect(dev, "today sales", "sales-enter");
+expect(dev, "how many books sold", "week-live");
+expect(dev, "money", "due-live");
+expect(dev, "my mony", "due-live");
+expect(dev, "stock", "books-live");
+expect(dev, "my books", "books-live");
+expect(dev, "password", "login");
+expect(dev, "pasword", "login");
+
+/* --- every topic can be found by typing its own title --- */
+for (const u of [dev, sec, chk, con, cenDev]) {
+  const ix2 = buildIndex(topicsFor(u));
+  for (const t of topicsFor(u)) {
+    const d = decide(match(ix2, t.t));
+    ok(d.answer?.id === t.id || !!d.choose?.some((x) => x.id === t.id), `title "${t.t}" finds ${t.id} for ${u.role}`);
+  }
+}
+
+/* --- suggestions while typing: half words must already show something --- */
+const sugg = (u: AppUser, q: string, id: string) => {
+  const m = match(buildIndex(topicsFor(u)), q, true);
+  ok(m.some((x) => x.t.id === id), `typing "${q}" suggests ${id} (got ${m.map((x) => x.t.id).join(",") || "nothing"})`);
+};
+sugg(dev, "sal", "sales-enter");
+sugg(dev, "ent", "sales-enter");
+sugg(dev, "enter s", "sales-enter");
+sugg(dev, "mon", "due-live");
+sugg(dev, "dow", "dl-sales");
+sugg(dev, "pass", "login");
+sugg(dev, "notif", "notif");
+sugg(sec, "repo", "approve");
+sugg(sec, "stoc", "sec-stock");
+sugg(chk, "sal", "today-all-live");
+sugg(chk, "mon", "chk-money");
+sugg(chk, "repo", "chk-reports");
+for (const u of [dev, sec, chk]) ok(match(buildIndex(topicsFor(u)), "sa", true).length <= 5, "at most 5 suggestions");
+
 
 /* --- friendly data-protection answers --- */
 ok(!!guard("how many books does Ramesh Prabhu have", { roles: ["dev"], dhamSales: false }), "devotee asking about another devotee");
