@@ -292,7 +292,8 @@ export function HelpChat({ topics, person, contacts }: { topics: HelpTopic[]; pe
           {contacts.map((c) => (
             <div key={c.name} className="rounded-xl border border-stone-200 bg-white p-2.5">
               <p className="font-semibold text-ink-900">{c.name}</p>
-              <p className="text-xs text-ink-500">Manima AI-Tech Solutions{c.phone ? ` · ${c.phone}` : ""}</p>
+              <p className="text-xs text-ink-500">Manima AI-Tech Solutions</p>
+              {c.phone && <p className="whitespace-nowrap text-sm font-medium text-ink-700">{c.phone}</p>}
               {c.phone ? (
                 <div className="mt-2 flex flex-wrap gap-1.5">
                   <a href={waLink(telDigits(c.phone), intro)} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-9 items-center rounded-lg bg-emerald-50 px-3 text-sm font-semibold text-emerald-800">WhatsApp</a>
@@ -360,7 +361,7 @@ export function HelpChat({ topics, person, contacts }: { topics: HelpTopic[]; pe
     ), afterNo ? "Sorry that didn't help." : "I don't have an answer for that yet.");
     const items: Parameters<typeof Chips>[0]["items"] = [];
     if (byId.has("ask")) items.push({ label: "Ask my Sector Sevak", onClick: askSevak });
-    items.push({ label: "Contact Manima (Srikanth / Sainaveen)", onClick: contact });
+    items.push({ label: "Contact Manima (Srikanth / Sai Naveen)", onClick: contact });
     items.push({ label: "See all topics", onClick: home });
     push("ui", <Chips items={items} />);
   }

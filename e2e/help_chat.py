@@ -141,6 +141,10 @@ def main():
                 check("Contact Manima" in chat_text(pg), f"Devotee {form}: not understood offers Contact Manima")
                 pg.locator("section[role=dialog] button:has-text('Contact Manima')").last.click()
                 pg.get_by_text("Manima AI-Tech Solutions").last.wait_for()
+                hrefs = pg.locator("section[role=dialog] a").evaluate_all("els => els.map(e => e.getAttribute('href'))")
+                for num in ("919666750500", "919391267369"):
+                    check(any(h and "wa.me/" + num in h for h in hrefs), f"Devotee {form}: WhatsApp link for {num}")
+                    check(any(h == "tel:+" + num for h in hrefs), f"Devotee {form}: Call link for {num}")
                 shot(pg, f"07-devotee-contact-manima-{form}", sheet=form == "desktop")
                 # typing suggestions
                 pg.fill("input[aria-label='Type your question']", "submi")
