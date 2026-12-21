@@ -1456,8 +1456,26 @@ export const templeSendLine = pgTable(
     /** Price per copy when sent (marathon list). Money due to the Temple Store uses this. */
     pricePaise: integer("price_paise").notNull(),
     qtyReceived: integer("qty_received").notNull().default(0),
+    /** Of the accepted copies: how many were already in the Dham (typed earlier by its Sector Sevak) and so were matched, not added again. */
+    qtyMatched: integer("qty_matched").notNull().default(0),
   },
   (t) => [index("tsl_send_idx").on(t.sendId)],
+);
+
+/**
+ * Temple Store books a Sector Sevak typed in before the Temple Store Sevak recorded the send ("earlier entries"),
+ * matched to the send line they belong to. A lot can be matched to more than one line, never beyond its copies.
+ */
+export const templeSendMatch = pgTable(
+  "temple_send_match",
+  {
+    id: serial("id").primaryKey(),
+    lineId: integer("line_id").notNull(),
+    lotId: integer("lot_id").notNull(),
+    qty: integer("qty").notNull(),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (t) => [index("tsm_line_idx").on(t.lineId), index("tsm_lot_idx").on(t.lotId)],
 );
 
 /** Money a Dham paid to the Temple Store Sevak for books from Temple Store sends. */

@@ -74,7 +74,7 @@ export function CancelSend({ id }: { id: number }) {
 }
 
 /** Dham Sector Sevak: count what arrived and accept. */
-export function AcceptSendForm({ id, lines }: { id: number; lines: { bookId: number; title: string; language: string; sent: number }[] }) {
+export function AcceptSendForm({ id, lines }: { id: number; lines: { bookId: number; title: string; language: string; sent: number; earlier?: number }[] }) {
   const [got, setGot] = useState<Record<number, string>>({});
   const diff = lines.some((l) => got[l.bookId] !== undefined && got[l.bookId] !== "" && Number(got[l.bookId]) !== l.sent);
   return (
@@ -85,9 +85,14 @@ export function AcceptSendForm({ id, lines }: { id: number; lines: { bookId: num
           <div className="overflow-x-auto">
             <table className="data-table" data-testid={`accept-lines-${id}`}>
               <thead><tr><th>Book</th><th className="text-right">Sent</th><th className="text-right">Arrived</th></tr></thead>
-              <tbody>{lines.map((l) => (
+              <tbody>{lines.map((l) => {
+                const arrived = got[l.bookId] !== undefined && got[l.bookId] !== "" ? Number(got[l.bookId]) : l.sent;
+                const m = Math.min(l.earlier ?? 0, arrived);
+                return (
                 <tr key={l.bookId}>
-                  <td className="font-medium">{l.title} <span className="text-ink-500">({l.language})</span></td>
+                  <td className="font-medium">{l.title} <span className="text-ink-500">({l.language})</span>
+                    {m > 0 && <span className="block text-xs font-normal text-sky-800" data-testid={`earlier-${id}-${l.bookId}`}>{m} already in your Dham from your earlier entry · {arrived - m} will be added</span>}
+                  </td>
                   <td className="text-right tabular-nums">{l.sent}</td>
                   <td className="text-right">
                     <input name={`recv_${l.bookId}`} placeholder={String(l.sent)} inputMode="numeric" aria-label={`Arrived: ${l.title}`}
@@ -96,10 +101,10 @@ export function AcceptSendForm({ id, lines }: { id: number; lines: { bookId: num
                     {s.fieldErrors?.[`recv_${l.bookId}`] && <p className="text-xs text-red-700">{s.fieldErrors[`recv_${l.bookId}`]}</p>}
                   </td>
                 </tr>
-              ))}</tbody>
+              ); })}</tbody>
             </table>
           </div>
-          <p className="text-xs text-ink-500">Leave a box empty if all copies arrived.</p>
+          <p className="text-xs text-ink-500">Leave a box empty if all copies arrived.{lines.some((l) => l.earlier) ? " Temple Store books you typed in yourself earlier are matched first, so they are not counted twice." : ""}</p>
           <Field label={diff ? "What was different? (needed)" : "Note (optional)"} htmlFor={`accept-note-${id}`} error={s.fieldErrors?.note}>
             <input id={`accept-note-${id}`} name="note" className="field-input" />
           </Field>

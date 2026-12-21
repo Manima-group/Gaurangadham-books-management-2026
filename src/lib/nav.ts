@@ -109,6 +109,8 @@ export function navFor(u: { role: Role; canSeeAvailability: boolean; approvalSta
       { href: "/temple", label: "Temple Store", short: "Temple", icon: "🛕", mobile: true, group: "Temple Store" },
       { href: "/temple/dhams", label: "Send to Dhams", icon: "🚚", group: "Temple Store" },
       { href: "/temple/accounts", label: "Dham accounts", icon: "💰", group: "Temple Store" },
+      { href: "/temple/tally", label: "Tally with Dhams", icon: "⚖️", group: "Temple Store" },
+      { href: "/temple/import", label: "Import past sends", icon: "📥", group: "Temple Store" },
       ...NAV.devotee.filter((i) => i.outreach).map((i) => ({ ...i, mobile: true })),
       ...(u.isCentral ? [{ href: "/central", label: "Central Store", short: "Central", icon: "🏬", group: "Central Store" }] : []),
     ];
@@ -129,9 +131,9 @@ export function navFor(u: { role: Role; canSeeAvailability: boolean; approvalSta
   // Temple sale: behind the app, Dham and person switches (all OFF by default). Chakra Sevak always (to switch it on).
   const temple = { href: "/temple", label: "Temple sale", icon: "🛕" };
   if (u.role !== "admin" && u.isTempleStore && u.templeOn) items.push({ href: "/temple", label: "Temple Store", icon: "🛕", group: "Temple Store", mobile: u.role === "devotee" && !u.canDistribute });
-  if (u.role !== "admin" && u.isTempleStore && u.templeOn) items.push({ href: "/temple/dhams", label: "Send to Dhams", icon: "🚚", group: "Temple Store" }, { href: "/temple/accounts", label: "Dham accounts", icon: "💰", group: "Temple Store" });
-  if (u.role === "admin") items.push({ href: "/temple/dhams", label: "Temple Store → Dhams", icon: "🚚", group: "Stalls & Returns" }, { href: "/temple/accounts", label: "Temple Store accounts", icon: "💰", group: "Stalls & Returns" });
-  if (u.role === "manager" && u.templeOn) items.push({ href: "/temple/from-store", label: "Books from Temple Store", icon: "🛕", group: "Stock" });
+  if (u.role !== "admin" && u.isTempleStore && u.templeOn) items.push({ href: "/temple/dhams", label: "Send to Dhams", icon: "🚚", group: "Temple Store" }, { href: "/temple/accounts", label: "Dham accounts", icon: "💰", group: "Temple Store" }, { href: "/temple/tally", label: "Tally with Dhams", icon: "⚖️", group: "Temple Store" }, { href: "/temple/import", label: "Import past sends", icon: "📥", group: "Temple Store" });
+  if (u.role === "admin") items.push({ href: "/temple/dhams", label: "Temple Store → Dhams", icon: "🚚", group: "Stalls & Returns" }, { href: "/temple/accounts", label: "Temple Store accounts", icon: "💰", group: "Stalls & Returns" }, { href: "/temple/tally", label: "Temple Store tally", icon: "⚖️", group: "Stalls & Returns" });
+  if (u.role === "manager" && u.templeOn) items.push({ href: "/temple/from-store", label: "Books from Temple Store", icon: "🛕", group: "Stock" }, { href: "/temple/tally", label: "Tally with Temple Store", icon: "⚖️", group: "Stock" });
   if (u.role === "admin") items.push({ ...temple, group: "Stalls & Returns" });
   else if (u.role === "manager" && (u.templeSale || u.templeDham)) items.push({ ...temple, group: "Transfer & Stalls" });
   else if (u.role === "devotee" && u.templeSale) items.push({ ...temple, group: "Books & Stalls" });

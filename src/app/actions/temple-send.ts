@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, eq, isNull } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { fail, ok, type ActionState } from "@/lib/action";
 import { requireApproved } from "@/lib/session";
@@ -11,8 +11,9 @@ import { createLot, insertMovements } from "@/lib/lots";
 import { fmtDate, inr, num, toPaise, todayIST } from "@/lib/format";
 import { templeSettings } from "@/lib/temple";
 import { refTsd } from "@/lib/temple-send";
+import { earlierLots } from "@/lib/temple-match";
 
-const refresh = () => { revalidatePath("/temple"); revalidatePath("/temple/dhams"); revalidatePath("/temple/from-store"); revalidatePath("/dashboard"); };
+const refresh = () => { revalidatePath("/temple"); revalidatePath("/temple/dhams"); revalidatePath("/temple/from-store"); revalidatePath("/temple/tally"); revalidatePath("/dashboard"); };
 
 function qtys(fd: FormData, prefix: string) {
   const out = new Map<number, number>();
@@ -115,23 +116,42 @@ export async function acceptTempleSend(_: ActionState, fd: FormData): Promise<Ac
     const into = H.dham(s.dhamId);
     await lockHolders(tx, [into]);
     const rows = [];
+    // Copies the Sector Sevak typed in earlier (Receive Books → Temple Store) are already in the Dham:
+    // match them first (same book, any date), add only the rest.
+    await lockKey(tx, `temple-match:${s.dhamId}`);
+    const earlier = await earlierLots(tx, s.dhamId, plan.filter((p) => p.r > 0).map((p) => p.l.bookId));
+    let matchedAll = 0;
     for (const p of plan) {
-      await tx.update(schema.templeSendLine).set({ qtyReceived: p.r }).where(eq(schema.templeSendLine.id, p.l.id));
-      if (!p.r) continue;
-      const lotId = await createLot(tx, { bookId: p.l.bookId, source: "temple_store", qty: p.r, into, reference: refTsd(id), by: u.id, templeSendId: id });
-      rows.push({ kind: "received" as const, bookId: p.l.bookId, qty: p.r, fromHolder: "external", toHolder: into, dhamId: s.dhamId, lotId,
+      let want = p.r, matched = 0;
+      for (const lot of earlier) {
+        if (!want) break;
+        if (lot.bookId !== p.l.bookId || !lot.free) continue;
+        const q = Math.min(lot.free, want);
+        await tx.insert(schema.templeSendMatch).values({ lineId: p.l.id, lotId: lot.lotId, qty: q });
+        // From now on these copies' sales count as Temple Store money.
+        await tx.update(schema.stockLot).set({ templeSendId: id }).where(and(eq(schema.stockLot.id, lot.lotId), isNull(schema.stockLot.templeSendId)));
+        lot.free -= q; want -= q; matched += q;
+      }
+      matchedAll += matched;
+      await tx.update(schema.templeSendLine).set({ qtyReceived: p.r, qtyMatched: matched }).where(eq(schema.templeSendLine.id, p.l.id));
+      const add = p.r - matched;
+      if (!add) continue;
+      const lotId = await createLot(tx, { bookId: p.l.bookId, source: "temple_store", qty: add, into, reference: refTsd(id), by: u.id, templeSendId: id });
+      rows.push({ kind: "received" as const, bookId: p.l.bookId, qty: add, fromHolder: "external", toHolder: into, dhamId: s.dhamId, lotId,
         movementDate: s.sendDate, reference: refTsd(id), note: `From Temple Store (${refTsd(id)})`, createdBy: u.id });
     }
-    await insertMovements(tx, rows);
+    if (rows.length) await insertMovements(tx, rows);
     await tx.update(schema.templeSend).set({ status: diff ? "partly_received" : "received", receivedBy: u.id, receivedAt: new Date(), receiveNote: note }).where(eq(schema.templeSend.id, id));
-    return { s, got: plan.reduce((a, p) => a + p.r, 0), diff };
+    return { s, got: plan.reduce((a, p) => a + p.r, 0), diff, matched: matchedAll };
   });
   if ("err" in res) return fail(res.err!);
   if ("errs" in res) return fail("Please check the numbers.", "Accepted can't be more than sent. Write a note when something is different.", res.errs);
-  await logActivity(u.id, `${u.name} accepted ${num(res.got)} books from the Temple Store (${refTsd(id)})${res.diff ? " with differences" : ""}`, { dhamId: res.s.dhamId });
+  await logActivity(u.id, `${u.name} accepted ${num(res.got)} books from the Temple Store (${refTsd(id)})${res.matched ? `, ${num(res.matched)} of them already entered earlier` : ""}${res.diff ? " with differences" : ""}`, { dhamId: res.s.dhamId });
   await notify([res.s.sentBy], `${refTsd(id)} accepted${res.diff ? " with differences" : " ✓"}`, res.diff ? (note ?? undefined) : `${num(res.got)} books added to the Dham.`, "/temple/dhams");
   refresh();
-  return ok(`${num(res.got)} books added to your Dham ✓`, `Counted as Temple Store books, dated ${fmtDate(res.s.sendDate)}.`);
+  const added = res.got - res.matched;
+  return ok(res.matched ? `Accepted ${num(res.got)} books ✓` : `${num(res.got)} books added to your Dham ✓`,
+    res.matched ? `${num(res.matched)} were already in your Dham from your earlier entries (matched, not added again); ${num(added)} added, dated ${fmtDate(res.s.sendDate)}.` : `Counted as Temple Store books, dated ${fmtDate(res.s.sendDate)}.`);
 }
 
 /** Temple Store Sevak: money a Dham paid for Temple Store books (cash and/or UPI). */
