@@ -29,6 +29,14 @@ export type AppUser = {
   canViewDhamSales: boolean;
   /** Central Store Sevak (or Chakra Sevak): Central receive / send. */
   isCentral: boolean;
+  /** Chakra Sevak or Temple Store Sevak: confirms Temple sales (books given back + money settled at the temple). */
+  isTempleStore: boolean;
+  /** Temple sale master switch (organization) is ON. */
+  templeOn: boolean;
+  /** May record Temple sales: app switch + Dham switch + own switch all ON, and book work allowed. */
+  templeSale: boolean;
+  /** Sector Sevak / devotee: the app and their Dham have Temple sale ON (Sevak sees the Dham's visits). */
+  templeDham: boolean;
   /** The main login, shown as "Admin". */
   isMainAdmin: boolean;
   /** Darshan Sevak: opens every screen a Chakra Sevak opens, but every save is refused on the server. */
@@ -102,6 +110,13 @@ export const getUser = cache(async (): Promise<AppUser | null> => {
     eventStalls = !!d;
   }
   const approved = u.approvalStatus === "approved";
+  const [org] = await db.select({ on: schema.organization.templeSalesEnabled }).from(schema.organization).limit(1);
+  const templeOn = !!org?.on;
+  let templeDham = false;
+  if (templeOn && dhamId && (role === "devotee" || role === "manager")) {
+    const [d] = await db.select({ on: schema.dham.templeSalesEnabled }).from(schema.dham).where(eq(schema.dham.id, dhamId));
+    templeDham = !!d?.on;
+  }
   return {
     id: u.id,
     name: u.name,
@@ -118,6 +133,10 @@ export const getUser = cache(async (): Promise<AppUser | null> => {
     canDistribute: approved && (role !== "devotee" || u.canDistributeBooks),
     canViewDhamSales: approved && (role === "admin" || role === "manager" || (role === "devotee" && u.canViewDhamSales)),
     isCentral: approved && (role === "admin" || (!viewer && u.isCentralStoreSevak)),
+    isTempleStore: approved && (role === "admin" || (!viewer && u.isTempleStoreSevak)),
+    templeOn: approved && templeOn,
+    templeDham: approved && templeOn && templeDham,
+    templeSale: approved && templeOn && templeDham && u.canTempleSale && (role === "manager" || (role === "devotee" && u.canDistributeBooks)),
     isMainAdmin: !viewer && u.role === "admin" && u.isMainAdmin,
     readOnly: viewer,
     accessUntil: me.accessUntil ?? null,

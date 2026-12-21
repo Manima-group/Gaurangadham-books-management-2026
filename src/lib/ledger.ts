@@ -97,6 +97,7 @@ export async function reverseMovements(tx: Tx, ids: number[], actorId: string, n
         createdBy: actorId,
         lotId: m.lotId,
         stallId: m.stallId,
+        templeVisitId: m.templeVisitId,
       })
       .returning({ id: schema.stockMovement.id });
     await tx.update(schema.stockMovement).set({ reversedBy: c.id }).where(eq(schema.stockMovement.id, m.id));

@@ -323,6 +323,7 @@ export async function undoMovement(_: ActionState, fd: FormData): Promise<Action
   if (m.reversedBy) return fail("This was already undone.");
   if (m.kind === "correction") return fail("An undo can't be undone. Record the books again instead.");
   if (m.kind === "lost") return fail("Lost books can't be undone here.", "The devotee was already charged for them. Ask the Chakra Sevak.");
+  if (m.templeVisitId) return fail("This is part of a Temple sale.", "Undo or change it from the Temple sale page.");
   if (m.kind === "damaged_return") return fail("This is part of an End of Drive return.", "It can't be undone here.");
   if (m.kind.startsWith("transfer_")) return fail("This is part of a Dham transfer.", "Transfers can't be undone here. Ask the other Dham to send the books back with a new transfer.");
   if (m.reportId) return fail("This came from a daily report.", "Delete that report instead — its stock is reversed with it.");

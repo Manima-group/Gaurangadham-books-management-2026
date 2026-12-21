@@ -5,6 +5,7 @@ import { lostChargedInDham, stallCollectedInDham } from "./stalls";
 import { db } from "@/db";
 import { movementTotals, scopeStock, total } from "./stock";
 import { EVENT_LINES } from "./distribution";
+import { TEMPLE_LINES } from "./temple";
 
 type Row = Record<string, unknown>;
 async function rows<T = Row>(q: SQL): Promise<T[]> {
@@ -129,6 +130,11 @@ export async function salesByDay(f: Filters, days = 14, endDate: string) {
       select e.sale_date, e.amount_paise, e.qty from ${EVENT_LINES} e
       where e.sale_date > (${endDate}::date - ${days}::int) and e.sale_date <= ${endDate}::date
         ${f.dhamId != null ? sql`and e.dham_id = ${f.dhamId}` : sql``}`}
+      ${f.campaignId ? sql`` : sql`union all
+      -- Temple sale ("At the temple"): for the person and their Dham.
+      select t.sale_date, t.amount_paise, t.qty from ${TEMPLE_LINES} t
+      where t.sale_date > (${endDate}::date - ${days}::int) and t.sale_date <= ${endDate}::date
+        ${f.dhamId != null ? sql`and t.dham_id = ${f.dhamId}` : sql``} ${f.devoteeId ? sql`and t.devotee_id = ${f.devoteeId}` : sql``}`}
     ) x group by 1 order by 1`);
   const map = new Map(r.map((x) => [x.d, { amount: Number(x.amount), qty: Number(x.qty) }]));
   const out: { date: string; amount: number; qty: number }[] = [];

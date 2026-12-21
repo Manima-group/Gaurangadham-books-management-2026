@@ -10,7 +10,7 @@ import { ROLE_LABEL, type Role } from "@/lib/terms";
 import { Badge, Card, EmptyState, PageHeader } from "@/components/ui";
 import { EditPersonForm, PersonForm, ResetPasswordForm } from "./forms";
 import { AccessToggle } from "./access-forms";
-import { toggleCentral } from "@/app/actions/registration";
+import { toggleCentral, toggleTempleSale, toggleTempleStore } from "@/app/actions/registration";
 import { canManageAccess, coSevakCount, coSevakLimit, newDevoteeDefaults } from "@/lib/registration";
 import { CoSevakLimitCard } from "./qr-mode";
 import { DeleteButton } from "@/components/delete";
@@ -113,6 +113,8 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
                         )}
                         {p.role === "viewer" && p.accessUntil && (p.accessUntil < today ? <Badge tone="red">Access ended {fmtDate(p.accessUntil)}</Badge> : <Badge tone="blue">Until {fmtDate(p.accessUntil)}</Badge>)}
                         {p.isCentralStoreSevak && <Badge tone="purple">Central Store Sevak</Badge>}
+                        {p.isTempleStoreSevak && <Badge tone="amber">🛕 Temple Store Sevak</Badge>}
+                        {u.templeOn && p.canTempleSale && <Badge tone="amber">🛕 Temple sale</Badge>}
                         {p.role === "devotee" && p.approvalStatus === "pending" && <Badge tone="amber">Awaiting approval</Badge>}
                         {p.role === "devotee" && p.approvalStatus === "rejected" && <Badge tone="red">Not approved</Badge>}
                         {p.role === "devotee" && p.approvalStatus === "approved" && (
@@ -133,6 +135,12 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
                           <AccessToggle id={p.id} permission="dham_sales_view" on={p.canViewDhamSales} label="Dham Sales View" />
                         </>
                       )}
+                      {u.templeOn && !u.readOnly && (p.role === "manager" || p.role === "devotee") && p.approvalStatus === "approved" && (isAdmin || p.dhamId === u.dhamId) && (
+                        <form action={toggleTempleSale}>
+                          <input type="hidden" name="id" value={p.id} />
+                          <PendingButton className="btn-secondary btn-sm" data-testid="toggle-temple-sale">{p.canTempleSale ? "Temple sale: turn OFF" : "Temple sale: turn ON"}</PendingButton>
+                        </form>
+                      )}
                       {isAdmin && (p.role === "manager" || p.role === "devotee") && (
                         <form action={toggleAvailability}>
                           <input type="hidden" name="id" value={p.id} />
@@ -143,6 +151,12 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
                         <form action={toggleCentral}>
                           <input type="hidden" name="id" value={p.id} />
                           <PendingButton className="btn-secondary btn-sm" data-testid="toggle-central">{p.isCentralStoreSevak ? "Remove Central Store Sevak" : "Make Central Store Sevak"}</PendingButton>
+                        </form>
+                      )}
+                      {isAdmin && (p.role === "manager" || p.role === "devotee") && p.approvalStatus === "approved" && (
+                        <form action={toggleTempleStore}>
+                          <input type="hidden" name="id" value={p.id} />
+                          <PendingButton className="btn-secondary btn-sm" data-testid="toggle-temple-store">{p.isTempleStoreSevak ? "Remove Temple Store Sevak" : "Make Temple Store Sevak"}</PendingButton>
                         </form>
                       )}
                       {p.id !== u.id && mayManage(p) && (

@@ -4,6 +4,7 @@ import { db, schema } from "@/db";
 import { todayIST } from "./format";
 import { rankSankalp } from "./sankalp-math";
 import { EVENT_LINES } from "./distribution";
+import { TEMPLE_LINES } from "./temple";
 
 /** Drives that are running or upcoming (newest first). */
 export async function openDrives() {
@@ -21,9 +22,11 @@ export async function leaderboard(c: typeof schema.campaign.$inferSelect) {
   const r = (await db.execute(sql`
     select d.id, d.name, s.big_target, s.small_target,
       (coalesce(sum(l.sold_qty) filter (where b.size = 'big'), 0)
-        + coalesce((select sum(e.qty) from ${EVENT_LINES} e where e.dham_id = d.id and e.size = 'big' and e.sale_date between ${c.startDate} and ${to}), 0))::int as big,
+        + coalesce((select sum(e.qty) from ${EVENT_LINES} e where e.dham_id = d.id and e.size = 'big' and e.sale_date between ${c.startDate} and ${to}), 0)
+        + coalesce((select sum(t.qty) from ${TEMPLE_LINES} t where t.dham_id = d.id and t.size = 'big' and t.sale_date between ${c.startDate} and ${to}), 0))::int as big,
       (coalesce(sum(l.sold_qty) filter (where b.size = 'small'), 0)
-        + coalesce((select sum(e.qty) from ${EVENT_LINES} e where e.dham_id = d.id and e.size = 'small' and e.sale_date between ${c.startDate} and ${to}), 0))::int as small
+        + coalesce((select sum(e.qty) from ${EVENT_LINES} e where e.dham_id = d.id and e.size = 'small' and e.sale_date between ${c.startDate} and ${to}), 0)
+        + coalesce((select sum(t.qty) from ${TEMPLE_LINES} t where t.dham_id = d.id and t.size = 'small' and t.sale_date between ${c.startDate} and ${to}), 0))::int as small
     from dham d
     left join dham_sankalp s on s.dham_id = d.id and s.campaign_id = ${c.id}
     left join daily_report r on r.dham_id = d.id and r.status = 'approved' and r.report_date between ${c.startDate} and ${to}

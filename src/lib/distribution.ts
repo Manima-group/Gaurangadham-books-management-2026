@@ -2,6 +2,7 @@ import "server-only";
 import { sql, type SQL } from "drizzle-orm";
 import { db } from "@/db";
 import { addDays, todayIST } from "./format";
+import { TEMPLE_LINES } from "./temple";
 
 /**
  * "Distributed" = books a devotee reported as sold to the public, in reports that were
@@ -26,6 +27,17 @@ const n = (v: unknown) => Number(v ?? 0);
  * Event Stall sale lines (an undo is a line with negative copies), with the event's Dham, the stall day and book size.
  * Use as a subquery. Event stall sales are credited to the stall team, never to a devotee.
  */
+/** Temple sale lines filter (Dham, devotee, dates, size) — alias t over TEMPLE_LINES. */
+function templeWhere(f: { dhamId?: number | null; devoteeId?: string; from?: string; to?: string; size?: string }) {
+  const c: SQL[] = [sql`true`];
+  if (f.dhamId != null) c.push(sql`t.dham_id = ${f.dhamId}`);
+  if (f.devoteeId) c.push(sql`t.devotee_id = ${f.devoteeId}`);
+  if (f.from) c.push(sql`t.sale_date >= ${f.from}`);
+  if (f.to) c.push(sql`t.sale_date <= ${f.to}`);
+  if (f.size === "big" || f.size === "small") c.push(sql`t.size = ${f.size}`);
+  return sql.join(c, sql` and `);
+}
+
 export const EVENT_LINES = sql`(select d.dham_id, d.day as sale_date, d.stall_id, d.event_id, l.day_id, l.book_id, b.size, l.qty, l.amount_paise, l.official_price_paise
   from event_stall_sale_line l join event_stall_day d on d.id = l.day_id join book b on b.id = l.book_id)`;
 
@@ -58,6 +70,9 @@ export async function dhamWise(period: Period = "today") {
       union all
       -- Event Stalls: credited to the stall team, so no devotee (does not change the people count).
       select e.dham_id, null, e.sale_date, e.size, e.qty, e.amount_paise from ${EVENT_LINES} e
+      union all
+      -- Temple sale ("At the temple"): credited to the person and their Dham.
+      select t.dham_id, t.devotee_id, t.sale_date, t.size, t.qty, t.amount_paise from ${TEMPLE_LINES} t
     )
     select d.id, d.name,
       (select count(*) from "user" u where u.dham_id = d.id and u.role = 'devotee' and u.is_active)::int as devotees,
@@ -95,15 +110,21 @@ export async function devoteeWise(dhamId: number, period: Period, size?: string)
       coalesce(x.days,0)::int as days, x.last
     from "user" u
     left join (
-      select r.devotee_id,
-        sum(l.sold_qty) filter (where b.size = 'big') as big,
-        sum(l.sold_qty) filter (where b.size = 'small') as small,
-        sum(l.amount_paise) as amt,
-        count(distinct r.report_date) filter (where l.sold_qty > 0) as days,
-        to_char(max(r.report_date) filter (where l.sold_qty > 0),'YYYY-MM-DD') as last
-      from daily_report_line l join daily_report r on r.id = l.report_id join book b on b.id = l.book_id
-      where ${w}
-      group by r.devotee_id
+      select y.devotee_id,
+        sum(y.qty) filter (where y.size = 'big') as big,
+        sum(y.qty) filter (where y.size = 'small') as small,
+        sum(y.amt) as amt,
+        count(distinct y.d) filter (where y.qty > 0) as days,
+        to_char(max(y.d) filter (where y.qty > 0),'YYYY-MM-DD') as last
+      from (
+        select r.devotee_id, r.report_date as d, b.size, l.sold_qty as qty, l.amount_paise as amt
+        from daily_report_line l join daily_report r on r.id = l.report_id join book b on b.id = l.book_id
+        where ${w}
+        union all
+        -- Temple sale ("At the temple") counts for the person too.
+        select t.devotee_id, t.sale_date, t.size, t.qty, t.amount_paise from ${TEMPLE_LINES} t where ${templeWhere({ dhamId, from, to, size })}
+      ) y
+      group by y.devotee_id
     ) x on x.devotee_id = u.id
     where u.dham_id = ${dhamId} and ((u.role = 'devotee' and u.is_active) or x.devotee_id is not null)
     order by (coalesce(x.big,0) + coalesce(x.small,0)) desc, u.name`);
@@ -145,6 +166,7 @@ export async function bookWise(dhamId: number | null, period: Period, size?: str
       from daily_report_line l join daily_report r on r.id = l.report_id join book b on b.id = l.book_id
       where ${w} and l.sold_qty > 0
       ${devoteeId ? sql`` : sql`union all select e.book_id, e.qty, e.amount_paise from ${EVENT_LINES} e where ${sql.join(ec, sql` and `)}`}
+      union all select t.book_id, t.qty, t.amount_paise from ${TEMPLE_LINES} t where ${templeWhere({ dhamId, devoteeId, from, to, size })}
     ) x join book b on b.id = x.book_id
     group by b.id having sum(x.qty) > 0 order by qty desc`);
   return r.map((x) => ({ ...x, qty: n(x.qty), amt: n(x.amt) }));

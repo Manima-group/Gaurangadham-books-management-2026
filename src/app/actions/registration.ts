@@ -156,7 +156,7 @@ export async function registerDevotee(_: ActionState, fd: FormData): Promise<Act
 
 /* ---------------- Review (approve / reject) ---------------- */
 
-async function audit(userId: string, actorId: string, permission: "approval" | "book_distribution" | "dham_sales_view" | "central_store", oldValue: string | null, newValue: string, reason?: string | null) {
+async function audit(userId: string, actorId: string, permission: "approval" | "book_distribution" | "dham_sales_view" | "central_store" | "temple_store" | "temple_sale", oldValue: string | null, newValue: string, reason?: string | null) {
   await db.insert(schema.accessAudit).values({ userId, actorId, permission, oldValue, newValue, reason: reason || null });
 }
 
@@ -264,6 +264,34 @@ export async function toggleCentral(fd: FormData) {
   await db.update(schema.user).set({ isCentralStoreSevak: value }).where(eq(schema.user.id, id));
   await audit(id, u.id, "central_store", p.isCentralStoreSevak ? "on" : "off", value ? "on" : "off", null);
   await logActivity(u.id, `${u.name} ${value ? "made" : "removed"} ${p.name} ${value ? "a" : "as"} Central Store Sevak`, { dhamId: p.dhamId });
+  revalidatePath("/people");
+}
+
+/** Chakra Sevak gives / removes the Temple Store Sevak permission: confirms Temple sales (books back + money settled). */
+export async function toggleTempleStore(fd: FormData) {
+  const u = await requireApproved("admin");
+  const id = String(fd.get("id"));
+  const [p] = await db.select().from(schema.user).where(eq(schema.user.id, id));
+  if (!p || p.approvalStatus !== "approved" || p.role === "admin" || p.role === "contact") return;
+  const value = !p.isTempleStoreSevak;
+  await db.update(schema.user).set({ isTempleStoreSevak: value }).where(eq(schema.user.id, id));
+  await audit(id, u.id, "temple_store", p.isTempleStoreSevak ? "on" : "off", value ? "on" : "off", null);
+  await logActivity(u.id, `${u.name} ${value ? "made" : "removed"} ${p.name} ${value ? "a" : "as"} Temple Store Sevak`, { dhamId: p.dhamId });
+  revalidatePath("/people");
+}
+
+/** Temple sale for one person (OFF by default). Chakra Sevak, or the Sector Sevak of that person's Dham. */
+export async function toggleTempleSale(fd: FormData) {
+  const u = await requireApproved("admin", "manager");
+  if (u.readOnly) return;
+  const id = String(fd.get("id"));
+  const [p] = await db.select().from(schema.user).where(eq(schema.user.id, id));
+  if (!p || p.approvalStatus !== "approved" || (p.role !== "devotee" && p.role !== "manager")) return;
+  if (u.role === "manager" && p.dhamId !== u.dhamId) return;
+  const value = !p.canTempleSale;
+  await db.update(schema.user).set({ canTempleSale: value }).where(eq(schema.user.id, id));
+  await audit(id, u.id, "temple_sale", p.canTempleSale ? "on" : "off", value ? "on" : "off", null);
+  await logActivity(u.id, `${u.name} turned Temple sale ${value ? "ON" : "OFF"} for ${p.name}`, { dhamId: p.dhamId });
   revalidatePath("/people");
 }
 

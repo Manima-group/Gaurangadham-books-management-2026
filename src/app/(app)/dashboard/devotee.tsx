@@ -11,6 +11,7 @@ import { BookList, BookTotals } from "@/components/mybooks";
 import { listTransfers, needsMe } from "@/lib/transfers";
 import { contactStats } from "@/lib/outreach";
 import { SankalpBoard } from "@/components/sankalp-board";
+import { TempleCard } from "@/components/temple-card";
 
 export async function DevoteeDashboard({ user }: { user: AppUser }) {
   const today = todayIST();
@@ -65,6 +66,7 @@ export async function DevoteeDashboard({ user }: { user: AppUser }) {
         </div>
       )}
 
+      <TempleCard user={user} />
       {user.dhamId && <SankalpBoard dhamId={user.dhamId} />}
       {myTurn.length > 0 && (
         <Link href="/transfers" className="flex items-center gap-3 rounded-2xl bg-amber-50 p-4 ring-1 ring-amber-200" data-testid="transfer-todo">

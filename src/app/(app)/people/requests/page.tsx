@@ -12,7 +12,7 @@ import { newDevoteeDefaults, qrNeedsApproval } from "@/lib/registration";
 import { ROLE_LABEL, type Role } from "@/lib/terms";
 
 const fmt = (d: Date) => new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" }).format(d);
-const PERM = { approval: "Registration", book_distribution: "Book Distribution", dham_sales_view: "Dham Sales View", central_store: "Central Store Sevak", role: "Role" } as const;
+const PERM = { approval: "Registration", book_distribution: "Book Distribution", dham_sales_view: "Dham Sales View", central_store: "Central Store Sevak", role: "Role", temple_store: "Temple Store Sevak", temple_sale: "Temple sale" } as const;
 
 export default async function RequestsPage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
   const u = await requireUser("manager", "admin");
