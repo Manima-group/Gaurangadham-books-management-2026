@@ -109,7 +109,7 @@ export default async function ReturnsPage({ searchParams }: { searchParams: Prom
                     <td>{l.title}{l.language ? <span className="text-ink-500"> ({l.language})</span> : null}</td>
                     <td className="whitespace-nowrap">{l.target === "central" ? <Badge tone="blue">External</Badge> : <Badge tone="purple">Temple Store</Badge>} → {l.target === "central" ? "Central" : "Temple"}</td>
                     <td className="text-right font-semibold tabular-nums">{num(view ? inView(l, view) : Number(l.sent))}</td>
-                    <td><Badge tone={l.target === "temple" ? "purple" : l.status === "on_the_way" ? "amber" : l.status === "partly_received" ? "red" : "green"}>{statusText(l)}</Badge></td>
+                    <td><Badge tone={l.target === "temple" && l.status !== "on_the_way" ? "purple" : l.status === "on_the_way" ? "amber" : l.status === "partly_received" ? "red" : "green"}>{statusText(l)}</Badge></td>
                     <td>{u.isCentral && l.status === "on_the_way" ? <a href={`#confirm-${l.returnId}`} className="btn-primary btn-sm">Confirm</a> : null}</td>
                   </tr>))}</tbody></table></div>
             )}

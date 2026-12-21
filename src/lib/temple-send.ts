@@ -1,4 +1,5 @@
-import { and, desc, eq, inArray, type SQL } from "drizzle-orm";
+import { and, desc, eq, inArray, sql, type SQL } from "drizzle-orm";
+import { moneySplit } from "@/lib/dham-prices";
 import { db, schema } from "@/db";
 
 /** Temple Store → Dham sends. Books join the Dham only when its Sector Sevak accepts. */
@@ -52,4 +53,53 @@ export function sendTotals(ss: SendRow[]) {
     value: done.reduce((a, s) => a + s.acceptedValue, 0),
     diffs: live.filter((s) => s.status === "partly_received").length,
   };
+}
+
+/**
+ * Temple Store account per Dham: books accepted from sends, given back (confirmed), sold (copies of send lots
+ * in daily reports / stall days), money due at official prices, paid to the Temple Store Sevak, balance.
+ */
+export async function templeAccounts(dhamId?: number | null) {
+  const dh = dhamId != null ? sql`and x.dham_id = ${dhamId}` : sql``;
+  const [split, acc, ret, paid, sold] = await Promise.all([
+    moneySplit({ dhamId: dhamId ?? null }),
+    db.execute(sql`select x.dham_id, d.name, coalesce(sum(l.qty_received),0)::int qty, coalesce(sum(l.qty_received * l.price_paise),0)::bigint value
+      from temple_send x join temple_send_line l on l.send_id = x.id join dham d on d.id = x.dham_id
+      where x.status in ('received','partly_received') ${dh} group by x.dham_id, d.name`),
+    db.execute(sql`select x.dham_id, coalesce(sum(l.qty_received),0)::int qty,
+        coalesce(sum(case when x.status = 'on_the_way' then l.qty_sent else 0 end),0)::int way
+      from dham_return x join dham_return_line l on l.return_id = x.id
+      where x.target = 'temple' ${dh} group by x.dham_id`),
+    db.execute(sql`select x.dham_id, coalesce(sum(x.cash_paise + x.upi_paise),0)::bigint amount from temple_payment x where true ${dh} group by x.dham_id`),
+    db.execute(sql`select coalesce(r.dham_id, sd.dham_id) dham_id, coalesce(sum(m.qty),0)::int qty
+      from stock_movement m join stock_lot lot on lot.id = m.lot_id and lot.temple_send_id is not null
+      left join daily_report r on r.id = m.report_id left join event_stall_day sd on sd.id = m.event_stall_day_id
+      where m.kind = 'sold' and m.reversed_by is null group by 1`),
+  ]);
+  type R = Record<string, unknown>;
+  const by = (rows: unknown, k = "dham_id") => new Map((rows as R[]).map((r) => [Number(r[k]), r]));
+  const A = by(acc), Rt = by(ret), P = by(paid), S = by(sold);
+  const due = new Map(split.byDham.map((d) => [Number(d.dhamId), d.toTemple]));
+  const ids = new Set<number>([...A.keys(), ...Rt.keys(), ...P.keys(), ...due.keys()].filter((id) => dhamId == null || id === dhamId));
+  const names = new Map((acc as unknown as R[]).map((r) => [Number(r.dham_id), String(r.name)]));
+  if ([...ids].some((id) => !names.has(id))) {
+    const ds = await db.select({ id: schema.dham.id, name: schema.dham.name }).from(schema.dham);
+    for (const d of ds) if (!names.has(d.id)) names.set(d.id, d.name);
+  }
+  const rows = [...ids].map((id) => {
+    const accepted = Number(A.get(id)?.qty ?? 0), returned = Number(Rt.get(id)?.qty ?? 0), returning = Number(Rt.get(id)?.way ?? 0);
+    const soldQty = Number(S.get(id)?.qty ?? 0), d = due.get(id) ?? 0, p = Number(P.get(id)?.amount ?? 0);
+    return { dhamId: id, dham: names.get(id) ?? "—", accepted, acceptedValue: Number(A.get(id)?.value ?? 0), returned, returning, sold: soldQty,
+      left: Math.max(accepted - returned - returning - soldQty, 0), due: d, paid: p, balance: d - p };
+  }).filter((r) => r.accepted || r.returned || r.due || r.paid).sort((a, b) => a.dham.localeCompare(b.dham));
+  const total = rows.reduce((a, r) => ({ accepted: a.accepted + r.accepted, returned: a.returned + r.returned, sold: a.sold + r.sold, left: a.left + r.left, due: a.due + r.due, paid: a.paid + r.paid, balance: a.balance + r.balance }),
+    { accepted: 0, returned: 0, sold: 0, left: 0, due: 0, paid: 0, balance: 0 });
+  return { rows, total };
+}
+
+export async function templePayments(dhamId?: number | null) {
+  const p = schema.templePayment;
+  return db.select({ p, dham: schema.dham.name, by: schema.user.name }).from(p)
+    .innerJoin(schema.dham, eq(schema.dham.id, p.dhamId)).leftJoin(schema.user, eq(schema.user.id, p.receivedBy))
+    .where(dhamId != null ? eq(p.dhamId, dhamId) : undefined).orderBy(desc(p.payDate), desc(p.id)).limit(200);
 }

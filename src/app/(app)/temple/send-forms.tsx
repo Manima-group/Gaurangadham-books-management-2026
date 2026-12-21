@@ -4,7 +4,8 @@ import { useMemo, useState } from "react";
 import { ActionForm, SubmitButton } from "@/components/client";
 import { EditPanel } from "@/components/edit-panel";
 import { Field } from "@/components/ui";
-import { acceptTempleSend, cancelTempleSend, sendToDham } from "@/app/actions/temple-send";
+import { acceptTempleSend, cancelTempleSend, deleteTemplePayment, recordTemplePayment, sendToDham } from "@/app/actions/temple-send";
+import { receiveTempleReturn } from "@/app/actions/returns";
 
 const rs = (p: number) => "₹" + (p / 100).toLocaleString("en-IN", { maximumFractionDigits: 2 });
 const match = (q: string, s: string) => q.trim().split(/\s+/).every((w) => s.toLowerCase().includes(w.toLowerCase()));
@@ -103,6 +104,68 @@ export function AcceptSendForm({ id, lines }: { id: number; lines: { bookId: num
             <input id={`accept-note-${id}`} name="note" className="field-input" />
           </Field>
           <SubmitButton pending="Saving…" variant="success">✓ Accept into our Dham</SubmitButton>
+        </>
+      )}
+    </ActionForm>
+  );
+}
+
+/** Temple Store Sevak: money received from a Dham. */
+export function PaymentForm({ dhams, today, dhamId }: { dhams: { id: number; name: string }[]; today: string; dhamId?: number }) {
+  return (
+    <ActionForm action={recordTemplePayment}>
+      {(s) => (
+        <div className="grid gap-3 sm:grid-cols-3">
+          <Field label="From Dham" htmlFor="pay-dham" error={s.fieldErrors?.dhamId}>
+            <select id="pay-dham" name="dhamId" className="field-input" defaultValue={dhamId ?? ""}><option value="" disabled>Choose…</option>{dhams.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</select>
+          </Field>
+          <Field label="Date" htmlFor="pay-date" error={s.fieldErrors?.date}><input id="pay-date" name="date" type="date" max={today} defaultValue={today} className="field-input" /></Field>
+          <Field label="Note" htmlFor="pay-note" optional><input id="pay-note" name="note" className="field-input" /></Field>
+          <Field label="Cash (₹)" htmlFor="pay-cash" error={s.fieldErrors?.cash}><input id="pay-cash" name="cash" inputMode="decimal" className="field-input" /></Field>
+          <Field label="UPI (₹)" htmlFor="pay-upi" error={s.fieldErrors?.upi}><input id="pay-upi" name="upi" inputMode="decimal" className="field-input" /></Field>
+          <Field label="UPI reference" htmlFor="pay-ref" optional><input id="pay-ref" name="upiRef" className="field-input" /></Field>
+          <div className="sm:col-span-3"><SubmitButton pending="Saving…">Record payment</SubmitButton></div>
+        </div>
+      )}
+    </ActionForm>
+  );
+}
+
+export function DeletePayment({ id }: { id: number }) {
+  return (
+    <EditPanel label="Remove" tone="danger" inline testId={`del-pay-${id}`}>
+      <ActionForm action={deleteTemplePayment}>
+        <input type="hidden" name="id" value={id} />
+        <p className="text-sm text-ink-700">Only if it was typed by mistake.</p>
+        <SubmitButton size="sm" variant="danger" pending="…">Yes, remove</SubmitButton>
+      </ActionForm>
+    </EditPanel>
+  );
+}
+
+/** Temple Store Sevak: count books a Dham gave back and confirm. */
+export function ReturnConfirmForm({ id, lines }: { id: number; lines: { bookId: number; title: string; language: string; sent: number; damaged: number }[] }) {
+  return (
+    <ActionForm action={receiveTempleReturn} className="space-y-3">
+      {(s) => (
+        <>
+          <input type="hidden" name="id" value={id} />
+          <div className="overflow-x-auto">
+            <table className="data-table" data-testid={`return-lines-${id}`}>
+              <thead><tr><th>Book</th><th className="text-right">Sent back</th><th className="text-right">Arrived</th><th className="text-right">Damaged</th></tr></thead>
+              <tbody>{lines.map((l) => (
+                <tr key={l.bookId}>
+                  <td className="font-medium">{l.title} <span className="text-ink-500">({l.language})</span>{l.damaged ? <span className="block text-xs text-red-700">+{l.damaged} sent back damaged</span> : null}</td>
+                  <td className="text-right tabular-nums">{l.sent}</td>
+                  <td className="text-right"><input name={`recv_${l.bookId}`} placeholder={String(l.sent)} inputMode="numeric" aria-label={`Arrived: ${l.title}`} className={`field-input ml-auto w-20 text-center font-bold ${s.fieldErrors?.[`recv_${l.bookId}`] ? "border-red-500" : ""}`} /></td>
+                  <td className="text-right"><input name={`dmg_${l.bookId}`} placeholder="0" inputMode="numeric" aria-label={`Damaged: ${l.title}`} className="field-input ml-auto w-16 text-center" /></td>
+                </tr>
+              ))}</tbody>
+            </table>
+          </div>
+          <p className="text-xs text-ink-500">Leave “Arrived” empty if all copies came back.</p>
+          <Field label="Note (needed if short or damaged)" htmlFor={`ret-note-${id}`} error={s.fieldErrors?.note}><input id={`ret-note-${id}`} name="note" className="field-input" /></Field>
+          <SubmitButton pending="Saving…" variant="success">✓ Confirm received</SubmitButton>
         </>
       )}
     </ActionForm>

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { AppUser } from "@/lib/session";
 import { templeSettings, templeSold, totals, visits } from "@/lib/temple";
-import { sendTotals, templeSends } from "@/lib/temple-send";
+import { sendTotals, templeAccounts, templeSends } from "@/lib/temple-send";
 import { fmtDate, inr, num, todayIST } from "@/lib/format";
 import { Alert, PageHeader, StatCard } from "@/components/ui";
 
@@ -44,8 +44,9 @@ export async function TempleCard({ user }: { user: AppUser }) {
  */
 export async function TempleStoreHome({ user }: { user: AppUser }) {
   const today = todayIST();
-  const [s, open, todays, way] = await Promise.all([templeSettings(), visits({ status: "open" }), visits({ from: today, to: today }), templeSends({ status: "on_the_way" })]);
+  const [s, open, todays, way, acc] = await Promise.all([templeSettings(), visits({ status: "open" }), visits({ from: today, to: today }), templeSends({ status: "on_the_way" }), templeAccounts()]);
   const w = sendTotals(way);
+  const bal = acc.total.balance;
   const t = totals(todays);
   const overdue = open.filter((v) => v.overdue).length;
   return (
@@ -56,11 +57,12 @@ export async function TempleStoreHome({ user }: { user: AppUser }) {
         <Alert tone="blue" title="Temple sale is turned off">The Chakra Sevak turns it on for the app, for each Dham and for each person.</Alert>
       ) : (
         <>
-          <div className="mb-3 grid grid-cols-2 gap-3 lg:grid-cols-5">
+          <div className="mb-3 grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-6">
             <StatCard label="Books with people now" value={num(open.reduce((a, v) => a + v.taken, 0))} tone={open.length ? "amber" : "gray"} href="/temple#with-people" hint={`${open.length} ${open.length === 1 ? "person" : "people"}`} />
             <StatCard label={s.sameDay ? "Overdue (not settled)" : "From earlier days"} value={num(overdue)} tone={overdue ? "red" : "gray"} href="/temple?status=open" hint={overdue ? "Settle these first" : "All up to date"} />
             <StatCard label="Sold today" value={num(t.sold)} tone="green" href={`/temple?status=done&from=${today}&to=${today}`} hint="At the temple" />
             <StatCard label="Money today" value={inr(t.money)} tone="purple" href={`/temple?status=done&from=${today}&to=${today}`} hint="Settled with you" />
+            <StatCard label="Balance from Dhams" value={inr(bal)} tone={bal > 0 ? "red" : "green"} href="/temple/accounts?show=owing" hint="Money due − paid" />
             <StatCard label="Sent, Dham to accept" value={num(w.way)} tone={w.wayCount ? "amber" : "gray"} href="/temple/dhams?status=on_the_way" hint={`${w.wayCount} ${w.wayCount === 1 ? "send" : "sends"}`} />
           </div>
           <div className="flex flex-wrap gap-2">
