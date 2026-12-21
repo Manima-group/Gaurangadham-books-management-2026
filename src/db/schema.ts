@@ -1033,6 +1033,24 @@ export const appFeedback = pgTable(
   (t) => [index("app_feedback_created_idx").on(t.createdAt)],
 );
 
+/**
+ * Feedback popup tracking: one row per thing that happened with the popup, so the Chakra Sevak can see
+ * how often it was shown, skipped, answered, and who opened the Google review link.
+ * kind: shown (via login | logout) · dismissed (via later | close) · logout (skipped and logged out) · given · google (tapped the review link).
+ * Always the real user (also for anonymous feedback: only that they gave, never what).
+ */
+export const feedbackPopupEvent = pgTable(
+  "feedback_popup_event",
+  {
+    id: serial("id").primaryKey(),
+    userId: text("user_id").notNull(),
+    kind: text("kind", { enum: ["shown", "dismissed", "logout", "given", "google"] }).notNull(),
+    via: text("via"),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (t) => [index("feedback_popup_event_user_idx").on(t.userId, t.createdAt)],
+);
+
 /* ------------------------------------------------------------------ */
 /* Lost books: the devotee pays the book price (counts as money collected) */
 /* ------------------------------------------------------------------ */
