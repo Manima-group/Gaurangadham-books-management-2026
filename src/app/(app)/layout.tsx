@@ -131,7 +131,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         {u.readOnly && <><ReadOnlyBanner until={u.accessUntil ? fmtDate(u.accessUntil) : null} level={u.viewAs === "manager" ? `Sector Sevak view · ${u.dhamName ?? ""}` : u.viewAs === "devotee" ? `Devotee view · watching ${u.name}` : "Chakra Sevak view · all Dhams"} /><ReadOnlyGuard /></>}
         {!u.readOnly && <OfflineSync userId={u.id} role={u.role} />}
         {!u.readOnly && <PushSync publicKey={pushPublicKey()} userId={u.selfId} />}
-        <main className="mx-auto w-full max-w-[1560px] flex-1 animate-fade-up px-4 pb-[calc(6rem+env(safe-area-inset-bottom))] pt-4 sm:px-6 sm:pt-6 lg:px-8 lg:pb-12">
+        <main className="mx-auto w-full max-w-[1560px] flex-1 animate-fade-up px-4 pb-[calc(9.5rem+env(safe-area-inset-bottom))] pt-4 sm:px-6 sm:pt-6 lg:px-8 lg:pb-24">
           <NavLoader>{children}</NavLoader>
         </main>
       </div>

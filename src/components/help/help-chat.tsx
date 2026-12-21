@@ -143,6 +143,23 @@ export function HelpChat({ topics, person, contacts }: { topics: HelpTopic[]; pe
   const [canListen, setCanListen] = useState(false);
   const [bubble, setBubble] = useState(false);
   const [fresh, setFresh] = useState(false);
+  /** While the page scrolls down, the button shrinks to just the lotus so it covers less; it grows back on scroll up or at the end. */
+  const [compact, setCompact] = useState(false);
+  useEffect(() => {
+    let last = window.scrollY;
+    let idle: ReturnType<typeof setTimeout> | undefined;
+    const onScroll = () => {
+      const y = window.scrollY;
+      const atEnd = window.innerHeight + y >= document.documentElement.scrollHeight - 8;
+      if (y > last + 4 && !atEnd) { setCompact(true); setBubble(false); }
+      else if (y < last - 4 || y < 40) setCompact(false);
+      last = y;
+      clearTimeout(idle);
+      idle = setTimeout(() => setCompact(false), 1800);
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => { window.removeEventListener("scroll", onScroll); clearTimeout(idle); };
+  }, []);
   const idRef = useRef(0);
   const logRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -536,11 +553,12 @@ export function HelpChat({ topics, person, contacts }: { topics: HelpTopic[]; pe
             onClick={openChat}
             aria-label="Open help chat"
             data-testid="help-fab"
-            className={`help-fab relative flex items-center gap-2 rounded-full bg-navy-900 py-1.5 pl-1.5 pr-4 font-display text-[15px] font-bold text-white shadow-lift ring-1 ring-amber-300/40 transition hover:bg-navy-800 active:scale-95 ${fresh ? "help-new" : ""}`}
+            data-compact={compact || undefined}
+            className={`help-fab relative flex items-center rounded-full bg-navy-900 py-1.5 pl-1.5 font-display text-[15px] font-bold text-white shadow-lift ring-1 ring-amber-300/40 transition-all duration-300 hover:bg-navy-800 active:scale-95 ${compact ? "gap-0 pr-1.5" : "gap-2 pr-4"} ${fresh ? "help-new" : ""}`}
           >
-            <span className="help-halo" /><span className="help-halo two" />
-            <span className="relative"><HelpAvatar size={42} /></span>
-            Help
+            {!compact && <><span className="help-halo" /><span className="help-halo two" /></>}
+            <span className="relative"><HelpAvatar size={compact ? 36 : 42} /></span>
+            <span className={`overflow-hidden whitespace-nowrap transition-all duration-300 ${compact ? "max-w-0 opacity-0" : "max-w-16 opacity-100"}`}>Help</span>
             {fresh && <span className="absolute -right-1 -top-1 rounded-full bg-brand-600 px-1.5 py-0.5 text-[10px] font-bold uppercase text-white shadow">New</span>}
             {fresh && Array.from({ length: 8 }, (_, i) => (
               <span key={i} className="help-petal" style={{ ["--r" as string]: `${i * 45}deg`, ["--x" as string]: `${Math.round(Math.cos((i * Math.PI) / 4) * 46)}px`, ["--y" as string]: `${Math.round(Math.sin((i * Math.PI) / 4) * 46)}px`, animationDelay: `${0.5 + i * 0.04}s` } as CSSProperties} />
