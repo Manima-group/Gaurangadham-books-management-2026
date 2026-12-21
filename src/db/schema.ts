@@ -712,6 +712,8 @@ export const stockLot = pgTable(
     source: text("source", { enum: ["external_central", "temple_store", "unknown", "dham_own"] }).notNull(),
     /** dham_own only: the Dham that owns these copies (they keep this owner wherever they move). */
     ownerDhamId: integer("owner_dham_id"),
+    /** temple_store only: the Temple Store send (recorded by the Temple Store Sevak) these copies came in. Null = entered by a Sector Sevak. */
+    templeSendId: integer("temple_send_id"),
     qtyReceived: integer("qty_received").notNull(),
     receivedInto: text("received_into").notNull(), // holder: central | dham:<id>
     reference: text("reference"),
@@ -1415,4 +1417,45 @@ export const templeVisitLine = pgTable(
     pricePaise: integer("price_paise").notNull(),
   },
   (t) => [index("tvl_visit_idx").on(t.visitId)],
+);
+
+/* ------------------------------------------------------------------ */
+/* Temple Store → Dhams                                                 */
+/* ------------------------------------------------------------------ */
+
+/** Books the Temple Store Sevak sends to a Dham. They join the Dham's stock only when its Sector Sevak accepts. */
+export const templeSend = pgTable(
+  "temple_send",
+  {
+    id: serial("id").primaryKey(),
+    dhamId: integer("dham_id").notNull(),
+    /** The Temple Store Sevak's date for this send; accepted copies are dated on it. */
+    sendDate: date("send_date").notNull(),
+    place: text("place"),
+    note: text("note"),
+    /** marathon = the app's book price list (default). */
+    priceBasis: text("price_basis").notNull().default("marathon"),
+    status: text("status", { enum: ["on_the_way", "received", "partly_received", "cancelled"] }).notNull().default("on_the_way"),
+    sentBy: text("sent_by").notNull(),
+    clientKey: text("client_key"),
+    receivedBy: text("received_by"),
+    receivedAt: timestamp("received_at"),
+    receiveNote: text("receive_note"),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (t) => [index("ts_dham_idx").on(t.dhamId, t.status), uniqueIndex("ts_client_key_uq").on(t.sentBy, t.clientKey)],
+);
+
+export const templeSendLine = pgTable(
+  "temple_send_line",
+  {
+    id: serial("id").primaryKey(),
+    sendId: integer("send_id").notNull(),
+    bookId: integer("book_id").notNull(),
+    qtySent: integer("qty_sent").notNull(),
+    /** Price per copy when sent (marathon list). Money due to the Temple Store uses this. */
+    pricePaise: integer("price_paise").notNull(),
+    qtyReceived: integer("qty_received").notNull().default(0),
+  },
+  (t) => [index("tsl_send_idx").on(t.sendId)],
 );
