@@ -37,6 +37,7 @@ export const NAV: Record<Role, NavItem[]> = {
     { href: "/setup", label: "Setup Progress", icon: "✅", group: "Setup" },
     { href: "/activity", label: "Activity History", icon: "🕘", group: "Overview" },
     { href: "/feedback", label: "App Feedback", icon: "⭐", group: "Setup" },
+    { href: "/help-insights", label: "Help insights", icon: "💬", group: "Setup" },
     { href: "/workflow", label: "How It Works", icon: "🔄", group: "Setup" },
   ],
   manager: [

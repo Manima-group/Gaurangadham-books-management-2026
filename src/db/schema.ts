@@ -1335,3 +1335,21 @@ export const eventStallGuest = pgTable(
   },
   (t) => [index("event_guest_event_idx").on(t.eventId)],
 );
+
+/**
+ * Help chat log: totals only, so the Chakra Sevak sees what people ask and what to add next.
+ * No user id is kept: nobody can see who asked what. `words` is kept only for questions the help didn't understand,
+ * with digits removed (no amounts or phone numbers).
+ */
+export const helpLog = pgTable(
+  "help_log",
+  {
+    id: serial("id").primaryKey(),
+    role: text("role").notNull(), // devotee | manager | admin | contact | viewer, plus "+central"
+    kind: text("kind", { enum: ["open", "topic", "unmatched", "helpful", "unhelpful", "ask", "contact", "download", "voice"] }).notNull(),
+    topicId: text("topic_id"),
+    words: text("words"),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (t) => [index("help_log_created_idx").on(t.createdAt)],
+);

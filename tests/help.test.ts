@@ -1,0 +1,103 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { ALL_TOPICS, liveKeysFor, topicsFor } from "../src/lib/help/topics";
+import { buildIndex, decide, guard, match } from "../src/lib/help/match";
+import type { AppUser } from "../src/lib/session";
+
+let checks = 0;
+const ok = (c: boolean, msg: string) => { assert.ok(c, msg); checks++; };
+
+const base: AppUser = {
+  id: "u1", name: "Madhava Das", email: "", role: "devotee", dhamId: 1, phone: null, onboarded: true, dhamName: "Dham A", isCoSevak: false,
+  canSeeAvailability: false, approvalStatus: "approved", canDistribute: true, canViewDhamSales: false, isCentral: false, isMainAdmin: false,
+  readOnly: false, accessUntil: null, viewAs: null, selfId: "u1", selfName: "Madhava Das", selfPhone: null, eventStalls: false,
+} as AppUser;
+const dev = base;
+const devNoDist = { ...base, canDistribute: false } as AppUser;
+const pending = { ...base, approvalStatus: "pending" } as AppUser;
+const sec = { ...base, role: "manager", canViewDhamSales: true } as AppUser;
+const cenDev = { ...base, isCentral: true } as AppUser;
+const chk = { ...base, role: "admin", dhamId: null, isCentral: true, canSeeAvailability: true, canViewDhamSales: true } as AppUser;
+const con = { ...base, role: "contact", canDistribute: false } as AppUser;
+const darshanSec = { ...base, role: "manager", readOnly: true, viewAs: "manager" } as AppUser;
+
+const ids = (u: AppUser) => new Set(topicsFor(u).map((t) => t.id));
+
+/* --- every topic is well formed and points to real pages --- */
+const seen = new Set<string>();
+const appDir = path.join(__dirname, "../src/app/(app)");
+const pageExists = (p: string) => {
+  const clean = p.split("?")[0].replace(/^\//, "");
+  return fs.existsSync(path.join(appDir, clean, "page.tsx"));
+};
+for (const t of ALL_TOPICS) {
+  ok(!seen.has(t.id), `duplicate topic id ${t.id}`);
+  seen.add(t.id);
+  ok(!!(t.a || t.steps || t.live || t.flow || t.dl || t.special), `topic ${t.id} has an answer`);
+  if (t.go) ok(pageExists(t.go[1]), `topic ${t.id} opens a real page: ${t.go[1]}`);
+  for (const n of t.next ?? []) ok(ALL_TOPICS.some((x) => x.id === n), `topic ${t.id} follow-up ${n} exists`);
+  const walk = (f: NonNullable<typeof t.flow>): void => { if ("end" in f) { if (f.go) ok(pageExists(f.go[1]), `flow ${t.id} opens a real page: ${f.go[1]}`); } else { walk(f.yes); walk(f.no); } };
+  if (t.flow) walk(t.flow);
+}
+
+/* --- permissions: each role gets only its own topics --- */
+ok(ids(dev).has("books-live") && ids(dev).has("ask") && !ids(dev).has("approve") && !ids(dev).has("norep-live"), "devotee topics");
+ok(!ids(dev).has("avail") && !ids(dev).has("dhamsales-live"), "devotee without grants: no availability / dham sales");
+ok(ids({ ...dev, canSeeAvailability: true, canViewDhamSales: true } as AppUser).has("avail"), "availability grant adds its topic");
+ok(!ids(devNoDist).has("sales-enter") && !ids(devNoDist).has("dl-sales") && ids(devNoDist).has("add-contact"), "devotee without Book Distribution: outreach only");
+ok(!ids(pending).has("books-live") && ids(pending).has("install"), "pending registration: general topics only");
+ok(ids(sec).has("approve") && ids(sec).has("waiting-live") && !ids(sec).has("books-live") && !ids(sec).has("norep-live") && !ids(sec).has("ask"), "Sector Sevak topics");
+ok(ids(cenDev).has("receive-into") && ids(cenDev).has("books-live"), "Central Store Sevak who is a devotee gets both");
+ok(ids(chk).has("norep-live") && ids(chk).has("insights") && !ids(chk).has("books-live") && !ids(chk).has("waiting-live"), "Chakra Sevak topics");
+ok(ids(con).has("contacts-live") && !ids(con).has("books-live") && !ids(con).has("dl-sales"), "Contact Sevak topics");
+ok(!ids(darshanSec).has("dl-report") && ids(darshanSec).has("approve"), "Darshan Sevak: can read how-tos, no downloads");
+ok(!liveKeysFor(dev).has("waiting") && !liveKeysFor(dev).has("noRep") && liveKeysFor(dev).has("books"), "devotee may ask only own live numbers");
+ok(!liveKeysFor(sec).has("noRep") && !liveKeysFor(sec).has("books") && liveKeysFor(sec).has("notIn"), "Sector Sevak may ask only own Dham numbers");
+ok(!liveKeysFor(con).has("books") && liveKeysFor(con).has("contacts"), "Contact Sevak live numbers");
+
+/* --- matcher: typed questions in mixed spelling / language --- */
+const expect = (u: AppUser, q: string, id: string) => {
+  const d = decide(match(buildIndex(topicsFor(u)), q));
+  const got = d.answer?.id ?? d.choose?.map((x) => x.id).join("|") ?? "none";
+  ok(d.answer?.id === id || !!d.choose?.some((x) => x.id === id), `"${q}" → ${id} (got ${got})`);
+};
+expect(dev, "how much paisa i have to give", "due-live");
+expect(dev, "buks return ela", "send-books");
+expect(dev, "పుస్తకాలు enni unnayi", "books-live");
+expect(dev, "किताब कितनी है", "books-live");
+expect(dev, "report approve ayinda?", "report-live");
+expect(dev, "price of gita", "price");
+expect(dev, "my book count wrong", "count-flow");
+expect(dev, "forgot yesterday sales", "sales-missed");
+expect(dev, "download my sales pdf", "dl-sales");
+expect(dev, "more books", "request-books");
+expect(dev, "notifications on", "notif");
+expect(dev, "speak voice", "voice");
+expect(sec, "reports waiting", "waiting-live");
+expect(sec, "move books one devotee to another", "dev2dev");
+expect(sec, "central books vachaya", "receive-central");
+expect(sec, "devotee ki books dena", "give");
+expect(cenDev, "undo wrong entry", "undo-entry");
+expect(chk, "dhams not reported", "norep-live");
+expect(chk, "whatsapp report time", "wa-report");
+expect(con, "how many contacts", "contacts-live");
+ok(match(buildIndex(topicsFor(dev)), "xyz flibber").length === 0, "nonsense matches nothing");
+
+/* --- friendly data-protection answers --- */
+ok(!!guard("how many books does Ramesh Prabhu have", { roles: ["dev"], dhamSales: false }), "devotee asking about another devotee");
+ok(!!guard("show other devotees money", { roles: ["dev"], dhamSales: false }), "devotee asking about others' money");
+ok(!guard("how many books do i have", { roles: ["dev"], dhamSales: false }), "own question passes");
+ok(!!guard("all dhams sales", { roles: ["sec"], dhamSales: true }), "Sector Sevak asking about all Dhams");
+ok(!guard("all dhams sales", { roles: ["chk"], dhamSales: true }), "Chakra Sevak may");
+ok(!!guard("devotee phone number", { roles: ["sec"], dhamSales: true }), "phone numbers never in chat");
+ok(!!guard("books sold", { roles: ["con"], dhamSales: false }), "Contact Sevak asking about books");
+
+/* --- speed: matching must stay instant on a phone --- */
+const ix = buildIndex(topicsFor(dev));
+const t0 = performance.now();
+for (let i = 0; i < 2000; i++) match(ix, i % 2 ? "how much paisa i have to give" : "buks return ela", i % 3 === 0);
+const per = (performance.now() - t0) / 2000;
+ok(per < 2, `match takes ${per.toFixed(3)} ms (< 2 ms)`);
+
+console.log(`help: ${checks} checks pass (match ${per.toFixed(3)} ms a question)`);

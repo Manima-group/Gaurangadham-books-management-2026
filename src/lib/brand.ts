@@ -18,3 +18,12 @@ export const MANIMA_LOGO_GOLD_DEPTH = "/brand/manima-logo-gold-depth@2x.webp";
 export const MANIMA_NAME = "Manima AI-Tech Solutions";
 export const MANIMA_SITE = "manima.co.in";
 export const MANIMA_URL = "https://www.manima.co.in";
+
+/**
+ * "Contact Manima" in the help chat, shown when the help can't answer.
+ * Phone: 10-digit mobile number (India), or "" until it is given (the card then shows the name only).
+ */
+export const MANIMA_HELP_CONTACTS: { name: string; phone: string }[] = [
+  { name: "Srikanth", phone: "" },
+  { name: "Sainaveen", phone: "" },
+];

@@ -1,0 +1,220 @@
+"""
+Help chat (Grantha Sahayak) end-to-end check, every role, phone and computer.
+
+- The Help button shows (animated, with a welcome bubble the first time) and opens the chat.
+- Quick topics, typed questions (mixed spelling), yes/no guides and live numbers work.
+- Data protection: each role's live numbers and downloads are refused for other roles (server side).
+- "Ask my Sector Sevak" reaches the Sector Sevak as a notification.
+- Help insights (Chakra Sevak) shows totals only.
+
+Run against a demo database: BASE_URL=http://localhost:3000 python3 e2e/help_chat.py
+Screenshots: SHOTS=/some/folder (optional).
+"""
+import json
+import os
+import sys
+
+from playwright.sync_api import sync_playwright
+
+BASE = os.environ.get("BASE_URL", "http://localhost:3000")
+SHOTS = os.environ.get("SHOTS")
+CHROME = os.environ.get("CHROME_PATH")
+ROLES = {
+    "Chakra Sevak": ("9000000001", "admin123"),
+    "Sector Sevak": ("9000000002", "manager123"),
+    "Devotee": ("9000000011", "devotee123"),
+    "Contact Sevak": ("9000000031", "contact123"),
+}
+PHONE = {"viewport": {"width": 390, "height": 844}, "device_scale_factor": 2, "is_mobile": True, "has_touch": True}
+DESK = {"viewport": {"width": 1366, "height": 900}}
+failures: list[str] = []
+
+
+def fail(msg: str):
+    failures.append(msg)
+    print("FAIL", msg)
+
+
+def check(cond, msg):
+    if not cond:
+        fail(msg)
+    return cond
+
+
+def login(ctx, phone, password):
+    pg = ctx.new_page()
+    pg.set_default_timeout(20000)
+    errors: list[str] = []
+    pg.on("pageerror", lambda e: errors.append(str(e)[:160]))
+    pg.on("response", lambda r: r.status >= 500 and r.url.startswith(BASE) and errors.append(f"HTTP {r.status} {r.url[len(BASE):]}"))
+    pg.goto(BASE + "/login")
+    pg.fill("#identifier", phone)
+    pg.fill("#password", password)
+    pg.click("button:has-text('Log in')")
+    pg.wait_for_url(lambda u: "/login" not in u)
+    pg.wait_for_load_state("networkidle")
+    return pg, errors
+
+
+def shot(pg, name, sheet=False):
+    if not SHOTS:
+        return
+    os.makedirs(SHOTS, exist_ok=True)
+    pg.wait_for_timeout(400)
+    if sheet and pg.locator("section[role=dialog]").count():
+        pg.locator("section[role=dialog]").screenshot(path=f"{SHOTS}/{name}.png")
+    else:
+        pg.screenshot(path=f"{SHOTS}/{name}.png")
+
+
+def api(pg, path, method="GET", body=None):
+    return pg.evaluate(
+        """async ([path, method, body]) => {
+            const r = await fetch(path, { method, headers: body ? {'Content-Type':'application/json'} : {}, body: body ? JSON.stringify(body) : undefined });
+            const ct = r.headers.get('content-type') || '';
+            let head = '';
+            if (ct.includes('json')) head = JSON.stringify(await r.json()); else head = String.fromCharCode(...new Uint8Array((await r.arrayBuffer()).slice(0, 5)));
+            return { status: r.status, head };
+        }""",
+        [path, method, body],
+    )
+
+
+def open_chat(pg, who):
+    pg.goto(BASE + "/dashboard")
+    pg.wait_for_load_state("networkidle")
+    fab = pg.locator("[data-testid=help-fab]")
+    if not check(fab.count() == 1, f"{who}: Help button shows"):
+        return False
+    fab.click(force=True)  # it gently floats, so it is never "stable"
+    return check(pg.locator("section[role=dialog][aria-label='Help chat']").is_visible(), f"{who}: chat opens")
+
+
+def ask(pg, text, wait_text=None):
+    pg.fill("input[aria-label='Type your question']", text)
+    pg.locator("form button[aria-label=Ask]").click()
+    if wait_text:
+        try:
+            pg.get_by_text(wait_text).last.wait_for(timeout=8000)
+        except Exception:  # noqa: BLE001
+            fail(f'"{text}": expected "{wait_text}"')
+    pg.wait_for_timeout(500)
+
+
+def chat_text(pg):
+    return pg.locator("section[role=dialog]").inner_text()
+
+
+def main():
+    with sync_playwright() as p:
+        browser = p.chromium.launch(**({"executable_path": CHROME} if CHROME else {}))
+        for form, opts in (("phone", PHONE), ("desktop", DESK)):
+            # ---------- Devotee ----------
+            ctx = browser.new_context(**opts)
+            pg, errors = login(ctx, *ROLES["Devotee"])
+            pg.goto(BASE + "/dashboard")
+            pg.wait_for_load_state("networkidle")
+            try:
+                pg.locator(".help-bubble").wait_for(timeout=6000)
+            except Exception:  # noqa: BLE001
+                fail(f"Devotee {form}: welcome bubble shows the first time")
+            shot(pg, f"01-devotee-help-button-{form}")
+            if open_chat(pg, f"Devotee {form}"):
+                txt = chat_text(pg)
+                check("Hare Krishna" in txt and "For this page" in txt, f"Devotee {form}: greeting + page topics")
+                shot(pg, f"02-devotee-chat-home-{form}", sheet=form == "desktop")
+                ask(pg, "how much paisa i have to give", "Live from the app")
+                check("Still to submit" in chat_text(pg), f"Devotee {form}: money live answer")
+                shot(pg, f"03-devotee-live-money-{form}", sheet=form == "desktop")
+                ask(pg, "పుస్తకాలు enni unnayi", "Books with you")
+                ask(pg, "how many books does Ramesh Prabhu have", "I can only show your own")
+                shot(pg, f"04-devotee-data-protection-{form}", sheet=form == "desktop")
+                ask(pg, "my book count wrong", "Did you enter all of today")
+                pg.locator("section[role=dialog] button:has-text('Yes')").last.click()
+                pg.get_by_text("Changes Required").last.wait_for()
+                pg.locator("section[role=dialog] button:has-text('No')").last.click()
+                pg.get_by_text("give or take books").last.wait_for()
+                shot(pg, f"05-devotee-guided-flow-{form}", sheet=form == "desktop")
+                ask(pg, "download my sales", "Pick a format")
+                shot(pg, f"06-devotee-download-{form}", sheet=form == "desktop")
+                ask(pg, "xyz flibber zork", "I don't have an answer")
+                check("Contact Manima" in chat_text(pg), f"Devotee {form}: not understood offers Contact Manima")
+                pg.locator("section[role=dialog] button:has-text('Contact Manima')").last.click()
+                pg.get_by_text("Manima AI-Tech Solutions").last.wait_for()
+                shot(pg, f"07-devotee-contact-manima-{form}", sheet=form == "desktop")
+                # typing suggestions
+                pg.fill("input[aria-label='Type your question']", "submi")
+                check(pg.locator("[role=listbox] [role=option]").count() > 0, f"Devotee {form}: suggestions while typing")
+                shot(pg, f"08-devotee-suggestions-{form}", sheet=form == "desktop")
+                pg.keyboard.press("Escape")
+                check(pg.locator("section[role=dialog]").count() == 1, f"Devotee {form}: Escape closes suggestions first, not the chat")
+            # server-side protection (devotee)
+            check(api(pg, "/api/help?live=books")["status"] == 200, "devotee live books 200")
+            for k in ("waiting", "notIn", "noRep", "regs", "top", "contacts", "nope"):
+                check(api(pg, f"/api/help?live={k}")["status"] == 403, f"devotee live {k} refused")
+            r = api(pg, "/api/export/my-sales?format=pdf")
+            check(r["status"] == 200 and r["head"] == "%PDF-", f"devotee my-sales PDF ({r})")
+            r = api(pg, "/api/export/my-books?format=xlsx")
+            check(r["status"] == 200 and r["head"].startswith("PK"), f"devotee my-books Excel ({r})")
+            check(api(pg, "/api/export/reports?format=pdf")["status"] == 403, "devotee Dham reports export still refused")
+            if form == "phone":
+                r = api(pg, "/api/help", "POST", {"ask": "Help chat test: please ignore"})
+                check(r["status"] == 200, f"devotee ask Sector Sevak ({r})")
+            check(not errors, f"Devotee {form}: no page errors {errors}")
+            ctx.close()
+
+            # ---------- Sector Sevak ----------
+            ctx = browser.new_context(**opts)
+            pg, errors = login(ctx, *ROLES["Sector Sevak"])
+            if open_chat(pg, f"Sector Sevak {form}"):
+                ask(pg, "reports waiting", "Reports to review")
+                shot(pg, f"09-sector-live-waiting-{form}", sheet=form == "desktop")
+                ask(pg, "all dhams sales", "own Dham")
+                ask(pg, "devotee ki books dena", "give books to a devotee")
+            for k in ("books", "due", "noRep", "regs", "contacts"):
+                check(api(pg, f"/api/help?live={k}")["status"] == 403, f"sector live {k} refused")
+            for k in ("waiting", "notIn", "onway", "dham"):
+                check(api(pg, f"/api/help?live={k}")["status"] == 200, f"sector live {k} ok")
+            check(api(pg, "/api/export/my-sales?format=pdf")["status"] == 403, "sector my-sales refused")
+            if form == "phone":
+                pg.goto(BASE + "/notifications")
+                pg.wait_for_load_state("networkidle")
+                check(pg.get_by_text("Help request from").count() > 0, "Sector Sevak got the help request")
+            check(not errors, f"Sector {form}: no page errors {errors}")
+            ctx.close()
+
+            # ---------- Contact Sevak ----------
+            ctx = browser.new_context(**opts)
+            pg, errors = login(ctx, *ROLES["Contact Sevak"])
+            if open_chat(pg, f"Contact Sevak {form}"):
+                ask(pg, "how many contacts", "Added today")
+                ask(pg, "books sold", "Contact Sevak")
+            for k in ("books", "waiting", "noRep"):
+                check(api(pg, f"/api/help?live={k}")["status"] == 403, f"contact live {k} refused")
+            check(api(pg, "/api/export/my-books?format=pdf")["status"] == 403, "contact my-books refused")
+            check(api(pg, "/api/help", "POST", {"ask": "hello there"})["status"] == 403, "contact can't use ask")
+            check(not errors, f"Contact {form}: no page errors {errors}")
+            ctx.close()
+
+            # ---------- Chakra Sevak ----------
+            ctx = browser.new_context(**opts)
+            pg, errors = login(ctx, *ROLES["Chakra Sevak"])
+            if open_chat(pg, f"Chakra Sevak {form}"):
+                ask(pg, "dhams not reported", "Dhams with no report yet")
+                ask(pg, "how many left in central", "Left in Central")
+                shot(pg, f"10-chakra-live-{form}", sheet=form == "desktop")
+            for k in ("books", "waiting", "contacts"):
+                check(api(pg, f"/api/help?live={k}")["status"] == 403, f"chakra live {k} refused")
+            pg.goto(BASE + "/help-insights")
+            pg.wait_for_load_state("networkidle")
+            check("Help insights" in pg.inner_text("main"), "help insights page opens")
+            shot(pg, f"11-chakra-help-insights-{form}")
+            check(not errors, f"Chakra {form}: no page errors {errors}")
+            ctx.close()
+        browser.close()
+    print(json.dumps({"failures": len(failures)}))
+    sys.exit(1 if failures else 0)
+
+
+if __name__ == "__main__":
+    main()
