@@ -57,6 +57,10 @@ jobs:
           python -m playwright install --with-deps chromium
       - name: Smoke test
         run: python e2e/smoke.py
+      - name: Help chat test (every role, data protection)
+        run: |
+          npx tsx --conditions=react-server tests/help.test.ts
+          python e2e/help_chat.py
       - name: App log (on failure)
         if: failure()
         run: tail -200 /tmp/app.log

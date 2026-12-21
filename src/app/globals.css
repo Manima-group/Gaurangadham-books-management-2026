@@ -396,3 +396,30 @@ main a[href][class*="rounded"]:not([class*="btn"]):not([class*="after:absolute"]
   .scroll-panel .data-table thead th, .scroll-panel table thead th { position: sticky; top: 0; z-index: 2; background-color: #fafaf9; box-shadow: inset 0 -1px 0 #e7e5e4; }
   .scroll-panel .data-table th { border-radius: 0; }
 }
+
+/* ------------------------------------------------------------------ */
+/* Help chat (Grantha Sahayak): animated button, welcome bubble, loaders */
+/* ------------------------------------------------------------------ */
+.help-fab { animation: help-float 3.2s ease-in-out infinite; }
+.help-fab .help-halo { position: absolute; inset: -6px; border-radius: 9999px; border: 2px solid #e9a72a; animation: help-halo 2.6s ease-out infinite; pointer-events: none; }
+.help-fab .help-halo.two { animation-delay: 1.3s; }
+.help-fab.help-new { animation: help-arrive 0.9s cubic-bezier(.2,.8,.2,1.2) both, help-float 3.2s ease-in-out 0.9s infinite; }
+.help-petal { position: absolute; left: 50%; top: 50%; width: 10px; height: 16px; margin: -8px 0 0 -5px; border-radius: 50% 50% 50% 50% / 70% 70% 30% 30%; background: linear-gradient(#ffc2d2, #e46a8c); opacity: 0; pointer-events: none; animation: help-petal 1.6s ease-out forwards; }
+.help-bubble { animation: help-bubble-in 0.45s cubic-bezier(.2,.8,.2,1.2) both; }
+.help-sheet { animation: help-sheet-in 0.32s cubic-bezier(.2,.7,.2,1) both; }
+.help-msg { animation: fade-up 0.25s ease both; }
+.help-lotus .pt { transform-origin: 32px 46px; animation: help-bloom 1.6s ease-in-out infinite; }
+.help-lotus .p2 { animation-delay: .12s; } .help-lotus .p3 { animation-delay: .24s; }
+.help-mic-on { animation: help-mic 1.2s ease-in-out infinite; }
+@keyframes help-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
+@keyframes help-halo { 0% { transform: scale(.92); opacity: .75; } 100% { transform: scale(1.35); opacity: 0; } }
+@keyframes help-arrive { 0% { transform: scale(0) rotate(-30deg); opacity: 0; } 70% { transform: scale(1.12) rotate(4deg); opacity: 1; } 100% { transform: scale(1) rotate(0); } }
+@keyframes help-petal { 0% { opacity: 0; transform: translate(0,0) rotate(var(--r)) scale(.4); } 20% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--x), var(--y)) rotate(calc(var(--r) + 140deg)) scale(1); } }
+@keyframes help-bubble-in { from { opacity: 0; transform: translateY(10px) scale(.9); } to { opacity: 1; transform: none; } }
+@keyframes help-sheet-in { from { opacity: 0; transform: translateY(24px); } to { opacity: 1; transform: none; } }
+@keyframes help-bloom { 0%, 100% { transform: scale(.82); opacity: .75; } 50% { transform: scale(1.04); opacity: 1; } }
+@keyframes help-mic { 50% { box-shadow: 0 0 0 7px rgb(224 85 85 / 0.18); } }
+@media (prefers-reduced-motion: reduce) {
+  .help-fab, .help-fab.help-new, .help-fab .help-halo, .help-petal, .help-bubble, .help-sheet, .help-msg, .help-lotus .pt, .help-mic-on { animation: none !important; }
+  .help-petal { display: none; }
+}

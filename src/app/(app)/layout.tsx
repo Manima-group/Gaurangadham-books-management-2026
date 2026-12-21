@@ -12,7 +12,7 @@ import { BottomNav, DesktopSidebar, MobileMenu } from "@/components/nav";
 import { FeedbackHost, LogoutButton } from "@/components/feedback";
 import { APP_VERSION } from "@/lib/version";
 import { googleReviewUrl } from "@/lib/google-review";
-import { APP_NAME, APP_TAGLINE, MANIMA_LOGO, MANIMA_NAME, MANIMA_URL } from "@/lib/brand";
+import { APP_NAME, APP_TAGLINE, MANIMA_HELP_CONTACTS, MANIMA_LOGO, MANIMA_NAME, MANIMA_URL } from "@/lib/brand";
 import { BrandMark } from "@/components/brandmark";
 import { OfflineSync } from "@/components/pwa";
 import { PushSync } from "@/components/push";
@@ -21,13 +21,18 @@ import { NavLoader } from "@/components/navloader";
 import { ReadOnlyBanner, ReadOnlyGuard } from "@/components/read-only";
 import { fmtDate } from "@/lib/format";
 import { PricesButton, PricesHost } from "@/components/price-list";
+import { HelpChat } from "@/components/help/help-chat";
+import { topicsFor } from "@/lib/help/topics";
+import { dhamSevaks } from "@/lib/help/live";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const u = await requireSignedIn();
   const items = navFor(u);
   // Folded or open side menu, saved in a cookie so the first paint is already right (no open-then-fold jump).
   const menuFolded = (await cookies()).get("gb-sidebar")?.value === "compact";
-  const [[{ unread }], [org], badges, [fb]] = await Promise.all([
+  const helpTopics = topicsFor(u);
+  const askable = helpTopics.some((t) => t.special === "ask") && !!u.dhamId;
+  const [[{ unread }], [org], badges, [fb], sevaks] = await Promise.all([
     db
       .select({ unread: count() })
       .from(schema.notification)
@@ -35,7 +40,11 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     db.select().from(schema.organization).limit(1),
     navBadges(u).catch(() => ({})),
     db.select({ loginCount: schema.user.loginCount, feedbackAt: schema.user.feedbackAt }).from(schema.user).where(eq(schema.user.id, u.selfId)),
+    askable ? dhamSevaks(u.dhamId!).catch(() => []) : Promise.resolve([]),
   ]);
+  // Help chat: the devotee's own Sector Sevak (not a Co-Sevak first) for "Ask my Sector Sevak" on WhatsApp.
+  const mainSevak = sevaks.find((s) => !s.isCoSevak) ?? sevaks[0];
+  const waDigits = (p: string | null | undefined) => { const d = (p ?? "").replace(/\D/g, ""); return d.length === 10 ? `91${d}` : d.length >= 11 ? d : null; };
   // App feedback is asked once per user (from the 2nd login, and at log out) while the Chakra Sevak has it ON.
   const feedbackDue = !u.readOnly && !!org?.feedbackEnabled && u.approvalStatus === "approved" && !!fb && !fb.feedbackAt;
   // After the page is sent: save a stock checkpoint if one is due (never slows the page).
@@ -127,6 +136,18 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         </main>
       </div>
       <BottomNav items={bottomNavFor(u)} />
+      <HelpChat
+        topics={helpTopics}
+        contacts={MANIMA_HELP_CONTACTS}
+        person={{
+          firstName: u.selfName.split(" ")[0],
+          roleLabel: u.readOnly ? "Darshan Sevak" : `${roleLabel(u)}${u.isCoSevak ? " (Co-Sevak)" : ""}${u.isCentral && u.role !== "admin" ? " · Central Store" : ""}`,
+          readOnly: u.readOnly,
+          canAsk: askable,
+          sevakName: mainSevak?.name ?? null,
+          sevakWhatsApp: waDigits(mainSevak?.phone),
+        }}
+      />
       {!!org?.feedbackEnabled && !u.readOnly && <FeedbackHost due={feedbackDue} loginCount={fb?.loginCount ?? 0} reviewUrl={googleReviewUrl()} />}
     </div>
     </PricesHost>

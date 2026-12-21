@@ -8,6 +8,7 @@ import { feedbackExport } from "@/lib/feedback-report";
 import { popupExport } from "@/lib/feedback-popup";
 import { returnsExport } from "@/lib/returns-overview";
 import { logActivity } from "@/lib/activity";
+import { myBooksExport, mySalesExport } from "@/lib/export/mine";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -23,6 +24,9 @@ const BUILDERS = {
   feedback: (u: Parameters<typeof feedbackExport>[0]) => feedbackExport(u),
   "feedback-popup": popupExport,
   returns: returnsExport,
+  // A devotee's own sales and books (help chat downloads): always the signed-in person's own records.
+  "my-sales": (u: Parameters<typeof mySalesExport>[0]) => mySalesExport(u),
+  "my-books": (u: Parameters<typeof myBooksExport>[0]) => myBooksExport(u),
 } as const;
 
 const err = (error: string, status: number) => NextResponse.json({ error }, { status, headers: { "Cache-Control": "no-store" } });
@@ -37,7 +41,9 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ kind
   if (!build) return err("Unknown report.", 404);
   // Contact Collection Sevaks never download anything; outreach contacts are for Chakra / Sector Sevaks only.
   // Central Store Sevaks may be devotees by role; they can download the End of Drive returns list only.
-  if ((u.role === "devotee" || u.role === "contact") && !(kind === "returns" && u.isCentral)) return err("Reports are available to Sector Sevaks and Chakra Sevaks.", 403);
+  const own = kind === "my-sales" || kind === "my-books";
+  if (own && !(u.role === "devotee" && u.canDistribute)) return err("This download is for devotees who distribute books.", 403);
+  if (!own && (u.role === "devotee" || u.role === "contact") && !(kind === "returns" && u.isCentral)) return err("Reports are available to Sector Sevaks and Chakra Sevaks.", 403);
   const q = Object.fromEntries(req.nextUrl.searchParams.entries());
   const format = q.format === "pdf" ? "pdf" : "xlsx";
   try {
