@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { AppUser } from "@/lib/session";
 import { templeSettings, templeSold, totals, visits } from "@/lib/temple";
+import { sendTotals, templeSends } from "@/lib/temple-send";
 import { fmtDate, inr, num, todayIST } from "@/lib/format";
 import { Alert, PageHeader, StatCard } from "@/components/ui";
 
@@ -43,7 +44,8 @@ export async function TempleCard({ user }: { user: AppUser }) {
  */
 export async function TempleStoreHome({ user }: { user: AppUser }) {
   const today = todayIST();
-  const [s, open, todays] = await Promise.all([templeSettings(), visits({ status: "open" }), visits({ from: today, to: today })]);
+  const [s, open, todays, way] = await Promise.all([templeSettings(), visits({ status: "open" }), visits({ from: today, to: today }), templeSends({ status: "on_the_way" })]);
+  const w = sendTotals(way);
   const t = totals(todays);
   const overdue = open.filter((v) => v.overdue).length;
   return (
@@ -54,15 +56,17 @@ export async function TempleStoreHome({ user }: { user: AppUser }) {
         <Alert tone="blue" title="Temple sale is turned off">The Chakra Sevak turns it on for the app, for each Dham and for each person.</Alert>
       ) : (
         <>
-          <div className="mb-3 grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <div className="mb-3 grid grid-cols-2 gap-3 lg:grid-cols-5">
             <StatCard label="Books with people now" value={num(open.reduce((a, v) => a + v.taken, 0))} tone={open.length ? "amber" : "gray"} href="/temple#with-people" hint={`${open.length} ${open.length === 1 ? "person" : "people"}`} />
             <StatCard label={s.sameDay ? "Overdue (not settled)" : "From earlier days"} value={num(overdue)} tone={overdue ? "red" : "gray"} href="/temple?status=open" hint={overdue ? "Settle these first" : "All up to date"} />
             <StatCard label="Sold today" value={num(t.sold)} tone="green" href={`/temple?status=done&from=${today}&to=${today}`} hint="At the temple" />
             <StatCard label="Money today" value={inr(t.money)} tone="purple" href={`/temple?status=done&from=${today}&to=${today}`} hint="Settled with you" />
+            <StatCard label="Sent, Dham to accept" value={num(w.way)} tone={w.wayCount ? "amber" : "gray"} href="/temple/dhams?status=on_the_way" hint={`${w.wayCount} ${w.wayCount === 1 ? "send" : "sends"}`} />
           </div>
           <div className="flex flex-wrap gap-2">
             <Link href="/temple#give" className="btn-primary" data-testid="give-books">🛕 Give books</Link>
             <Link href="/temple#with-people" className="btn-secondary">Take back &amp; settle</Link>
+            <Link href="/temple/dhams#send" className="btn-secondary" data-testid="send-to-dham">🚚 Send to a Dham</Link>
           </div>
         </>
       )}
@@ -73,5 +77,22 @@ export async function TempleStoreHome({ user }: { user: AppUser }) {
         </div>
       )}
     </section>
+  );
+}
+
+/** Sector Sevak's Home: Temple Store sends waiting for them to accept. Nothing when none. */
+export async function TempleSendCard({ user }: { user: AppUser }) {
+  if (user.role !== "manager" || !user.dhamId || !user.templeOn) return null;
+  const w = sendTotals(await templeSends({ dhamId: user.dhamId, status: "on_the_way" }));
+  if (!w.wayCount) return null;
+  return (
+    <Link href="/temple/from-store" data-testid="temple-send-card" className="flex items-center gap-3 rounded-2xl bg-amber-50 p-4 ring-1 ring-amber-200 transition hover:brightness-[0.98]">
+      <span aria-hidden className="text-2xl">🛕</span>
+      <span className="min-w-0 flex-1 text-sm">
+        <span className="block font-display font-bold text-ink-900">Books from the Temple Store to accept</span>
+        <span className="block text-ink-700"><b>{num(w.way)}</b> books in {w.wayCount} {w.wayCount === 1 ? "send" : "sends"}. Count them and accept to add them to your Dham.</span>
+      </span>
+      <span className="text-sm font-semibold text-brand-700">Open ›</span>
+    </Link>
   );
 }

@@ -9,7 +9,7 @@ import { ManagerDashboard } from "./manager";
 import { DevoteeDashboard } from "./devotee";
 import { LimitedDashboard, PendingDashboard } from "./pending";
 import { HomePriceCard } from "@/components/price-list";
-import { TempleCard, TempleStoreHome } from "@/components/temple-card";
+import { TempleCard, TempleSendCard, TempleStoreHome } from "@/components/temple-card";
 
 export default async function Dashboard({ searchParams }: { searchParams: Promise<{ denied?: string }> }) {
   const u = await requireSignedIn();
@@ -35,6 +35,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
         </div>
       )}
       {storeHome && <TempleStoreHome user={u} />}
+      {u.role === "manager" && <div className="mb-4 lg:max-w-xl empty:hidden"><TempleSendCard user={u} /></div>}
       {/* Temple sale ("At the temple"): devotees with book work see it inside their dashboard. */}
       {u.role !== "contact" && !(u.role === "devotee" && u.canDistribute) && <div className="mb-4 lg:max-w-xl"><TempleCard user={u} /></div>}
       {storeOnly ? null : u.role === "admin" ? <AdminDashboard /> : u.role === "manager" ? <ManagerDashboard user={u} /> : u.role === "contact" ? <ContactDashboard user={u} /> : u.canDistribute ? <DevoteeDashboard user={u} /> : <LimitedDashboard user={u} />}

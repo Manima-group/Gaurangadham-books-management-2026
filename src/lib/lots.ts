@@ -101,10 +101,10 @@ export async function insertMovements(tx: Tx, rows: MovementRow[], opts: { sourc
 }
 
 /** Create a lot for a receipt. */
-export async function createLot(tx: Tx, v: { bookId: number; source: Source; qty: number; into: string; reference?: string | null; by: string; ownerDhamId?: number | null }) {
+export async function createLot(tx: Tx, v: { bookId: number; source: Source; qty: number; into: string; reference?: string | null; by: string; ownerDhamId?: number | null; templeSendId?: number | null }) {
   const [l] = await tx
     .insert(schema.stockLot)
-    .values({ bookId: v.bookId, source: v.source, qtyReceived: v.qty, receivedInto: v.into, reference: v.reference ?? null, createdBy: v.by, ownerDhamId: v.source === "dham_own" ? (v.ownerDhamId ?? null) : null })
+    .values({ bookId: v.bookId, source: v.source, qtyReceived: v.qty, receivedInto: v.into, reference: v.reference ?? null, createdBy: v.by, ownerDhamId: v.source === "dham_own" ? (v.ownerDhamId ?? null) : null, templeSendId: v.source === "temple_store" ? (v.templeSendId ?? null) : null })
     .returning({ id: schema.stockLot.id });
   return l.id as number;
 }
