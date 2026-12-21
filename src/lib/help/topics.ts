@@ -188,7 +188,9 @@ export function topicsFor(u: AppUser): HelpTopic[] {
   const roles = helpRoles(u);
   const approved = u.approvalStatus === "approved";
   const has: Record<Need, boolean> = { dist: u.canDistribute, avail: u.canSeeAvailability, dhamSales: u.canViewDhamSales, stalls: u.eventStalls };
-  return T.filter((t) => {
+  // The person's own role topics first, general app topics ("all") after, so lists start with what they do every day.
+  const ordered = [...T.filter((t) => t.r !== "all"), ...T.filter((t) => t.r === "all")];
+  return ordered.filter((t) => {
     if (t.r !== "all" && !t.r.some((x) => roles.includes(x))) return false;
     // A devotee whose registration is still pending: only general topics, outreach and asking.
     if (!approved && t.r !== "all" && !["add-contact", "ask"].includes(t.id)) return false;
