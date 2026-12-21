@@ -18,6 +18,7 @@ import os
 import re
 import sys
 
+from hydration import settle
 from playwright.sync_api import sync_playwright
 
 BASE = os.environ.get("BASE_URL", "http://localhost:3000").rstrip("/")
@@ -92,9 +93,8 @@ def open_page(pg, errors, path, who):
         return False
     if pg.locator("text=Something went wrong").count():
         fail(f"{who} {path}: error page shown")
-    for e in errors:
-        if not any(i in e for i in IGNORE):
-            fail(f"{who} {path}: {e}")
+    for e in settle(pg, [e for e in errors if not any(i in e for i in IGNORE)], lambda e: BASE + path):
+        fail(f"{who} {path}: {e}")
     return True
 
 

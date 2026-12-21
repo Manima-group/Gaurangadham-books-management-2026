@@ -14,6 +14,7 @@ import json
 import os
 import sys
 
+from hydration import settle
 from playwright.sync_api import sync_playwright
 
 BASE = os.environ.get("BASE_URL", "http://localhost:3000")
@@ -45,7 +46,7 @@ def login(ctx, phone, password):
     pg = ctx.new_page()
     pg.set_default_timeout(20000)
     errors: list[str] = []
-    pg.on("pageerror", lambda e: errors.append(str(e)[:160]))
+    pg.on("pageerror", lambda e: errors.append(f"{str(e)[:160]} @ {pg.url}"))
     pg.on("response", lambda r: r.status >= 500 and r.url.startswith(BASE) and errors.append(f"HTTP {r.status} {r.url[len(BASE):]}"))
     pg.goto(BASE + "/login")
     pg.fill("#identifier", phone)
@@ -194,6 +195,7 @@ def main():
             if form == "phone":
                 r = api(pg, "/api/help", "POST", {"ask": "Help chat test: please ignore"})
                 check(r["status"] == 200, f"devotee ask Sector Sevak ({r})")
+            errors[:] = settle(pg, errors, lambda e: e.rsplit(" @ ", 1)[-1] if " @ " in e else None)
             check(not errors, f"Devotee {form}: no page errors {errors}")
             ctx.close()
 
@@ -215,6 +217,7 @@ def main():
                 pg.goto(BASE + "/notifications")
                 pg.wait_for_load_state("networkidle")
                 check(pg.get_by_text("Help request from").count() > 0, "Sector Sevak got the help request")
+            errors[:] = settle(pg, errors, lambda e: e.rsplit(" @ ", 1)[-1] if " @ " in e else None)
             check(not errors, f"Sector {form}: no page errors {errors}")
             ctx.close()
 
@@ -229,6 +232,7 @@ def main():
                 check(api(pg, f"/api/help?live={k}")["status"] == 403, f"contact live {k} refused")
             check(api(pg, "/api/export/my-books?format=pdf")["status"] == 403, "contact my-books refused")
             check(api(pg, "/api/help", "POST", {"ask": "hello there"})["status"] == 403, "contact can't use ask")
+            errors[:] = settle(pg, errors, lambda e: e.rsplit(" @ ", 1)[-1] if " @ " in e else None)
             check(not errors, f"Contact {form}: no page errors {errors}")
             ctx.close()
 
@@ -276,6 +280,7 @@ def main():
             pg.goto(BASE + "/help-insights")
             pg.wait_for_load_state("networkidle")
             shot(pg, f"11-chakra-help-insights-{form}")
+            errors[:] = settle(pg, errors, lambda e: e.rsplit(" @ ", 1)[-1] if " @ " in e else None)
             check(not errors, f"Chakra {form}: no page errors {errors}")
             ctx.close()
         browser.close()
