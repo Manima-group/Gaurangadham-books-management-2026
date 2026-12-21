@@ -53,6 +53,10 @@ def login(ctx, phone, password):
     pg.click("button:has-text('Log in')")
     pg.wait_for_url(lambda u: "/login" not in u)
     pg.wait_for_load_state("networkidle")
+    if "/welcome" in pg.url:  # first login on a fresh seed: skip the tour like a person would
+        pg.click("button:has-text('Skip the tour')")
+        pg.wait_for_url(lambda u: "/welcome" not in u)
+        pg.wait_for_load_state("networkidle")
     return pg, errors
 
 
