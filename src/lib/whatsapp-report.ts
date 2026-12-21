@@ -1,4 +1,5 @@
 import "server-only";
+import { TEMPLE_LINES } from "./temple";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { addDays, fmtDate, inr, num, todayIST } from "./format";
@@ -55,15 +56,23 @@ export async function dhamDayFigures(date: string, dhamIds?: number[]): Promise<
       where r.dham_id in (${ids}) and r.report_date = ${date} and r.status in ${COUNTED}
       group by r.dham_id`),
     rows<{ dham_id: number; size: string; qty: number }>(sql`
-      select r.dham_id, b.size, coalesce(sum(l.sold_qty),0)::int qty
-      from daily_report r join daily_report_line l on l.report_id = r.id join book b on b.id = l.book_id
-      where r.dham_id in (${ids}) and r.report_date = ${date} and r.status in ${COUNTED}
-      group by r.dham_id, b.size`),
+      select x.dham_id, x.size, coalesce(sum(x.qty),0)::int qty from (
+        select r.dham_id, b.size, l.sold_qty as qty
+        from daily_report r join daily_report_line l on l.report_id = r.id join book b on b.id = l.book_id
+        where r.dham_id in (${ids}) and r.report_date = ${date} and r.status in ${COUNTED}
+        union all
+        -- Temple sale ("At the temple"): books count for the Dham (money is settled at the temple).
+        select t.dham_id, t.size, t.qty from ${TEMPLE_LINES} t where t.dham_id in (${ids}) and t.sale_date = ${date}
+      ) x group by x.dham_id, x.size`),
     rows<{ dham_id: number; title: string; qty: number; amount: number }>(sql`
-      select r.dham_id, b.title, sum(l.sold_qty)::int qty, sum(l.amount_paise)::bigint amount
-      from daily_report r join daily_report_line l on l.report_id = r.id join book b on b.id = l.book_id
-      where r.dham_id in (${ids}) and r.report_date = ${date} and r.status in ${COUNTED} and l.sold_qty > 0
-      group by r.dham_id, b.title`),
+      select x.dham_id, b.title, sum(x.qty)::int qty, sum(x.amount)::bigint amount from (
+        select r.dham_id, l.book_id, l.sold_qty as qty, l.amount_paise as amount
+        from daily_report r join daily_report_line l on l.report_id = r.id
+        where r.dham_id in (${ids}) and r.report_date = ${date} and r.status in ${COUNTED} and l.sold_qty > 0
+        union all
+        select t.dham_id, t.book_id, t.qty, t.amount_paise from ${TEMPLE_LINES} t where t.dham_id in (${ids}) and t.sale_date = ${date}
+      ) x join book b on b.id = x.book_id
+      group by x.dham_id, b.title`),
     rows<{ dham_id: number; qty: number; amount: number }>(sql`
       select x.dham_id, coalesce(sum(x.qty),0)::int qty, coalesce(sum(x.amount),0)::bigint amount from (
         select su.dham_id, sl.qty, sl.amount_paise as amount

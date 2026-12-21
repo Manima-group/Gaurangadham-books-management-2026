@@ -66,6 +66,10 @@ export const user = pgTable("user", {
   viewUserId: text("view_user_id"),
   /** Central Store Sevak: receives into and sends from the Central Store. Given by a Chakra Sevak. */
   isCentralStoreSevak: boolean("is_central_store_sevak").notNull().default(false),
+  /** Temple Store Sevak: confirms books given back and money settled at the temple (Temple sale). Given by a Chakra Sevak. */
+  isTempleStoreSevak: boolean("is_temple_store_sevak").notNull().default(false),
+  /** This person may record Temple sales (OFF by default). Set by a Chakra Sevak or their Sector Sevak. */
+  canTempleSale: boolean("can_temple_sale").notNull().default(false),
   /** The one main login: shown as "Admin". Other Chakra Sevaks can't edit, deactivate or delete it. */
   isMainAdmin: boolean("is_main_admin").notNull().default(false),
   /** Registration invite (QR) used to sign up, if any. */
@@ -134,6 +138,11 @@ export const organization = pgTable("organization", {
    *  Dham Sales View is low risk (own-Dham totals only) → ON by default; Book Availability shows mobile numbers → OFF. */
   newDevoteeDhamSales: boolean("new_devotee_dham_sales").notNull().default(true),
   newDevoteeAvailability: boolean("new_devotee_availability").notNull().default(false),
+  /** Chakra Sevak switch. ON (default): a Temple sale must be settled the same day (a visit left open is overdue
+   *  and blocks a new one). OFF: a visit may stay open, with a daily reminder. */
+  templeSameDaySettle: boolean("temple_same_day_settle").notNull().default(true),
+  /** Chakra Sevak master switch for Temple sale (OFF by default). Also needs the Dham's and the person's switch. */
+  templeSalesEnabled: boolean("temple_sales_enabled").notNull().default(false),
 });
 
 export const dham = pgTable("dham", {
@@ -150,6 +159,8 @@ export const dham = pgTable("dham", {
   maxCoSevaks: integer("max_co_sevaks").notNull().default(1),
   /** Chakra Sevak switch: this Dham's Sector Sevak may set its own selling prices (never below the official price). */
   ownPricesAllowed: boolean("own_prices_allowed").notNull().default(false),
+  /** Chakra Sevak switch: this Dham's people may use Temple sale (OFF by default; app switch + person switch needed too). */
+  templeSalesEnabled: boolean("temple_sales_enabled").notNull().default(false),
   /** Chakra Sevak switch: Event Stalls (events with many stalls and devotee teams). OFF: the app is unchanged. */
   eventStallsEnabled: boolean("event_stalls_enabled").notNull().default(false),
   createdAt: timestamp("created_at").notNull().defaultNow(),
@@ -221,7 +232,7 @@ export const stockMovement = pgTable(
   {
     id: serial("id").primaryKey(),
     kind: text("kind", {
-      enum: ["received", "assign_dham", "assign_devotee", "sold", "returned", "damaged", "correction", "transfer_out", "transfer_in", "transfer_return", "transfer_loss", "stall_transfer", "returned_temple", "lost", "damaged_return"],
+      enum: ["received", "assign_dham", "assign_devotee", "sold", "returned", "damaged", "correction", "transfer_out", "transfer_in", "transfer_return", "transfer_loss", "stall_transfer", "returned_temple", "lost", "damaged_return", "temple_take", "temple_return"],
     }).notNull(),
     bookId: integer("book_id").notNull(),
     qty: integer("qty").notNull(),
@@ -244,6 +255,8 @@ export const stockMovement = pgTable(
     stallId: integer("stall_id"),
     /** Event Stalls: the stall day whose closing posted this movement, if any. */
     eventStallDayId: integer("event_stall_day_id"),
+    /** Temple sale this movement belongs to (books taken from / sold at / given back to the Temple Store). */
+    templeVisitId: integer("temple_visit_id"),
   },
   (t) => [
     index("sm_dham_idx").on(t.dhamId),
@@ -256,6 +269,7 @@ export const stockMovement = pgTable(
     index("sm_lot_idx").on(t.lotId),
     index("sm_stall_idx").on(t.stallId),
     index("sm_event_day_idx").on(t.eventStallDayId),
+    index("sm_temple_visit_idx").on(t.templeVisitId),
   ],
 );
 
@@ -675,7 +689,7 @@ export const accessAudit = pgTable(
     id: serial("id").primaryKey(),
     userId: text("user_id").notNull(),
     actorId: text("actor_id").notNull(),
-    permission: text("permission", { enum: ["approval", "book_distribution", "dham_sales_view", "central_store", "role"] }).notNull(),
+    permission: text("permission", { enum: ["approval", "book_distribution", "dham_sales_view", "central_store", "role", "temple_store", "temple_sale"] }).notNull(),
     oldValue: text("old_value"),
     newValue: text("new_value").notNull(),
     reason: text("reason"),
@@ -1352,4 +1366,53 @@ export const helpLog = pgTable(
     createdAt: timestamp("created_at").notNull().defaultNow(),
   },
   (t) => [index("help_log_created_idx").on(t.createdAt)],
+);
+
+/* ------------------------------------------------------------------ */
+/* Temple sale ("At the temple")                                       */
+/* ------------------------------------------------------------------ */
+
+/**
+ * One visit to the temple: a devotee takes books from the Temple Store, sells them there, gives the rest back
+ * and settles the money at the temple. Counted under the devotee and their Dham, shown as "At the temple".
+ * The copies are held by the visit (holder tv:<id>), never by the devotee or the Dham store.
+ * open → settled (devotee gave back + paid) → confirmed (Temple Store Sevak); cancelled only while open with nothing sold.
+ */
+export const templeVisit = pgTable(
+  "temple_visit",
+  {
+    id: serial("id").primaryKey(),
+    devoteeId: text("devotee_id").notNull(),
+    dhamId: integer("dham_id").notNull(),
+    visitDate: date("visit_date").notNull(),
+    status: text("status", { enum: ["open", "settled", "confirmed", "cancelled"] }).notNull().default("open"),
+    /** Money handed over at the temple (cash + UPI). Above the books' value = donation. */
+    cashPaise: integer("cash_paise").notNull().default(0),
+    upiPaise: integer("upi_paise").notNull().default(0),
+    upiRef: text("upi_ref"),
+    note: text("note"),
+    settledAt: timestamp("settled_at"),
+    settledBy: text("settled_by"),
+    confirmedAt: timestamp("confirmed_at"),
+    confirmedBy: text("confirmed_by"),
+    createdBy: text("created_by").notNull(),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (t) => [index("tv_devotee_idx").on(t.devoteeId, t.status), index("tv_dham_date_idx").on(t.dhamId, t.visitDate), index("tv_status_idx").on(t.status)],
+);
+
+export const templeVisitLine = pgTable(
+  "temple_visit_line",
+  {
+    id: serial("id").primaryKey(),
+    visitId: integer("visit_id").notNull(),
+    bookId: integer("book_id").notNull(),
+    takenQty: integer("taken_qty").notNull(),
+    returnedQty: integer("returned_qty").notNull().default(0),
+    /** Always taken − returned, set when the visit is settled. */
+    soldQty: integer("sold_qty").notNull().default(0),
+    /** Official book price when the books were taken (Dham prices don't apply at the temple). */
+    pricePaise: integer("price_paise").notNull(),
+  },
+  (t) => [index("tvl_visit_idx").on(t.visitId)],
 );

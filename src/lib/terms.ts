@@ -90,6 +90,8 @@ export const MOVEMENT_LABEL: Record<string, string> = {
   returned_temple: "End of drive — returned to the Temple Store",
   lost: "Lost — paid by the devotee",
   damaged_return: "End of drive — damaged copies sent back",
+  temple_take: "Temple sale — taken from the Temple Store",
+  temple_return: "Temple sale — given back to the Temple Store",
 };
 
 export const SIZE_LABEL: Record<string, string> = { big: "Big book", small: "Small book" };

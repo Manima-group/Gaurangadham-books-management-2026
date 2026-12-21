@@ -12,10 +12,12 @@ const ITEMS = [
 
 const OWN = { key: "own_prices_allowed", label: "Dham can set its own book prices", on: "The Sector Sevak may set a selling price higher than the official price. The official price still goes back to the Central Store; the extra is kept by the Sector Sevak and shown in Collected Money.", off: "Everyone collects the official price set by the Chakra Sevak." };
 
+const TEMPLE = { key: "temple_sales_enabled", label: "Temple sale", on: "People of this Dham whose own Temple sale switch is ON can take books from the Temple Store, sell at the temple and settle there. Counted as \"At the temple\".", off: "Temple sale is hidden for this Dham. Nothing else in the app changes." };
 const EVENTS = { key: "event_stalls_enabled", label: "Event Stalls", on: "The Sector Sevak can create events (festivals, big sites) with any number of stalls and put devotee teams on them, with one in-charge per stall.", off: "Event Stalls is hidden for this Dham. Nothing else in the app changes." };
 
 export default async function DhamSettingsPage() {
   const u = await requireUser("manager", "admin");
+  const templeOn = u.templeOn;
   const dhams = await db.select().from(schema.dham)
     .where(u.role === "admin" ? eq(schema.dham.isActive, true) : eq(schema.dham.id, u.dhamId ?? -1)).orderBy(asc(schema.dham.name));
   return (
@@ -57,6 +59,16 @@ export default async function DhamSettingsPage() {
                 </div>
                 {u.role === "admin" && <SwitchForm dhamId={d.id} k={EVENTS.key} on={d.eventStallsEnabled} />}
               </li>
+              {(u.role === "admin" ? templeOn : templeOn || d.templeSalesEnabled) && (
+              <li className="flex items-start justify-between gap-3 border-t border-stone-100 pt-4" data-testid={`${TEMPLE.key}-${d.id}`}>
+                <div>
+                  <p className="font-semibold">🛕 {TEMPLE.label} <Badge tone={d.templeSalesEnabled ? "blue" : "gray"}>{d.templeSalesEnabled ? "ON" : "OFF"}</Badge></p>
+                  <p className="text-sm text-ink-500">{d.templeSalesEnabled ? TEMPLE.on : TEMPLE.off}</p>
+                  {u.role !== "admin" && <p className="mt-1 text-xs text-ink-500">Only the Chakra Sevak can turn this on or off.</p>}
+                </div>
+                {u.role === "admin" && <SwitchForm dhamId={d.id} k={TEMPLE.key} on={d.templeSalesEnabled} />}
+              </li>
+              )}
             </ul>
           </Card>
         ))}

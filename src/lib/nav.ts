@@ -97,7 +97,7 @@ export const NAV: Record<Role, NavItem[]> = {
 };
 
 /** Menu for this person: items needing an access grant show only when a Chakra Sevak gave it. */
-export function navFor(u: { role: Role; canSeeAvailability: boolean; approvalStatus: string; canDistribute: boolean; canViewDhamSales: boolean; isCentral?: boolean; eventStalls?: boolean }): NavItem[] {
+export function navFor(u: { role: Role; canSeeAvailability: boolean; approvalStatus: string; canDistribute: boolean; canViewDhamSales: boolean; isCentral?: boolean; eventStalls?: boolean; templeSale?: boolean; templeDham?: boolean; templeOn?: boolean; isTempleStore?: boolean }): NavItem[] {
   // Awaiting approval: Home and outreach (contact collection) only. Rejected: Home only.
   // The account link is always in the menu footer.
   if (u.approvalStatus !== "approved")
@@ -116,6 +116,12 @@ export function navFor(u: { role: Role; canSeeAvailability: boolean; approvalSta
       { href: "/stock/receive", label: "Receive into Central", icon: "📥", group: "Central Store" },
       { href: "/returns", label: "Returns to Central", icon: "📦", group: "Central Store" },
     );
+  // Temple sale: behind the app, Dham and person switches (all OFF by default). Chakra Sevak always (to switch it on).
+  const temple = { href: "/temple", label: "Temple sale", icon: "🛕" };
+  if (u.role === "admin") items.push({ ...temple, group: "Stalls & Returns" });
+  else if (u.role === "manager" && (u.templeSale || u.templeDham)) items.push({ ...temple, group: "Transfer & Stalls" });
+  else if (u.role === "devotee" && u.templeSale) items.push({ ...temple, group: "Books & Stalls" });
+  if (u.role !== "admin" && u.isTempleStore && u.templeOn) items.push({ href: "/temple", label: "Temple counter", icon: "🛕", group: "Temple Store", mobile: u.role === "devotee" && !u.canDistribute });
   if (u.role === "manager") items.push({ href: "/central/request", label: "Books from Central", icon: "🚚", group: "Stock" });
   return items.filter((i, k) => items.findIndex((j) => j.href === i.href) === k);
 }
