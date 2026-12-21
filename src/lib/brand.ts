@@ -24,6 +24,6 @@ export const MANIMA_URL = "https://www.manima.co.in";
  * Phone: 10-digit mobile number (India), or "" until it is given (the card then shows the name only).
  */
 export const MANIMA_HELP_CONTACTS: { name: string; phone: string }[] = [
-  { name: "Srikanth", phone: "" },
-  { name: "Sainaveen", phone: "" },
+  { name: "Srikanth", phone: "+91 96667 50500" },
+  { name: "Sai Naveen", phone: "+91 93912 67369" },
 ];

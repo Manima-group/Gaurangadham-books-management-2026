@@ -53,6 +53,10 @@ def login(ctx, phone, password):
     pg.click("button:has-text('Log in')")
     pg.wait_for_url(lambda u: "/login" not in u)
     pg.wait_for_load_state("networkidle")
+    if "/welcome" in pg.url:  # first login on a fresh seed: skip the tour like a person would
+        pg.click("button:has-text('Skip the tour')")
+        pg.wait_for_url(lambda u: "/welcome" not in u)
+        pg.wait_for_load_state("networkidle")
     return pg, errors
 
 
@@ -141,6 +145,10 @@ def main():
                 check("Contact Manima" in chat_text(pg), f"Devotee {form}: not understood offers Contact Manima")
                 pg.locator("section[role=dialog] button:has-text('Contact Manima')").last.click()
                 pg.get_by_text("Manima AI-Tech Solutions").last.wait_for()
+                hrefs = pg.locator("section[role=dialog] a").evaluate_all("els => els.map(e => e.getAttribute('href'))")
+                for num in ("919666750500", "919391267369"):
+                    check(any(h and "wa.me/" + num in h for h in hrefs), f"Devotee {form}: WhatsApp link for {num}")
+                    check(any(h == "tel:+" + num for h in hrefs), f"Devotee {form}: Call link for {num}")
                 shot(pg, f"07-devotee-contact-manima-{form}", sheet=form == "desktop")
                 # typing suggestions
                 pg.fill("input[aria-label='Type your question']", "submi")
@@ -203,6 +211,18 @@ def main():
                 ask(pg, "dhams not reported", "Dhams with no report yet")
                 ask(pg, "how many left in central", "Left in Central")
                 shot(pg, f"10-chakra-live-{form}", sheet=form == "desktop")
+                # bug 2026-12-21: "Sales" answered Notifications; no suggestions while typing
+                pg.fill("input[aria-label='Type your question']", "sal")
+                check(pg.locator("[role=listbox] [role=option]:has-text(\"Today's sales in all Dhams\")").count() == 1, f"Chakra {form}: typing 'sal' suggests today's sales")
+                shot(pg, f"12-chakra-suggestions-{form}", sheet=form == "desktop")
+                pg.fill("input[aria-label='Type your question']", "")
+                before = pg.locator("section[role=dialog] a:has-text('Open Notifications')").count()
+                ask(pg, "Sales", "Today's sales in all Dhams")
+                check(pg.locator("section[role=dialog] a:has-text('Open Notifications')").count() == before, f"Chakra {form}: 'Sales' does not answer Notifications")
+                pg.locator("section[role=dialog] button:has-text(\"Today's sales in all Dhams\")").last.click()
+                pg.get_by_text("All Dhams today").last.wait_for(timeout=8000)
+                ask(pg, "are you able to understand my questions", "I answer questions about this app")
+                shot(pg, f"13-chakra-sales-{form}", sheet=form == "desktop")
             for k in ("books", "waiting", "contacts"):
                 check(api(pg, f"/api/help?live={k}")["status"] == 403, f"chakra live {k} refused")
             pg.goto(BASE + "/help-insights")

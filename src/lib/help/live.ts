@@ -151,6 +151,13 @@ const LIVE: Record<string, Fn> = {
     return { title: "Dhams, last 7 days", rows: all.map((d, i) => [`${i + 1}. ${d.name}`, `${plural(d.period.total, "book")} · ${inr(d.period.amount)}`]) };
   },
 
+  async todayAll() {
+    const all = (await dhamWise("today")).sort((a, b) => b.today.total - a.today.total);
+    const books = all.reduce((n, d) => n + d.today.total, 0);
+    const value = all.reduce((n, d) => n + d.today.amount, 0);
+    return { title: "All Dhams today", rows: [["Total", `${plural(books, "book")} · ${inr(value)}`], ...all.map((d) => [d.name, `${plural(d.today.total, "book")} · ${inr(d.today.amount)}`] as [string, string])] };
+  },
+
   /* Contact Sevak: own contacts only */
   async contacts(u) {
     const s = await contactStats(u, {}, true);
