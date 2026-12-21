@@ -14,7 +14,7 @@ import type { HelpContact, HelpFlow, HelpPerson, HelpTopic, LiveAnswer } from "@
 type Entry = { id: number; from: "bot" | "me" | "ui"; node: ReactNode; say?: string };
 
 const LEVELS: { k: HelpTopic["lv"] | "contact"; label: string; icon: string }[] = [
-  { k: "basic", label: "How do I…", icon: "M4 5h7a3 3 0 0 1 3 3v11a2 2 0 0 0-2-2H4zM20 5h-5a3 3 0 0 0-3 3" },
+  { k: "basic", label: "How to do things", icon: "M4 5h7a3 3 0 0 1 3 3v11a2 2 0 0 0-2-2H4zM20 5h-5a3 3 0 0 0-3 3" },
   { k: "numbers", label: "My numbers", icon: "M4 20V10M10 20V4M16 20v-7M22 20H2" },
   { k: "fix", label: "Fix a problem", icon: "M14 7l3-3 3 3-3 3M17 4v6a7 7 0 0 1-7 7H4" },
   { k: "download", label: "Download PDF / Excel", icon: "M12 4v11M7 10l5 5 5-5M5 20h14" },
@@ -22,6 +22,16 @@ const LEVELS: { k: HelpTopic["lv"] | "contact"; label: string; icon: string }[] 
   { k: "words", label: "What does it mean?", icon: "M12 8h.01M11 12h1v5h1M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z" },
   { k: "contact", label: "Contact for help", icon: "M4 5h16v11H8l-4 4z" },
 ];
+/** The line the help says before each list, so the person knows what the buttons below are. */
+const INTRO: Record<(typeof LEVELS)[number]["k"], (n: number) => string> = {
+  basic: (n) => `Here are ${n} everyday tasks. Tap one and I'll show you the steps and the page to open.`,
+  numbers: (n) => `Tap one to see ${n === 1 ? "this number" : "the number"} live from the app. Only data you are allowed to see.`,
+  fix: () => "Something went wrong? Pick what happened and I'll guide you step by step.",
+  download: () => "Tap one to get it as a PDF or an Excel file. It has only data you can already see.",
+  advanced: () => "These are less common tasks. Tap one for the steps.",
+  words: () => "Not sure what a word in the app means? Tap one.",
+  contact: () => "Here is who can help you:",
+};
 const TAG: Partial<Record<HelpTopic["lv"], string>> = { basic: "Basic", numbers: "Live", fix: "Guide", advanced: "Advanced", words: "Meaning", download: "PDF / Excel" };
 
 /* ---------- drawings (inline, tiny) ---------- */
@@ -133,6 +143,23 @@ export function HelpChat({ topics, person, contacts }: { topics: HelpTopic[]; pe
   const [canListen, setCanListen] = useState(false);
   const [bubble, setBubble] = useState(false);
   const [fresh, setFresh] = useState(false);
+  /** While the page scrolls down, the button shrinks to just the lotus so it covers less; it grows back on scroll up or at the end. */
+  const [compact, setCompact] = useState(false);
+  useEffect(() => {
+    let last = window.scrollY;
+    let idle: ReturnType<typeof setTimeout> | undefined;
+    const onScroll = () => {
+      const y = window.scrollY;
+      const atEnd = window.innerHeight + y >= document.documentElement.scrollHeight - 8;
+      if (y > last + 4 && !atEnd) { setCompact(true); setBubble(false); }
+      else if (y < last - 4 || y < 40) setCompact(false);
+      last = y;
+      clearTimeout(idle);
+      idle = setTimeout(() => setCompact(false), 1800);
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => { window.removeEventListener("scroll", onScroll); clearTimeout(idle); };
+  }, []);
   const idRef = useRef(0);
   const logRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -160,12 +187,10 @@ export function HelpChat({ topics, person, contacts }: { topics: HelpTopic[]; pe
     return () => clearTimeout(t);
   }, [bubble]);
 
-  const scroll = () => requestAnimationFrame(() => logRef.current?.scrollTo({ top: logRef.current.scrollHeight, behavior: "smooth" }));
   const push = useCallback((from: Entry["from"], node: ReactNode, say?: string) => {
     const id = ++idRef.current;
     setEntries((e) => [...e, { id, from, node, say }]);
     if (from === "bot" && say && voiceRef.current) speak(say);
-    scroll();
     return id;
   }, []);
   const drop = (id: number) => setEntries((e) => e.filter((x) => x.id !== id));
@@ -184,12 +209,12 @@ export function HelpChat({ topics, person, contacts }: { topics: HelpTopic[]; pe
       })}
     </div>
   );
-  const TopicList = ({ list }: { list: HelpTopic[] }) => (
+  const TopicList = ({ list, tags = true }: { list: HelpTopic[]; tags?: boolean }) => (
     <div className="flex flex-col gap-1.5 pl-10">
       {list.map((t) => (
         <button key={t.id} type="button" onClick={() => { push("me", t.t); answer(t); }} className="flex min-h-11 items-center gap-2 rounded-xl border border-stone-200 bg-white px-3 py-2 text-left text-sm text-ink-900 transition hover:border-brand-200 hover:bg-brand-50/50 active:scale-[0.99]">
           <span className="min-w-0 flex-1">{t.t}</span>
-          {TAG[t.lv] && <span className="shrink-0 rounded-full bg-stone-100 px-2 py-0.5 text-[11px] font-medium text-ink-500">{TAG[t.lv]}</span>}
+          {tags && TAG[t.lv] && <span className="shrink-0 rounded-full bg-stone-100 px-2 py-0.5 text-[11px] font-medium text-ink-500">{TAG[t.lv]}</span>}
         </button>
       ))}
     </div>
@@ -423,8 +448,12 @@ export function HelpChat({ topics, person, contacts }: { topics: HelpTopic[]; pe
       label: <><Icon d={l.icon} className="h-4 w-4 text-brand-600" />{l.label}</>,
       onClick: () => {
         push("me", l.label);
-        if (l.k === "contact") return void push("ui", <TopicList list={topics.filter((t) => t.special === "contact" || t.special === "ask" || t.id === "sevak-live")} />);
-        push("ui", <TopicList list={topics.filter((t) => t.lv === l.k)} />);
+        const list = l.k === "contact"
+          ? topics.filter((t) => t.special === "contact" || t.special === "ask" || t.id === "sevak-live")
+          : topics.filter((t) => t.lv === l.k);
+        const intro = INTRO[l.k](list.length);
+        push("bot", <p>{intro}</p>, intro);
+        push("ui", <TopicList list={list} tags={l.k === "contact"} />);
       },
     }))} />);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -432,6 +461,20 @@ export function HelpChat({ topics, person, contacts }: { topics: HelpTopic[]; pe
 
   const entriesRef = useRef(entries);
   entriesRef.current = entries;
+
+  /*
+   * After the person asks or taps something, bring their question to the top of the chat, so the reply
+   * (and any list under it) starts right below it in view instead of hiding under the fold.
+   */
+  const lastMe = useRef(0);
+  useEffect(() => {
+    const log = logRef.current;
+    const me = [...entries].reverse().find((e) => e.from === "me");
+    if (!log || !me || me.id === lastMe.current) return;
+    lastMe.current = me.id;
+    const el = log.querySelector<HTMLElement>(`[data-entry="${me.id}"]`);
+    if (el) log.scrollTo({ top: Math.max(0, el.offsetTop - 12), behavior: "smooth" });
+  }, [entries]);
 
   function openChat() {
     setOpen(true);
@@ -510,11 +553,12 @@ export function HelpChat({ topics, person, contacts }: { topics: HelpTopic[]; pe
             onClick={openChat}
             aria-label="Open help chat"
             data-testid="help-fab"
-            className={`help-fab relative flex items-center gap-2 rounded-full bg-navy-900 py-1.5 pl-1.5 pr-4 font-display text-[15px] font-bold text-white shadow-lift ring-1 ring-amber-300/40 transition hover:bg-navy-800 active:scale-95 ${fresh ? "help-new" : ""}`}
+            data-compact={compact || undefined}
+            className={`help-fab relative flex items-center rounded-full bg-navy-900 py-1.5 pl-1.5 font-display text-[15px] font-bold text-white shadow-lift ring-1 ring-amber-300/40 transition-all duration-300 hover:bg-navy-800 active:scale-95 ${compact ? "gap-0 pr-1.5" : "gap-2 pr-4"} ${fresh ? "help-new" : ""}`}
           >
-            <span className="help-halo" /><span className="help-halo two" />
-            <span className="relative"><HelpAvatar size={42} /></span>
-            Help
+            {!compact && <><span className="help-halo" /><span className="help-halo two" /></>}
+            <span className="relative"><HelpAvatar size={compact ? 36 : 42} /></span>
+            <span className={`overflow-hidden whitespace-nowrap transition-all duration-300 ${compact ? "max-w-0 opacity-0" : "max-w-16 opacity-100"}`}>Help</span>
             {fresh && <span className="absolute -right-1 -top-1 rounded-full bg-brand-600 px-1.5 py-0.5 text-[10px] font-bold uppercase text-white shadow">New</span>}
             {fresh && Array.from({ length: 8 }, (_, i) => (
               <span key={i} className="help-petal" style={{ ["--r" as string]: `${i * 45}deg`, ["--x" as string]: `${Math.round(Math.cos((i * Math.PI) / 4) * 46)}px`, ["--y" as string]: `${Math.round(Math.sin((i * Math.PI) / 4) * 46)}px`, animationDelay: `${0.5 + i * 0.04}s` } as CSSProperties} />
@@ -539,10 +583,10 @@ export function HelpChat({ topics, person, contacts }: { topics: HelpTopic[]; pe
               <button type="button" onClick={close} aria-label="Close help" className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/10 hover:bg-white/20"><Icon d="M6 6l12 12M18 6L6 18" /></button>
             </header>
 
-            <div ref={logRef} className="flex-1 space-y-3 overflow-y-auto overscroll-contain bg-[radial-gradient(circle_at_50%_0,rgb(233_167_42/0.08),transparent_60%)] px-3 py-4" aria-live="polite">
+            <div ref={logRef} className="relative flex-1 space-y-3 overflow-y-auto overscroll-contain bg-[radial-gradient(circle_at_50%_0,rgb(233_167_42/0.08),transparent_60%)] px-3 py-4" aria-live="polite">
               {entries.map((e) =>
                 e.from === "me" ? (
-                  <div key={e.id} className="help-msg flex justify-end"><div className="max-w-[85%] rounded-2xl rounded-br-md bg-navy-900 px-3 py-2 text-[15px] text-white [overflow-wrap:anywhere]">{e.node}</div></div>
+                  <div key={e.id} data-entry={e.id} className="help-msg flex justify-end"><div className="max-w-[85%] rounded-2xl rounded-br-md bg-navy-900 px-3 py-2 text-[15px] text-white [overflow-wrap:anywhere]">{e.node}</div></div>
                 ) : e.from === "bot" ? (
                   <div key={e.id} className="help-msg flex items-end gap-2">
                     <HelpAvatar size={30} />

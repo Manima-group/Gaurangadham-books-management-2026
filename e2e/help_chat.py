@@ -105,6 +105,31 @@ def ask(pg, text, wait_text=None):
     pg.wait_for_timeout(500)
 
 
+CATEGORIES = ["How to do things", "My numbers", "Fix a problem", "Download PDF / Excel", "More advanced", "What does it mean?", "Contact for help"]
+
+
+def categories_in_view(pg, who):
+    """Tap each category on the chat home: its intro line and first choice must be on screen, not below the fold."""
+    log = pg.locator("section[role=dialog] [aria-live=polite]")
+    for label in CATEGORIES:
+        pg.locator("section[role=dialog] button[aria-label='Start again']").click()  # back to the chat home
+        pg.wait_for_timeout(300)
+        chip = pg.locator(f"section[role=dialog] button:has-text(\"{label}\")").last
+        if chip.count() == 0:
+            continue
+        chip.click()
+        pg.wait_for_timeout(700)  # smooth scroll
+        box = log.bounding_box()
+        bubbles = pg.locator("section[role=dialog] .help-msg")
+        intro = bubbles.nth(bubbles.count() - 2)  # bot intro, then the list
+        lst = bubbles.last.locator("button").first
+        ok = True
+        for el in (intro, lst):
+            b = el.bounding_box()
+            ok = ok and b is not None and b["y"] >= box["y"] - 2 and b["y"] + min(b["height"], 40) <= box["y"] + box["height"] + 2
+        check(ok, f"{who}: '{label}' reply is in view")
+
+
 def chat_text(pg):
     return pg.locator("section[role=dialog]").inner_text()
 
@@ -124,6 +149,7 @@ def main():
                 fail(f"Devotee {form}: welcome bubble shows the first time")
             shot(pg, f"01-devotee-help-button-{form}")
             if open_chat(pg, f"Devotee {form}"):
+                categories_in_view(pg, f"Devotee {form}")
                 txt = chat_text(pg)
                 check("Hare Krishna" in txt and "For this page" in txt, f"Devotee {form}: greeting + page topics")
                 shot(pg, f"02-devotee-chat-home-{form}", sheet=form == "desktop")
@@ -175,6 +201,7 @@ def main():
             ctx = browser.new_context(**opts)
             pg, errors = login(ctx, *ROLES["Sector Sevak"])
             if open_chat(pg, f"Sector Sevak {form}"):
+                categories_in_view(pg, f"Sector Sevak {form}")
                 ask(pg, "reports waiting", "Reports to review")
                 shot(pg, f"09-sector-live-waiting-{form}", sheet=form == "desktop")
                 ask(pg, "all dhams sales", "own Dham")
@@ -195,6 +222,7 @@ def main():
             ctx = browser.new_context(**opts)
             pg, errors = login(ctx, *ROLES["Contact Sevak"])
             if open_chat(pg, f"Contact Sevak {form}"):
+                categories_in_view(pg, f"Contact Sevak {form}")
                 ask(pg, "how many contacts", "Added today")
                 ask(pg, "books sold", "Contact Sevak")
             for k in ("books", "waiting", "noRep"):
@@ -208,6 +236,7 @@ def main():
             ctx = browser.new_context(**opts)
             pg, errors = login(ctx, *ROLES["Chakra Sevak"])
             if open_chat(pg, f"Chakra Sevak {form}"):
+                categories_in_view(pg, f"Chakra Sevak {form}")
                 ask(pg, "dhams not reported", "Dhams with no report yet")
                 ask(pg, "how many left in central", "Left in Central")
                 shot(pg, f"10-chakra-live-{form}", sheet=form == "desktop")
@@ -228,6 +257,24 @@ def main():
             pg.goto(BASE + "/help-insights")
             pg.wait_for_load_state("networkidle")
             check("Help insights" in pg.inner_text("main"), "help insights page opens")
+            # the Help button must never cover the end of a page (2026-12-21: it hid a number on this page)
+            for path in ("/help-insights", "/dashboard", "/reports", "/money"):
+                pg.goto(BASE + path)
+                pg.wait_for_load_state("networkidle")
+                pg.evaluate("window.scrollTo(0, document.documentElement.scrollHeight)")
+                pg.wait_for_timeout(2200)
+                fab = pg.locator("[data-testid=help-fab]").bounding_box()
+                # where the page's content ends: the bottom of <main> minus its bottom padding
+                last = pg.evaluate("""() => { const m = document.querySelector('main');
+                    return m.getBoundingClientRect().bottom - parseFloat(getComputedStyle(m).paddingBottom); }""")
+                check(fab is not None and last <= fab["y"] + 1, f"Chakra {form} {path}: page end clears the Help button (content bottom {last:.0f}, button top {fab and fab['y']:.0f})")
+            pg.goto(BASE + "/dashboard")
+            pg.wait_for_load_state("networkidle")
+            pg.mouse.wheel(0, 400)
+            pg.wait_for_timeout(400)
+            check(pg.locator("[data-testid=help-fab][data-compact]").count() == 1, f"Chakra {form}: Help button shrinks while scrolling down")
+            pg.goto(BASE + "/help-insights")
+            pg.wait_for_load_state("networkidle")
             shot(pg, f"11-chakra-help-insights-{form}")
             check(not errors, f"Chakra {form}: no page errors {errors}")
             ctx.close()

@@ -158,6 +158,27 @@ const LIVE: Record<string, Fn> = {
     return { title: "All Dhams today", rows: [["Total", `${plural(books, "book")} · ${inr(value)}`], ...all.map((d) => [d.name, `${plural(d.today.total, "book")} · ${inr(d.today.amount)}`] as [string, string])] };
   },
 
+  /** Yesterday's sales: a devotee sees their own, a Sector Sevak their Dham, the Chakra Sevak every Dham. */
+  async yesterday(u) {
+    const day = addDays(todayIST(), -1);
+    const label = `Yesterday, ${fmtDate(day)}`;
+    if (u.role === "admin") {
+      const r = (await db.execute(sql`
+        select d.name, coalesce(sum(r.total_sold),0)::int as n, coalesce(sum(r.sales_paise),0)::bigint as v
+        from dham d left join daily_report r on r.dham_id = d.id and r.report_date = ${day} and r.status in ('submitted','approved')
+        group by d.id, d.name order by n desc, d.name`)) as unknown as { name: string; n: number; v: number }[];
+      const n = r.reduce((a, x) => a + Number(x.n), 0), v = r.reduce((a, x) => a + Number(x.v), 0);
+      return { title: `All Dhams, ${label}`, rows: [["Total", `${plural(n, "book")} · ${inr(v)}`], ...r.map((x) => [x.name, `${plural(Number(x.n), "book")} · ${inr(Number(x.v))}`] as [string, string])], note: "From sent and approved daily reports." };
+    }
+    const where = u.role === "manager" ? sql`dham_id = ${u.dhamId}` : sql`devotee_id = ${u.id}`;
+    const [x] = (await db.execute(sql`
+      select coalesce(sum(total_sold),0)::int as n, coalesce(sum(sales_paise),0)::bigint as v, count(distinct devotee_id)::int as p
+      from daily_report where ${where} and report_date = ${day} and status in ('submitted','approved')`)) as unknown as { n: number; v: number; p: number }[];
+    const rows: [string, string][] = [["Books", num(Number(x.n))], ["Value", inr(Number(x.v))]];
+    if (u.role === "manager") rows.push(["Devotees who reported", num(Number(x.p))]);
+    return { title: u.role === "manager" ? `${u.dhamName ?? "Your Dham"}, ${label}` : `Your sales, ${label}`, rows, note: "From sent and approved daily reports." };
+  },
+
   /* Contact Sevak: own contacts only */
   async contacts(u) {
     const s = await contactStats(u, {}, true);

@@ -147,6 +147,14 @@ for (const u of [dev, sec, chk, con, cenDev]) {
   }
 }
 
+// "yesterday sales" (seen as not understood in Help insights, 2026-12-21)
+expect(chk, "yesterday sales", "yday-all-live");
+expect(chk, "how many books sold yesterday", "yday-all-live");
+expect(sec, "yesterday sales", "yday-dham-live");
+expect(dev, "yesterday sales", "yday-live");
+expect(dev, "i forgot to enter yesterday sales", "sales-missed");
+ok(liveKeysFor(dev).has("yesterday") && liveKeysFor(sec).has("yesterday") && liveKeysFor(chk).has("yesterday") && !liveKeysFor(con).has("yesterday"), "yesterday live key per role");
+
 /* --- suggestions while typing: half words must already show something --- */
 const sugg = (u: AppUser, q: string, id: string) => {
   const m = match(buildIndex(topicsFor(u)), q, true);
