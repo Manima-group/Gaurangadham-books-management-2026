@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { ActionForm, SubmitButton } from "@/components/client";
 import { EditPanel } from "@/components/edit-panel";
 import { Field } from "@/components/ui";
+import { PersonPicker } from "@/components/search";
 import { cancelTempleVisit, confirmTempleVisit, reopenTempleVisit, settleTempleVisit, setTempleSetting, startTempleVisit } from "@/app/actions/temple";
 
 const rs = (p: number) => "₹" + (p / 100).toLocaleString("en-IN", { maximumFractionDigits: 2 });
@@ -11,8 +12,10 @@ const match = (q: string, s: string) => q.trim().split(/\s+/).every((w) => s.toL
 
 type Book = { id: number; title: string; language: string; price: number };
 
-/** Step 1: books taken from the Temple Store. */
-export function TakeForm({ books, people, sameDay }: { books: Book[]; people?: { id: string; name: string }[]; sameDay: boolean }) {
+type Person = { id: string; label: string; sub?: string; search?: string };
+
+/** Step 1: the Temple Store Sevak gives books to a person. */
+export function TakeForm({ books, people, sameDay }: { books: Book[]; people: Person[]; sameDay: boolean }) {
   const [q, setQ] = useState("");
   const [qty, setQty] = useState<Record<number, string>>({});
   const total = Object.values(qty).reduce((a, v) => a + (Number(v) || 0), 0);
@@ -22,15 +25,10 @@ export function TakeForm({ books, people, sameDay }: { books: Book[]; people?: {
     <ActionForm action={async (s, fd) => { const r = await startTempleVisit(s, fd); if (r.status === "success") setQty({}); return r; }}>
       {(s) => (
         <>
-          {people && people.length > 0 && (
-            <Field label="For whom?" htmlFor="devoteeId" help="Leave as yourself, or record it for a person of your Dham.">
-              <select id="devoteeId" name="devoteeId" className="field-input" defaultValue="">
-                <option value="">Myself</option>
-                {people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-              </select>
-            </Field>
-          )}
-          <Field label="Which books did you take from the Temple Store?" htmlFor="temple-search">
+          <Field label="Give to" htmlFor="devoteeId" error={s.fieldErrors?.devoteeId} help="People with Temple sale turned on (their Dham's switch and their own).">
+            <PersonPicker name="devoteeId" options={people} what="person" testId="temple-person" />
+          </Field>
+          <Field label="Which books are you giving?" htmlFor="temple-search">
             <input id="temple-search" className="field-input" placeholder="Search a book" value={q} onChange={(e) => setQ(e.target.value)} />
           </Field>
           <ul className="divide-y divide-stone-100 rounded-xl border border-stone-200" data-testid="take-books">
@@ -47,9 +45,9 @@ export function TakeForm({ books, people, sameDay }: { books: Book[]; people?: {
             {shown.length === 0 && <li className="px-3 py-3 text-sm text-ink-500">No book matches “{q}”.</li>}
           </ul>
           <p className="rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-900 ring-1 ring-amber-200" data-testid="take-total">
-            Taking <b>{total}</b> {total === 1 ? "book" : "books"} worth <b>{rs(value)}</b>. These books stay apart from your own books.{sameDay ? " Settle them today." : ""}
+            Giving <b>{total}</b> {total === 1 ? "book" : "books"} worth <b>{rs(value)}</b>. They stay apart from the person’s own books.{sameDay ? " Settle them today." : ""}
           </p>
-          <SubmitButton pending="Saving…" className="w-full sm:w-auto">Start Temple sale</SubmitButton>
+          <SubmitButton pending="Saving…" className="w-full sm:w-auto">Give books</SubmitButton>
         </>
       )}
     </ActionForm>
@@ -95,20 +93,20 @@ export function SettleForm({ visitId, lines }: { visitId: number; lines: Line[] 
             Sold at the temple: <b>{soldAll}</b> · Money to settle: <b>{rs(due)}</b>
           </p>
           <div className="grid gap-3 sm:grid-cols-3">
-            <Field label="Cash (₹)" htmlFor="cash" error={s.fieldErrors?.cash}>
-              <input id="cash" name="cash" inputMode="decimal" className="field-input" value={cash} onChange={(e) => setCash(e.target.value.replace(/[^\d.]/g, ""))} />
+            <Field label="Cash (₹)" htmlFor={`cash-${visitId}`} error={s.fieldErrors?.cash}>
+              <input id={`cash-${visitId}`} name="cash" inputMode="decimal" className="field-input" value={cash} onChange={(e) => setCash(e.target.value.replace(/[^\d.]/g, ""))} />
             </Field>
-            <Field label="UPI (₹)" htmlFor="upi" error={s.fieldErrors?.upi}>
-              <input id="upi" name="upi" inputMode="decimal" className="field-input" value={upi} onChange={(e) => setUpi(e.target.value.replace(/[^\d.]/g, ""))} />
+            <Field label="UPI (₹)" htmlFor={`upi-${visitId}`} error={s.fieldErrors?.upi}>
+              <input id={`upi-${visitId}`} name="upi" inputMode="decimal" className="field-input" value={upi} onChange={(e) => setUpi(e.target.value.replace(/[^\d.]/g, ""))} />
             </Field>
-            <Field label="UPI reference" htmlFor="upiRef" optional>
-              <input id="upiRef" name="upiRef" className="field-input" />
+            <Field label="UPI reference" htmlFor={`upiRef-${visitId}`} optional>
+              <input id={`upiRef-${visitId}`} name="upiRef" className="field-input" />
             </Field>
           </div>
           <p className={`text-sm ${paid < due ? "text-red-700" : "text-emerald-800"}`} data-testid="settle-paid">
             {paid < due ? `Short by ${rs(due - paid)}` : paid > due ? `Paid ${rs(paid)} — ${rs(paid - due)} extra is recorded as a donation` : due ? "Amount matches ✓" : "Nothing sold — nothing to pay"}
           </p>
-          <SubmitButton pending="Saving…" className="w-full sm:w-auto">Give back &amp; settle</SubmitButton>
+          <SubmitButton pending="Saving…" className="w-full sm:w-auto">Take back &amp; settle</SubmitButton>
         </>
       )}
     </ActionForm>
@@ -117,10 +115,10 @@ export function SettleForm({ visitId, lines }: { visitId: number; lines: Line[] 
 
 export function CancelVisit({ visitId }: { visitId: number }) {
   return (
-    <EditPanel label="Cancel this Temple sale" tone="danger" testId="cancel-visit">
+    <EditPanel label="Cancel" tone="danger" inline testId={`cancel-visit-${visitId}`}>
       <ActionForm action={cancelTempleVisit}>
         <input type="hidden" name="visitId" value={visitId} />
-        <p className="text-sm text-ink-700">Use this only if no book was sold. All books taken are counted as given back.</p>
+        <p className="text-sm text-ink-700">Use this only if no book was sold (or the books were given by mistake). All books are counted as back in the Temple Store.</p>
         <SubmitButton variant="danger" pending="…">Yes, cancel it</SubmitButton>
       </ActionForm>
     </EditPanel>
@@ -163,5 +161,14 @@ export function TempleSwitch({ which, on, label, help }: { which: "enabled" | "s
         <SubmitButton size="sm" variant={on ? "secondary" : "primary"} pending="…">{on ? "Turn OFF" : "Turn ON"}</SubmitButton>
       </ActionForm>
     </li>
+  );
+}
+
+/** Temple Store: take back what is left and the money for one open visit. */
+export function SettlePanel({ visitId, name, lines }: { visitId: number; name: string; lines: Line[] }) {
+  return (
+    <EditPanel label="Take back & settle" title={`Take back & settle · ${name}`} testId={`settle-${visitId}`}>
+      <SettleForm visitId={visitId} lines={lines} />
+    </EditPanel>
   );
 }

@@ -97,11 +97,19 @@ export const NAV: Record<Role, NavItem[]> = {
 };
 
 /** Menu for this person: items needing an access grant show only when a Chakra Sevak gave it. */
-export function navFor(u: { role: Role; canSeeAvailability: boolean; approvalStatus: string; canDistribute: boolean; canViewDhamSales: boolean; isCentral?: boolean; eventStalls?: boolean; templeSale?: boolean; templeDham?: boolean; templeOn?: boolean; isTempleStore?: boolean }): NavItem[] {
+export function navFor(u: { role: Role; canSeeAvailability: boolean; approvalStatus: string; canDistribute: boolean; canViewDhamSales: boolean; isCentral?: boolean; eventStalls?: boolean; templeSale?: boolean; templeDham?: boolean; templeOn?: boolean; isTempleStore?: boolean; templeStoreOnly?: boolean }): NavItem[] {
   // Awaiting approval: Home and outreach (contact collection) only. Rejected: Home only.
   // The account link is always in the menu footer.
   if (u.approvalStatus !== "approved")
     return NAV[u.role].filter((i) => i.href === "/dashboard" || (u.approvalStatus === "pending" && u.role === "devotee" && i.outreach));
+  // Temple Store Sevak (a devotee): only the Temple Store and contact collection.
+  if (u.templeStoreOnly)
+    return [
+      { href: "/dashboard", label: "Home", icon: "🏠", mobile: true, group: "Today" },
+      { href: "/temple", label: "Temple Store", short: "Temple", icon: "🛕", mobile: true, group: "Temple Store" },
+      ...NAV.devotee.filter((i) => i.outreach).map((i) => ({ ...i, mobile: true })),
+      ...(u.isCentral ? [{ href: "/central", label: "Central Store", short: "Central", icon: "🏬", group: "Central Store" }] : []),
+    ];
   const items = NAV[u.role].filter(
     (i) =>
       (i.needs !== "availability" || u.canSeeAvailability) &&
@@ -118,10 +126,10 @@ export function navFor(u: { role: Role; canSeeAvailability: boolean; approvalSta
     );
   // Temple sale: behind the app, Dham and person switches (all OFF by default). Chakra Sevak always (to switch it on).
   const temple = { href: "/temple", label: "Temple sale", icon: "🛕" };
+  if (u.role !== "admin" && u.isTempleStore && u.templeOn) items.push({ href: "/temple", label: "Temple Store", icon: "🛕", group: "Temple Store", mobile: u.role === "devotee" && !u.canDistribute });
   if (u.role === "admin") items.push({ ...temple, group: "Stalls & Returns" });
   else if (u.role === "manager" && (u.templeSale || u.templeDham)) items.push({ ...temple, group: "Transfer & Stalls" });
   else if (u.role === "devotee" && u.templeSale) items.push({ ...temple, group: "Books & Stalls" });
-  if (u.role !== "admin" && u.isTempleStore && u.templeOn) items.push({ href: "/temple", label: "Temple counter", icon: "🛕", group: "Temple Store", mobile: u.role === "devotee" && !u.canDistribute });
   if (u.role === "manager") items.push({ href: "/central/request", label: "Books from Central", icon: "🚚", group: "Stock" });
   return items.filter((i, k) => items.findIndex((j) => j.href === i.href) === k);
 }
@@ -137,6 +145,7 @@ export const SECTIONS: Record<string, { short?: string; icon: string; order: num
   "Stalls & Returns": { short: "Stalls", icon: "stalls", order: 3 },
   "My Sales": { icon: "mine", order: 4 },
   "Central Store": { short: "Central", icon: "central", order: 5 },
+  "Temple Store": { short: "Temple", icon: "central", order: 5 },
   Outreach: { icon: "outreach", order: 6 },
   People: { icon: "people", order: 7 },
   "People & Settings": { short: "People", icon: "people", order: 7 },
@@ -156,7 +165,7 @@ export function bottomNavFor(u: Parameters<typeof navFor>[0]): NavItem[] {
   const by = (href: string) => items.find((i) => i.href === href);
   const order = u.approvalStatus === "approved" && u.canDistribute
     ? ["/dashboard", "/my/sales", "/my/books", "/my/money", "/contacts/new"]
-    : ["/dashboard", "/central", "/contacts/new", "/contacts/mine", "/dham-sales"];
+    : ["/dashboard", "/temple", "/central", "/contacts/new", "/contacts/mine", "/dham-sales"];
   const list = order.map(by).filter((i): i is NavItem => !!i);
   if (!(u.approvalStatus === "approved" && u.canDistribute)) list.push(PROFILE);
   return list.slice(0, 5).map((i) => ({ ...i, mobile: true }));

@@ -29,8 +29,10 @@ export type AppUser = {
   canViewDhamSales: boolean;
   /** Central Store Sevak (or Chakra Sevak): Central receive / send. */
   isCentral: boolean;
-  /** Chakra Sevak or Temple Store Sevak: confirms Temple sales (books given back + money settled at the temple). */
+  /** Chakra Sevak or Temple Store Sevak: gives Temple Store books to people and settles them (books back + money). */
   isTempleStore: boolean;
+  /** A devotee who is the Temple Store Sevak: sees only the Temple Store and contact collection. */
+  templeStoreOnly: boolean;
   /** Temple sale master switch (organization) is ON. */
   templeOn: boolean;
   /** May record Temple sales: app switch + Dham switch + own switch all ON, and book work allowed. */
@@ -117,6 +119,8 @@ export const getUser = cache(async (): Promise<AppUser | null> => {
     const [d] = await db.select({ on: schema.dham.templeSalesEnabled }).from(schema.dham).where(eq(schema.dham.id, dhamId));
     templeDham = !!d?.on;
   }
+  // A devotee who is the Temple Store Sevak works only at the Temple Store: Temple Store + contact collection, nothing else.
+  const storeOnly = approved && role === "devotee" && !viewer && u.isTempleStoreSevak;
   return {
     id: u.id,
     name: u.name,
@@ -128,15 +132,15 @@ export const getUser = cache(async (): Promise<AppUser | null> => {
     dhamName,
     isCoSevak: viewer ? false : u.isCoSevak,
     // Book Availability stays its own grant (Chakra Sevak gives it). For a devotee it works only while Book Distribution is on too.
-    canSeeAvailability: approved && (role === "admin" || (role === "manager" && !viewer && u.canSeeAvailability) || (role === "devotee" && u.canSeeAvailability && u.canDistributeBooks)),
+    canSeeAvailability: approved && (role === "admin" || (role === "manager" && !viewer && u.canSeeAvailability) || (role === "devotee" && !storeOnly && u.canSeeAvailability && u.canDistributeBooks)),
     approvalStatus: u.approvalStatus,
-    canDistribute: approved && (role !== "devotee" || u.canDistributeBooks),
-    canViewDhamSales: approved && (role === "admin" || role === "manager" || (role === "devotee" && u.canViewDhamSales)),
+    canDistribute: approved && (role !== "devotee" || (u.canDistributeBooks && !storeOnly)),
+    canViewDhamSales: approved && (role === "admin" || role === "manager" || (role === "devotee" && !storeOnly && u.canViewDhamSales)),
     isCentral: approved && (role === "admin" || (!viewer && u.isCentralStoreSevak)),
     isTempleStore: approved && (role === "admin" || (!viewer && u.isTempleStoreSevak)),
     templeOn: approved && templeOn,
     templeDham: approved && templeOn && templeDham,
-    templeSale: approved && templeOn && templeDham && u.canTempleSale && (role === "manager" || (role === "devotee" && u.canDistributeBooks)),
+    templeSale: approved && templeOn && templeDham && u.canTempleSale && (role === "manager" || (role === "devotee" && !storeOnly && u.canDistributeBooks)),
     isMainAdmin: !viewer && u.role === "admin" && u.isMainAdmin,
     readOnly: viewer,
     accessUntil: me.accessUntil ?? null,
@@ -144,7 +148,8 @@ export const getUser = cache(async (): Promise<AppUser | null> => {
     selfId: me.id,
     selfName: me.name,
     selfPhone: me.phone,
-    eventStalls: approved && eventStalls,
+    eventStalls: approved && eventStalls && !storeOnly,
+    templeStoreOnly: storeOnly,
   };
 });
 

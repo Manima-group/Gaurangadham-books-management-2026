@@ -25,9 +25,9 @@ export const TEMPLE_LINES = sql`(select v.dham_id, v.devotee_id, v.visit_date as
   where v.status in ('settled','confirmed') and l.sold_qty > 0)`;
 
 export const VISIT_STATUS = {
-  open: { label: "Open — books with the devotee", tone: "amber" as const },
+  open: { label: "Books with the person", tone: "amber" as const },
   settled: { label: "Waiting for Temple Store Sevak", tone: "blue" as const },
-  confirmed: { label: "Settled at the temple", tone: "green" as const },
+  confirmed: { label: "Settled with the Temple Store", tone: "green" as const },
   cancelled: { label: "Cancelled", tone: "gray" as const },
 };
 
@@ -113,4 +113,13 @@ export async function templeConfirmers() {
   const r = await db.select({ id: schema.user.id }).from(schema.user)
     .where(and(eq(schema.user.isActive, true), sql`(${schema.user.role} = 'admin' or ${schema.user.isTempleStoreSevak})`));
   return r.map((x) => x.id);
+}
+
+/** People the Temple Store Sevak may give books to: Temple sale ON for the app, their Dham and themselves. */
+export async function templePeople() {
+  const rows = (await db.execute(sql`select u.id, u.name, u.phone, d.name as dham from "user" u join dham d on d.id = u.dham_id
+    where u.is_active and u.approval_status = 'approved' and u.can_temple_sale and d.temple_sales_enabled
+      and (u.role = 'manager' or (u.role = 'devotee' and u.can_distribute_books))
+    order by u.name`)) as unknown as { id: string; name: string; phone: string | null; dham: string }[];
+  return rows.map((r) => ({ id: r.id, label: r.name, sub: `${r.dham}${r.phone ? ` · ${r.phone}` : ""}`, search: `${r.phone ?? ""} ${r.dham}` }));
 }
