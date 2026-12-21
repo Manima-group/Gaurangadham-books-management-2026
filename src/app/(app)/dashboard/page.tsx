@@ -9,7 +9,7 @@ import { ManagerDashboard } from "./manager";
 import { DevoteeDashboard } from "./devotee";
 import { LimitedDashboard, PendingDashboard } from "./pending";
 import { HomePriceCard } from "@/components/price-list";
-import { TempleCard } from "@/components/temple-card";
+import { TempleCard, TempleStoreHome } from "@/components/temple-card";
 
 export default async function Dashboard({ searchParams }: { searchParams: Promise<{ denied?: string }> }) {
   const u = await requireSignedIn();
@@ -17,6 +17,9 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   if (u.approvalStatus !== "approved") return <PendingDashboard user={u} />;
   if (!u.onboarded) redirect("/welcome");
   const sp = await searchParams;
+  const storeHome = u.role !== "admin" && u.isTempleStore;
+  // Someone who is only a Temple Store Sevak (no book distribution of their own) sees just the Temple Store home.
+  const storeOnly = u.templeStoreOnly;
   return (
     <>
       {sp.denied && (
@@ -31,9 +34,10 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
           <PushCard publicKey={pushPublicKey()} variant="dashboard" />
         </div>
       )}
+      {storeHome && <TempleStoreHome user={u} />}
       {/* Temple sale ("At the temple"): devotees with book work see it inside their dashboard. */}
       {u.role !== "contact" && !(u.role === "devotee" && u.canDistribute) && <div className="mb-4 lg:max-w-xl"><TempleCard user={u} /></div>}
-      {u.role === "admin" ? <AdminDashboard /> : u.role === "manager" ? <ManagerDashboard user={u} /> : u.role === "contact" ? <ContactDashboard user={u} /> : u.canDistribute ? <DevoteeDashboard user={u} /> : <LimitedDashboard user={u} />}
+      {storeOnly ? null : u.role === "admin" ? <AdminDashboard /> : u.role === "manager" ? <ManagerDashboard user={u} /> : u.role === "contact" ? <ContactDashboard user={u} /> : u.canDistribute ? <DevoteeDashboard user={u} /> : <LimitedDashboard user={u} />}
       <div className="mt-4 lg:max-w-xl"><HomePriceCard /></div>
     </>
   );

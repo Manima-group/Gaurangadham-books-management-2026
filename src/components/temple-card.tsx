@@ -1,7 +1,8 @@
 import Link from "next/link";
 import type { AppUser } from "@/lib/session";
 import { templeSettings, templeSold, totals, visits } from "@/lib/temple";
-import { fmtDate, inr, num } from "@/lib/format";
+import { fmtDate, inr, num, todayIST } from "@/lib/format";
+import { Alert, PageHeader, StatCard } from "@/components/ui";
 
 /**
  * Home card for Temple sale ("At the temple"). Shows nothing unless Temple sale is on for this person / Dham.
@@ -9,7 +10,7 @@ import { fmtDate, inr, num } from "@/lib/format";
  * Sector Sevak / Chakra Sevak / Temple Store Sevak: books sold at the temple in scope and visits not settled.
  */
 export async function TempleCard({ user }: { user: AppUser }) {
-  const store = user.isTempleStore && user.templeOn;
+  const store = user.role === "admin" && user.isTempleStore && user.templeOn;
   const dham = user.role === "manager" && user.templeDham;
   if (!user.templeSale && !store && !dham) return null;
   const scope = store ? {} : dham ? { dhamId: user.dhamId } : { devoteeId: user.id };
@@ -33,5 +34,44 @@ export async function TempleCard({ user }: { user: AppUser }) {
       </span>
       <span className="text-sm font-semibold text-brand-700">Open ›</span>
     </Link>
+  );
+}
+
+/**
+ * Temple Store Sevak's own home: who has Temple Store books now, what is overdue, today's sales and money,
+ * and a big "Give books" button. Shown at the top of Home for a Temple Store Sevak (not for the Chakra Sevak).
+ */
+export async function TempleStoreHome({ user }: { user: AppUser }) {
+  const today = todayIST();
+  const [s, open, todays] = await Promise.all([templeSettings(), visits({ status: "open" }), visits({ from: today, to: today })]);
+  const t = totals(todays);
+  const overdue = open.filter((v) => v.overdue).length;
+  return (
+    <section className="mb-4" data-testid="temple-store-home">
+      <PageHeader title={`🛕 Temple Store · Hare Krishna, ${user.name.split(" ")[0]} 🙏`} crumbs={[{ label: "Home" }]}
+        doHere="Give books from the Temple Store to people selling at the temple. When they finish, take back what is left and the money." />
+      {!s.on ? (
+        <Alert tone="blue" title="Temple sale is turned off">The Chakra Sevak turns it on for the app, for each Dham and for each person.</Alert>
+      ) : (
+        <>
+          <div className="mb-3 grid grid-cols-2 gap-3 lg:grid-cols-4">
+            <StatCard label="Books with people now" value={num(open.reduce((a, v) => a + v.taken, 0))} tone={open.length ? "amber" : "gray"} href="/temple#with-people" hint={`${open.length} ${open.length === 1 ? "person" : "people"}`} />
+            <StatCard label={s.sameDay ? "Overdue (not settled)" : "From earlier days"} value={num(overdue)} tone={overdue ? "red" : "gray"} href="/temple?status=open" hint={overdue ? "Settle these first" : "All up to date"} />
+            <StatCard label="Sold today" value={num(t.sold)} tone="green" href={`/temple?status=done&from=${today}&to=${today}`} hint="At the temple" />
+            <StatCard label="Money today" value={inr(t.money)} tone="purple" href={`/temple?status=done&from=${today}&to=${today}`} hint="Settled with you" />
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Link href="/temple#give" className="btn-primary" data-testid="give-books">🛕 Give books</Link>
+            <Link href="/temple#with-people" className="btn-secondary">Take back &amp; settle</Link>
+          </div>
+        </>
+      )}
+      {user.templeStoreOnly && (
+        <div className="mt-4 flex flex-wrap gap-2" data-testid="store-contacts">
+          <Link href="/contacts/new" className="btn-secondary">➕ Collect a contact</Link>
+          <Link href="/contacts/mine" className="btn-secondary">📇 My contacts</Link>
+        </div>
+      )}
+    </section>
   );
 }

@@ -9,37 +9,43 @@ import { logActivity, notify } from "@/lib/activity";
 import { lockKey } from "@/lib/stock";
 import { reverseMovements } from "@/lib/ledger";
 import { inr, num, toPaise, todayIST } from "@/lib/format";
-import { TEMPLE_HOLDER, TV, refTv, templeConfirmers, templeSettings } from "@/lib/temple";
+import { TEMPLE_HOLDER, TV, refTv, templeSettings } from "@/lib/temple";
 
 type Visit = typeof schema.templeVisit.$inferSelect;
 const done = () => { revalidatePath("/temple"); revalidatePath("/dashboard"); };
 
-/** Who the visit is for, checked against the three switches. A Sector Sevak may record for a person of their Dham. */
-async function personFor(u: Awaited<ReturnType<typeof requireApproved>>, forId: string | null) {
-  const id = forId && forId !== u.id ? forId : u.id;
-  const [p] = await db.select().from(schema.user).where(eq(schema.user.id, id));
+/** Who the books are given to, checked against the three switches. Only the Temple Store Sevak (or a Chakra Sevak) gives books out. */
+async function personFor(forId: string | null) {
+  if (!forId) return { err: "Choose who you are giving the books to." };
+  const [p] = await db.select().from(schema.user).where(eq(schema.user.id, forId));
   if (!p || !p.isActive || p.approvalStatus !== "approved" || (p.role !== "devotee" && p.role !== "manager") || !p.dhamId) return { err: "This person can't use Temple sale." };
-  if (id !== u.id && !(u.role === "manager" && p.dhamId === u.dhamId)) return { err: "You can record a Temple sale only for people of your own Dham." };
   const s = await templeSettings();
   const [d] = await db.select({ on: schema.dham.templeSalesEnabled, name: schema.dham.name }).from(schema.dham).where(eq(schema.dham.id, p.dhamId));
-  if (!s.on || !d?.on) return { err: "Temple sale is turned off.", hint: "Ask the Chakra Sevak to turn it on for the app and for your Dham." };
+  if (!s.on) return { err: "Temple sale is turned off.", hint: "The Chakra Sevak turns it on on the Temple sale page." };
+  if (!d?.on) return { err: `Temple sale is off for ${d?.name ?? "this Dham"}.`, hint: "The Chakra Sevak turns it on in Dham Settings." };
   if (!p.canTempleSale) return { err: `Temple sale is not turned on for ${p.name}.`, hint: "The Sector Sevak or Chakra Sevak turns it on in Dhams & Devotees." };
   if (p.role === "devotee" && !p.canDistributeBooks) return { err: `${p.name} doesn't have Book Distribution.` };
   return { p, dham: d.name, sameDay: s.sameDay };
 }
+
+/** Temple Store Sevak or Chakra Sevak, not view-only. */
+async function requireStore() {
+  const u = await requireApproved("devotee", "manager", "admin");
+  return u.isTempleStore && !u.readOnly ? u : null;
+}
+const NOT_STORE = "Only the Temple Store Sevak can do this.";
 
 async function loadVisit(id: number) {
   const [v] = await db.select().from(schema.templeVisit).where(eq(schema.templeVisit.id, id));
   return v as Visit | undefined;
 }
 
-/** May this user act for the visit's person (the person, or their Sector Sevak)? */
-const mayAct = (u: { id: string; role: string; dhamId: number | null }, v: Visit) => v.devoteeId === u.id || (u.role === "manager" && u.dhamId === v.dhamId);
 
-/** Step 1: take books from the Temple Store. Copies are held by the visit, not the devotee. */
+/** Step 1: the Temple Store Sevak gives books to a person. Copies are held by the visit, not the person. */
 export async function startTempleVisit(_: ActionState, fd: FormData): Promise<ActionState> {
-  const u = await requireApproved("devotee", "manager");
-  const who = await personFor(u, fd.get("devoteeId") ? String(fd.get("devoteeId")) : null);
+  const u = await requireStore();
+  if (!u) return fail(NOT_STORE);
+  const who = await personFor(fd.get("devoteeId") ? String(fd.get("devoteeId")) : null);
   if ("err" in who) return fail(who.err!, who.hint);
   const { p } = who;
   const today = todayIST();
@@ -54,7 +60,7 @@ export async function startTempleVisit(_: ActionState, fd: FormData): Promise<Ac
     if (q > 0) lines.push({ bookId: b.id, qty: q, price: b.price, title: b.title });
   }
   if (Object.keys(errors).length) return fail("Please check the numbers.", undefined, errors);
-  if (!lines.length) return fail("Enter how many copies you took.", "Type the number of copies next to each book taken from the Temple Store.");
+  if (!lines.length) return fail("Enter how many copies you are giving.", "Type the number of copies next to each book.");
   let id = 0;
   const res = await db.transaction(async (tx) => {
     await lockKey(tx, `temple:${p.id}`);
@@ -71,20 +77,22 @@ export async function startTempleVisit(_: ActionState, fd: FormData): Promise<Ac
     })));
     return null;
   });
-  if (res === "overdue") return fail("An earlier Temple sale is not settled yet.", "Give back the books and settle the money for it first — Temple sales must be settled the same day.");
-  if (res === "open") return fail("There is already an open Temple sale.", "Finish it first: give back the books left and settle the money.");
+  if (res === "overdue") return fail(`${p.name} has an earlier Temple sale not settled yet.`, "Take back the books left and settle the money for it first — Temple sales must be settled the same day.");
+  if (res === "open") return fail(`${p.name} already has books from the Temple Store.`, "Settle that first (books given back and money), then give new books.");
   const total = lines.reduce((a, l) => a + l.qty, 0);
-  await logActivity(u.id, `${u.name} recorded ${num(total)} books taken from the Temple Store${p.id !== u.id ? ` for ${p.name}` : ""} (${refTv(id)})`, { dhamId: p.dhamId });
+  await notify([p.id].filter((x) => x !== u.id), "Books given to you at the temple 🛕", `${num(total)} books from the Temple Store (${refTv(id)}). Sell them at the temple, then give back what is left and settle with the Temple Store Sevak${who.sameDay ? " today" : ""}.`, "/temple");
+  await logActivity(u.id, `${u.name} gave ${num(total)} books from the Temple Store to ${p.name} (${refTv(id)})`, { dhamId: p.dhamId });
   done();
-  return ok(`Temple sale started: ${num(total)} books taken from the Temple Store.`,
-    who.sameDay ? "At the end of the day, give back what is left and settle the money — it must be done today." : "When you finish, give back what is left and settle the money.");
+  return ok(`Given ${num(total)} books to ${p.name}.`,
+    who.sameDay ? "At the end of the day, take back what is left and settle the money — it must be done today." : "When they finish, take back what is left and settle the money.");
 }
 
-/** Step 3: give back what is left and settle the money at the temple. Sold = taken − returned. */
+/** Step 3: the Temple Store Sevak takes back what is left and the money. Sold = taken − returned. Done and checked in one step. */
 export async function settleTempleVisit(_: ActionState, fd: FormData): Promise<ActionState> {
-  const u = await requireApproved("devotee", "manager");
+  const u = await requireStore();
+  if (!u) return fail(NOT_STORE);
   const v = await loadVisit(Number(fd.get("visitId")));
-  if (!v || !mayAct(u, v)) return fail("This Temple sale was not found.");
+  if (!v) return fail("This Temple sale was not found.");
   if (v.status !== "open") return fail("This Temple sale is already settled.");
   const lines = await db.select().from(schema.templeVisitLine).where(eq(schema.templeVisitLine.visitId, v.id));
   const errors: Record<string, string> = {};
@@ -115,24 +123,26 @@ export async function settleTempleVisit(_: ActionState, fd: FormData): Promise<A
       ...upd.filter((l) => l.ret).map((l) => ({ ...base, kind: "temple_return" as const, bookId: l.bookId, qty: l.ret, toHolder: TEMPLE_HOLDER })),
     ];
     if (moves.length) await tx.insert(schema.stockMovement).values(moves);
-    await tx.update(schema.templeVisit).set({ status: "settled", cashPaise: cash, upiPaise: upi, upiRef, settledAt: new Date(), settledBy: u.id }).where(eq(schema.templeVisit.id, v.id));
+    const now = new Date();
+    await tx.update(schema.templeVisit).set({ status: "confirmed", cashPaise: cash, upiPaise: upi, upiRef, settledAt: now, settledBy: u.id, confirmedAt: now, confirmedBy: u.id }).where(eq(schema.templeVisit.id, v.id));
     return null;
   });
   if (res) return fail("This Temple sale is already settled.");
   const sold = upd.reduce((a, l) => a + l.sold, 0), ret = upd.reduce((a, l) => a + l.ret, 0);
   const [p] = await db.select({ name: schema.user.name }).from(schema.user).where(eq(schema.user.id, v.devoteeId));
-  await notify((await templeConfirmers()).filter((x) => x !== u.id), `Temple sale to confirm: ${p?.name ?? ""}`,
-    `${num(sold)} sold · ${num(ret)} given back · ${inr(cash + upi)} settled (${refTv(v.id)}).`, "/temple?status=settled");
-  await logActivity(u.id, `${u.name} settled Temple sale ${refTv(v.id)}: ${num(sold)} sold, ${num(ret)} given back, ${inr(cash + upi)}`, { dhamId: v.dhamId });
+  await notify([v.devoteeId].filter((x) => x !== u.id), "Temple sale settled ✓",
+    `${refTv(v.id)}: ${num(sold)} sold at the temple · ${num(ret)} given back · ${inr(cash + upi)} settled with the Temple Store.`, "/temple");
+  await logActivity(u.id, `${u.name} settled Temple sale ${refTv(v.id)} of ${p?.name ?? ""}: ${num(sold)} sold, ${num(ret)} given back, ${inr(cash + upi)}`, { dhamId: v.dhamId });
   done();
-  return ok(`Settled: ${num(sold)} books sold at the temple, ${num(ret)} given back.`, `The Temple Store Sevak will check the books and ${inr(cash + upi)}.`);
+  return ok(`Settled with ${p?.name ?? "the person"}: ${num(sold)} sold, ${num(ret)} given back.`, `${inr(cash + upi)} received at the temple.`);
 }
 
 /** Undo an open visit (nothing sold yet): the books go back to the Temple Store. */
 export async function cancelTempleVisit(_: ActionState, fd: FormData): Promise<ActionState> {
-  const u = await requireApproved("devotee", "manager", "admin");
+  const u = await requireStore();
+  if (!u) return fail(NOT_STORE);
   const v = await loadVisit(Number(fd.get("visitId")));
-  if (!v || (u.role !== "admin" && !mayAct(u, v))) return fail("This Temple sale was not found.");
+  if (!v) return fail("This Temple sale was not found.");
   if (v.status !== "open") return fail("Only an open Temple sale can be cancelled.");
   await db.transaction(async (tx) => {
     const ids = (await tx.select({ id: schema.stockMovement.id }).from(schema.stockMovement)
@@ -174,10 +184,10 @@ export async function reopenTempleVisit(_: ActionState, fd: FormData): Promise<A
     await tx.update(schema.templeVisitLine).set({ returnedQty: 0, soldQty: 0 }).where(eq(schema.templeVisitLine.visitId, v.id));
     await tx.update(schema.templeVisit).set({ status: "open", cashPaise: 0, upiPaise: 0, upiRef: null, settledAt: null, settledBy: null, note: why }).where(eq(schema.templeVisit.id, v.id));
   });
-  await notify([v.devoteeId], "Temple sale sent back", `${refTv(v.id)}: ${why}. Please settle it again.`, "/temple");
+  await notify([v.devoteeId], "Temple sale sent back", `${refTv(v.id)}: ${why}. The Temple Store Sevak will settle it again.`, "/temple");
   await logActivity(u.id, `${u.name} sent back Temple sale ${refTv(v.id)}: ${why}`, { dhamId: v.dhamId });
   done();
-  return ok("Sent back to the person to settle again.");
+  return ok("Sent back: settle it again with the right numbers.");
 }
 
 /** Chakra Sevak: the app-wide switches (Temple sale ON/OFF, must settle the same day). */

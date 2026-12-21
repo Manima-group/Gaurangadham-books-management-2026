@@ -156,7 +156,7 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
                       {isAdmin && (p.role === "manager" || p.role === "devotee") && p.approvalStatus === "approved" && (
                         <form action={toggleTempleStore}>
                           <input type="hidden" name="id" value={p.id} />
-                          <PendingButton className="btn-secondary btn-sm" data-testid="toggle-temple-store">{p.isTempleStoreSevak ? "Remove Temple Store Sevak" : "Make Temple Store Sevak"}</PendingButton>
+                          <PendingButton className="btn-secondary btn-sm" data-testid="toggle-temple-store" title={p.role === "devotee" ? "A devotee who is Temple Store Sevak sees only the Temple Store and contact collection (no own sales, books or money)." : undefined}>{p.isTempleStoreSevak ? "Remove Temple Store Sevak" : "Make Temple Store Sevak"}</PendingButton>
                         </form>
                       )}
                       {p.id !== u.id && mayManage(p) && (
