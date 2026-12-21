@@ -5,6 +5,7 @@ import { closingExport, distributionExport, moneyExport, reportsExport, stockExp
 import { transfersExport } from "@/lib/transfer-report";
 import { contactsExport } from "@/lib/outreach";
 import { feedbackExport } from "@/lib/feedback-report";
+import { popupExport } from "@/lib/feedback-popup";
 import { returnsExport } from "@/lib/returns-overview";
 import { logActivity } from "@/lib/activity";
 
@@ -20,6 +21,7 @@ const BUILDERS = {
   transfers: transfersExport,
   contacts: contactsExport,
   feedback: (u: Parameters<typeof feedbackExport>[0]) => feedbackExport(u),
+  "feedback-popup": popupExport,
   returns: returnsExport,
 } as const;
 

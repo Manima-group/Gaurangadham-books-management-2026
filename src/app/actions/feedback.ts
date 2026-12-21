@@ -44,9 +44,31 @@ export async function submitFeedback(input: { rating: number; comment?: string; 
     return true;
   });
   if (!done) return { ok: false, error: "You have already given your feedback. Thank you! 🙏" };
+  // Outside the transaction: if the tracking table is not there yet, the feedback is still saved.
+  await db.insert(schema.feedbackPopupEvent).values({ userId: u.id, kind: "given", createdAt: new Date() }).catch(() => {});
   await logActivity(d.anonymous ? null : u.id, d.anonymous ? "App feedback given (anonymous)" : `${u.name} gave app feedback (${d.rating}★)`, {});
   // No revalidate here: a layout refresh would close the thank-you screen. The admin page is always fresh.
   return { ok: true };
+}
+
+const POPUP_EVENTS = { shown: ["login", "logout"], dismissed: ["later", "close"], logout: [null], google: [null] } as const;
+export type PopupEvent = { kind: "shown"; via: "login" | "logout" } | { kind: "dismissed"; via: "later" | "close" } | { kind: "logout" } | { kind: "google" };
+
+/**
+ * Feedback popup tracking (shown / skipped / logged out / Google link). Never throws and never
+ * slows the popup: any failure (e.g. table not created yet) is ignored.
+ */
+export async function logPopupEvent(e: PopupEvent): Promise<void> {
+  try {
+    const u = await requireSignedIn();
+    if (u.readOnly) return;
+    const allowed = POPUP_EVENTS[e.kind as keyof typeof POPUP_EVENTS] as readonly (string | null)[] | undefined;
+    const via = "via" in e ? e.via : null;
+    if (!allowed || !allowed.includes(via)) return;
+    await db.insert(schema.feedbackPopupEvent).values({ userId: u.id, kind: e.kind, via, createdAt: new Date() });
+  } catch {
+    /* tracking must never break the app */
+  }
 }
 
 /** Chakra Sevak switch (off by default). */

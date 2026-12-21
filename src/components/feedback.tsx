@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, useTransition } from "react";
 import { createPortal } from "react-dom";
-import { submitFeedback } from "@/app/actions/feedback";
+import { logPopupEvent, submitFeedback, type PopupEvent } from "@/app/actions/feedback";
 import { toast } from "./toast";
 import { logoutAction } from "@/app/actions/auth";
 import { FEEDBACK_TAGS, MANIMA_INSTA, MANIMA_PHONE, MANIMA_TEL, RATING_WORD } from "@/lib/feedback";
@@ -11,6 +11,9 @@ import { PendingButton } from "./client";
 import { LineIcon } from "./nav";
 
 const EVENT = "gb:feedback-logout";
+
+/** Popup tracking: fire and forget, never waits or fails the popup. */
+const track = (e: PopupEvent) => { void logPopupEvent(e).catch(() => {}); };
 
 /**
  * Feedback popup host. Shows once per login from the 2nd login on (about 20 s after the page
@@ -88,10 +91,18 @@ function FeedbackDialog({ mode, reviewUrl, onClose }: { mode: "auto" | "logout";
   const [pending, start] = useTransition();
   const [leaving, startLeave] = useTransition();
   const first = useRef<HTMLButtonElement>(null);
+  const counted = useRef(false);
+
+  // Counted once per popup (the ref survives React's dev double-run).
+  useEffect(() => {
+    if (counted.current) return;
+    counted.current = true;
+    track({ kind: "shown", via: mode === "logout" ? "logout" : "login" });
+  }, [mode]);
 
   useEffect(() => {
     first.current?.focus();
-    const esc = (e: KeyboardEvent) => e.key === "Escape" && !done && later();
+    const esc = (e: KeyboardEvent) => e.key === "Escape" && !done && later("close");
     document.addEventListener("keydown", esc);
     const prev = document.body.style.overflow;
     document.body.style.overflow = "hidden";
@@ -100,7 +111,19 @@ function FeedbackDialog({ mode, reviewUrl, onClose }: { mode: "auto" | "logout";
   }, [done]);
 
   const finish = () => (mode === "logout" ? startLeave(() => logoutAction()) : onClose());
-  function later() { finish(); }
+  /** Skipped without feedback: at log out that means "logged out", otherwise "ignored" (Maybe later / × / Esc / outside tap). */
+  function later(how: "later" | "close" = "later") {
+    if (leaving) return;
+    if (mode === "logout") {
+      startLeave(async () => {
+        await logPopupEvent({ kind: "logout" }).catch(() => {});
+        await logoutAction();
+      });
+      return;
+    }
+    track({ kind: "dismissed", via: how });
+    onClose();
+  }
   const toggleTag = (t: string) => setTags((a) => (a.includes(t) ? a.filter((x) => x !== t) : [...a, t]));
   const send = () => {
     if (!rating) return setError("Please tap a star rating.");
@@ -114,7 +137,7 @@ function FeedbackDialog({ mode, reviewUrl, onClose }: { mode: "auto" | "logout";
 
   return (
     <div className="fixed inset-0 z-[80] flex items-end justify-center sm:items-center" role="dialog" aria-modal="true" aria-labelledby="fb-title" data-testid="feedback-dialog">
-      <div className="fb-backdrop absolute inset-0 bg-ink-900/50 backdrop-blur-[2px]" onClick={() => !done && later()} />
+      <div className="fb-backdrop absolute inset-0 bg-ink-900/50 backdrop-blur-[2px]" onClick={() => !done && later("close")} />
       {done ? (
         <div className="fb-pop relative m-4 max-h-[92dvh] w-full max-w-sm overflow-y-auto overflow-x-hidden rounded-[28px] bg-white p-6 text-center shadow-2xl" data-testid="feedback-thanks">
           <button type="button" onClick={finish} disabled={leaving} aria-label="Close" title="Close (Esc)" className="absolute right-3 top-3 z-10 flex h-9 w-9 cursor-pointer items-center justify-center rounded-full bg-white/90 text-xl leading-none text-ink-500 transition hover:bg-stone-100 hover:text-ink-900 active:scale-90" data-testid="fb-close">×</button>
@@ -127,7 +150,7 @@ function FeedbackDialog({ mode, reviewUrl, onClose }: { mode: "auto" | "logout";
           <h2 id="fb-title" className="font-display text-2xl font-extrabold">Thank you!</h2>
           <p className="mt-1 text-ink-500">for your valuable feedback 🙏</p>
           {/* Same optional invitation for every rating, tag and comment — never filtered by sentiment, no incentive. */}
-          {reviewUrl && <GoogleReviewInvite url={reviewUrl} />}
+          {reviewUrl && <GoogleReviewInvite url={reviewUrl} onOpen={() => track({ kind: "google" })} />}
           <div className="mt-4 border-t border-dashed border-stone-200 pt-3">
             <p className="text-xs text-ink-500">This app is built by <b className="text-navy-900">{MANIMA_NAME}</b> · for any project, connect with us</p>
             <div className="mt-2.5 grid grid-cols-3 gap-2 text-[12.5px] font-semibold text-ink-800">
@@ -156,7 +179,7 @@ function FeedbackDialog({ mode, reviewUrl, onClose }: { mode: "auto" | "logout";
         </div>
       ) : (
         <div className="fb-sheet relative max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-t-[28px] bg-white px-5 pb-6 pt-3 shadow-2xl sm:m-4 sm:rounded-[28px]">
-          <button type="button" onClick={later} disabled={leaving} aria-label="Close" title="Close (Esc)" className="absolute right-3 top-3 z-10 flex h-9 w-9 cursor-pointer items-center justify-center rounded-full bg-white/90 text-xl leading-none text-ink-500 transition hover:bg-stone-100 hover:text-ink-900 active:scale-90" data-testid="fb-close">×</button>
+          <button type="button" onClick={() => later("close")} disabled={leaving} aria-label="Close" title="Close (Esc)" className="absolute right-3 top-3 z-10 flex h-9 w-9 cursor-pointer items-center justify-center rounded-full bg-white/90 text-xl leading-none text-ink-500 transition hover:bg-stone-100 hover:text-ink-900 active:scale-90" data-testid="fb-close">×</button>
           <div className="mx-auto mb-3 h-1.5 w-11 rounded-full bg-stone-200" aria-hidden />
           <h2 id="fb-title" className="text-center font-display text-xl font-extrabold leading-snug">🙏 Hare Krishna!<br />Are you loving this app?</h2>
           <p className="mt-1 text-center text-sm text-ink-500">Your rating helps us make it better for every devotee.</p>
@@ -202,7 +225,7 @@ function FeedbackDialog({ mode, reviewUrl, onClose }: { mode: "auto" | "logout";
           </label>
 
           <button onClick={send} disabled={pending} className="btn-primary mt-4 w-full text-base" data-testid="fb-submit">{pending ? "Sending…" : "Submit feedback"}</button>
-          <button onClick={later} disabled={leaving} className="mt-2 w-full py-2 text-sm font-semibold text-ink-500 hover:text-ink-900">
+          <button onClick={() => later("later")} disabled={leaving} data-testid="fb-later" className="mt-2 w-full py-2 text-sm font-semibold text-ink-500 hover:text-ink-900">
             {mode === "logout" ? (leaving ? "Logging out…" : "Maybe later — just log out") : "Maybe later"}
           </button>
         </div>
@@ -216,7 +239,7 @@ function FeedbackDialog({ mode, reviewUrl, onClose }: { mode: "auto" | "logout";
  * stars that pop in, and a big button with a soft shine and pulse. Opens Google in a new tab;
  * nothing is sent or prefilled, and it is the same for every rating.
  */
-export function GoogleReviewInvite({ url }: { url: string }) {
+export function GoogleReviewInvite({ url, onOpen }: { url: string; onOpen?: () => void }) {
   return (
     <div className="gr-rise relative mt-5 overflow-hidden rounded-3xl p-[3px]" data-testid="google-review">
       <div aria-hidden className="gr-ring absolute -top-[150%] left-[-50%] h-[400%] w-[200%] bg-[conic-gradient(#4285f4_0_25%,#ea4335_0_50%,#fbbc05_0_75%,#34a853_0_100%)]" />
@@ -238,6 +261,7 @@ export function GoogleReviewInvite({ url }: { url: string }) {
           href={url}
           target="_blank"
           rel="noopener noreferrer"
+          onClick={onOpen}
           className="gr-btn mt-1.5 flex min-h-[54px] items-center justify-center gap-2.5 rounded-2xl bg-[#1a56db] px-4 text-base font-bold text-white transition hover:bg-[#1646b8] focus:outline-none focus-visible:ring-4 focus-visible:ring-blue-200 active:scale-[0.98]"
           data-testid="google-review-link"
         >
