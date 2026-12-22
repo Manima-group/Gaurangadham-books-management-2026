@@ -1188,6 +1188,8 @@ export const bookEvent = pgTable(
     endDate: date("end_date").notNull(),
     /** active (shown as Upcoming / Running / Past by its dates) or finished (ended by the Sevak). */
     status: text("status", { enum: ["active", "finished"] }).notNull().default("active"),
+    /** Event shared stalls: the stalls share one pool of Dham books (books can be moved between them) and show one event total. */
+    sharedStalls: boolean("shared_stalls").notNull().default(false),
     createdBy: text("created_by").notNull(),
     createdAt: timestamp("created_at").notNull().defaultNow(),
   },

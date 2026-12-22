@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { and, eq, inArray, isNull } from "drizzle-orm";
+import { and, eq, inArray, isNull, ne } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { requireUser } from "@/lib/session";
 import {
@@ -11,7 +11,7 @@ import { fmtDate, fmtDateTime, inr, num, todayIST } from "@/lib/format";
 import { Alert, Badge, Card, EmptyState, PageHeader, StatCard } from "@/components/ui";
 import { EditPanel } from "@/components/edit-panel";
 import { Paged } from "@/components/paged";
-import { AckForm, CloseDayForm, GiveBooksForm, StallSellForm, UndoSaleForm } from "../../../stall-forms";
+import { AckForm, CloseDayForm, GiveBooksForm, MoveBooksForm, StallSellForm, UndoSaleForm } from "../../../stall-forms";
 
 const MODE = { cash: "Cash", upi: "UPI", split: "Cash + UPI" } as const;
 
@@ -66,6 +66,13 @@ export default async function StallPage({ params }: { params: Promise<{ id: stri
   const acked = new Set((await db.select({ d: schema.eventStallAck.dayId }).from(schema.eventStallAck).where(eq(schema.eventStallAck.userId, u.id))).map((x) => x.d));
   const toAck = ackDue.map((x) => x.dayId).filter((d) => !acked.has(d));
   const ic = team.find((t) => t.id === s.inChargeId);
+  // Shared stalls: unsold Dham-store copies can move to another open stall of the event.
+  const canMove = e.sharedStalls && live && running && !!day && (manager || inCharge) && !u.readOnly;
+  const otherStalls = canMove
+    ? await db.select({ id: schema.eventStall.id, name: schema.eventStall.name }).from(schema.eventStall)
+        .where(and(eq(schema.eventStall.eventId, e.id), eq(schema.eventStall.isClosed, false), ne(schema.eventStall.id, s.id))).orderBy(schema.eventStall.name)
+    : [];
+  const movable = books.map((b) => ({ id: b.bookId, title: b.title, language: b.language, movable: Math.max(Math.min(b.fromDham, b.left), 0) })).filter((b) => b.movable > 0);
 
   return (
     <>
@@ -74,7 +81,7 @@ export default async function StallPage({ params }: { params: Promise<{ id: stri
         next="Books stay on the Dham's (or the devotee's) books, kept aside for the stall. Closing posts the sold copies and frees the rest." />
       <p className="-mt-2 mb-4 flex flex-wrap items-center gap-2 text-sm text-ink-600">
         {day ? <Badge tone="green">Open · {fmtDate(day.day)}</Badge> : <Badge tone="gray">No books on the stall now</Badge>}
-        <span>{e.name}</span>{s.placeNote && <span>· 📍 {s.placeNote}</span>}
+        <span>{e.name}</span>{e.sharedStalls && <Badge tone="purple">Event shared stalls</Badge>}{s.placeNote && <span>· 📍 {s.placeNote}</span>}
         <span>· 👑 {ic ? ic.name : "no in-charge yet"}</span>
       </p>
 
@@ -101,6 +108,7 @@ export default async function StallPage({ params }: { params: Promise<{ id: stri
           <Card title="📚 Books on the stall" actions={
             <div className="flex flex-wrap gap-3">
               {dhamFree.length > 0 && <EditPanel label="＋ Give books from the Dham store" title="Give books from the Dham store" className="" testId="give-books"><GiveBooksForm eventId={e.id} stallId={s.id} books={dhamFree} /></EditPanel>}
+              {canMove && otherStalls.length > 0 && movable.length > 0 && <EditPanel label="⇄ Move books to another stall" title="Move books to another stall" className="" testId="move-books"><MoveBooksForm eventId={e.id} stallId={s.id} books={movable} stalls={otherStalls} /></EditPanel>}
               {myFree.length > 0 && <EditPanel label="＋ Bring my books" title="Bring my own books" className="" testId="bring-books"><GiveBooksForm eventId={e.id} stallId={s.id} books={myFree} mine /></EditPanel>}
             </div>
           }>

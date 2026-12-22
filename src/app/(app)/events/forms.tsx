@@ -23,7 +23,7 @@ const addStall = sure(A.addStall), assignToStall = sure(A.assignToStall), remove
   setInCharge = sure(A.setInCharge), setStallClosed = sure(A.setStallClosed), updateEvent = sure(A.updateEvent), updateStall = sure(A.updateStall);
 const createEvent = A.createEvent;
 
-type Ev = { id: number; name: string; place: string | null; startDate: string; endDate: string };
+type Ev = { id: number; name: string; place: string | null; startDate: string; endDate: string; sharedStalls: boolean };
 type StallOpt = { id: number; name: string };
 
 function EventFields({ s, e, today }: { s: { fieldErrors?: Record<string, string> }; e?: Ev; today: string }) {
@@ -43,7 +43,30 @@ function EventFields({ s, e, today }: { s: { fieldErrors?: Record<string, string
           <input id="ev-end" name="endDate" type="date" className="field-input" defaultValue={e?.endDate ?? today} />
         </Field>
       </div>
+      <StallKind shared={e?.sharedStalls ?? false} />
     </>
+  );
+}
+
+/** Separate stalls (as before) or shared stalls (one pool of Dham books, Move books, one event total). */
+function StallKind({ shared }: { shared: boolean }) {
+  const [v, setV] = useState(shared ? "shared" : "separate");
+  const opts = [
+    { v: "separate", title: "Separate stalls", text: "Each stall keeps its own books and totals." },
+    { v: "shared", title: "Event shared stalls", text: "All stalls of this event share the books: move books between stalls and see one total for the event." },
+  ];
+  return (
+    <fieldset>
+      <legend className="mb-1 text-sm font-semibold">How do the stalls work?</legend>
+      <div className="grid gap-2 sm:grid-cols-2">
+        {opts.map((o) => (
+          <label key={o.v} className={`tap flex cursor-pointer items-start gap-2 rounded-xl border px-3 py-2.5 text-sm ${v === o.v ? "sel-chip" : "border-stone-300 bg-white"}`}>
+            <input type="radio" name="stallKind" value={o.v} checked={v === o.v} onChange={() => setV(o.v)} className="mt-1" data-testid={`stall-kind-${o.v}`} />
+            <span><b className="block">{o.title}</b><span className="text-xs text-ink-600">{o.text}</span></span>
+          </label>
+        ))}
+      </div>
+    </fieldset>
   );
 }
 

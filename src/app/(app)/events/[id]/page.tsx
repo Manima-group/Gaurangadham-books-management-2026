@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/session";
-import { canManageEventsOf, canViewEvent, eventBoard, eventPhase, eventStallsOn, loadEvent, OFF_MESSAGE, openDayTotals, PHASE, type MemberRow } from "@/lib/events";
+import { canManageEventsOf, canViewEvent, eventBoard, eventPhase, eventStallsOn, eventTotals, loadEvent, OFF_MESSAGE, openDayTotals, PHASE, type MemberRow } from "@/lib/events";
 import { fmtDate, fmtDateTime, inr, num, todayIST } from "@/lib/format";
 import { Badge, Card, EmptyState, PageHeader, StatCard } from "@/components/ui";
 import { SearchPaged } from "@/components/search";
@@ -32,7 +32,7 @@ export default async function EventPage({ params, searchParams }: { params: Prom
   const phase = eventPhase(e, today);
   const manage = canManageEventsOf(u, e.dhamId) && !u.readOnly;
   const editable = manage && e.status !== "finished";
-  const [b, dayTotals] = await Promise.all([eventBoard(e), openDayTotals(e.id)]);
+  const [b, dayTotals, total] = await Promise.all([eventBoard(e), openDayTotals(e.id), e.sharedStalls ? eventTotals(e.id, today) : Promise.resolve(null)]);
   const open = b.stalls.filter((s) => !s.isClosed);
   const closed = b.stalls.filter((s) => s.isClosed);
   const stallOpts = open.map((s) => ({ id: s.id, name: s.name }));
@@ -55,7 +55,20 @@ export default async function EventPage({ params, searchParams }: { params: Prom
         <Badge tone={PHASE[phase].tone}>{PHASE[phase].label}</Badge>
         <span>{e.startDate === e.endDate ? fmtDate(e.startDate) : `${fmtDate(e.startDate)} – ${fmtDate(e.endDate)}`}</span>
         {e.place && <span>· 📍 {e.place}</span>}
+        <Badge tone={e.sharedStalls ? "purple" : "gray"}>{e.sharedStalls ? "Event shared stalls · one pool of books" : "Separate stalls"}</Badge>
       </p>
+
+      {total && (
+        <section className="mb-4" data-testid="event-total">
+          <p className="mb-2 text-sm font-semibold text-ink-700">📊 {e.name} total · all stalls, all days</p>
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            <StatCard label="Books sold" value={num(total.sold)} icon="🛍️" tone="green" href={`${base}#stalls`} hint="Tap: see each stall" />
+            <StatCard label="Money" value={inr(total.money)} icon="💰" tone="amber" href={`${base}#stalls`} hint="cash + UPI, every stall" />
+            <StatCard label="On the stalls now" value={num(total.onStalls)} icon="📦" tone="blue" href={`${base}#stalls`} hint="unsold, kept aside from the Dham store" />
+            <StatCard label="Today" value={`${num(total.soldToday)} · ${inr(total.moneyToday)}`} icon="📅" href={`${base}#stalls`} hint="books sold · money today" />
+          </div>
+        </section>
+      )}
 
       <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatCard label="Stalls" value={num(open.length)} icon="🏕️" href={`${base}#stalls`} hint={closed.length ? `${num(closed.length)} closed` : "Tap: see the stalls"} />
