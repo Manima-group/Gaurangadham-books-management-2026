@@ -95,6 +95,27 @@ def open_chat(pg, who):
     return check(pg.locator("section[role=dialog][aria-label='Help chat']").is_visible(), f"{who}: chat opens")
 
 
+FAKE_SPEECH = """
+window.__said = [];
+const fake = { speaking: false, pending: false, paused: false, onvoiceschanged: null,
+  getVoices: () => [], cancel() {}, pause() {}, resume() {},
+  addEventListener() {}, removeEventListener() {},
+  speak(u) { window.__said.push(u.text); setTimeout(() => u.onend && u.onend(new Event("end")), 20); } };
+Object.defineProperty(window, "speechSynthesis", { value: fake, configurable: true });
+"""
+
+
+def read_aloud_all(pg, who):
+    """The user heard only the first sentence on Android. Listen must read every sentence, in order."""
+    pg.evaluate(FAKE_SPEECH)
+    btn = pg.get_by_role("button", name="Listen").last
+    btn.click()
+    pg.wait_for_timeout(1500)
+    said = pg.evaluate("window.__said")
+    check(len(said) == 3 and said[-1].startswith("What can I do"), f"{who}: Listen reads every sentence, not only the first ({said})")
+    check(all(x.strip() for x in said), f"{who}: no empty sentences read ({said})")
+
+
 def ask(pg, text, wait_text=None):
     pg.fill("input[aria-label='Type your question']", text)
     pg.locator("form button[aria-label=Ask]").click()
@@ -255,6 +276,21 @@ def main():
                 pg.locator("section[role=dialog] button:has-text(\"Today's sales in all Dhams\")").last.click()
                 pg.get_by_text("All Dhams today").last.wait_for(timeout=8000)
                 ask(pg, "are you able to understand my questions", "I answer questions about this app")
+                # small talk (2026-12-22): a short friendly line, no "Did this help?", no contact card
+                helps = pg.locator("section[role=dialog] :text('Did this help?')").count()
+                misses = pg.locator("section[role=dialog] :text(\"I don't have an answer\")").count()
+                ask(pg, "okay got it thank you", "Happy to help")
+                ask(pg, "Okay", "If you need anything else")
+                ask(pg, "ok bye", "I'm here whenever you need me")
+                ask(pg, "H,i", "How can I help you today")
+                ask(pg, "namaskaram", "How can I help you today")
+                ask(pg, "how are you?", "I'm doing well")
+                read_aloud_all(pg, f"Chakra {form}")
+                ask(pg, "who r u?", "the help guide inside this app")
+                ask(pg, "not correct", "Sorry, I didn't get that right")
+                check(pg.locator("section[role=dialog] :text('Did this help?')").count() == helps, f"Chakra {form}: small talk adds no 'Did this help?'")
+                check(pg.locator("section[role=dialog] :text(\"I don't have an answer\")").count() == misses, f"Chakra {form}: small talk is never 'not understood'")
+                ask(pg, "ok today sales", "All Dhams today")
                 shot(pg, f"13-chakra-sales-{form}", sheet=form == "desktop")
             for k in ("books", "waiting", "contacts"):
                 check(api(pg, f"/api/help?live={k}")["status"] == 403, f"chakra live {k} refused")

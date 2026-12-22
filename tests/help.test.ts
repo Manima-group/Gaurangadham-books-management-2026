@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { ALL_TOPICS, liveKeysFor, topicsFor } from "../src/lib/help/topics";
-import { buildIndex, decide, guard, match } from "../src/lib/help/match";
+import { buildIndex, decide, guard, match, smallTalk } from "../src/lib/help/match";
 import type { AppUser } from "../src/lib/session";
 
 let checks = 0;
@@ -154,6 +154,28 @@ expect(sec, "yesterday sales", "yday-dham-live");
 expect(dev, "yesterday sales", "yday-live");
 expect(dev, "i forgot to enter yesterday sales", "sales-missed");
 ok(liveKeysFor(dev).has("yesterday") && liveKeysFor(sec).has("yesterday") && liveKeysFor(chk).has("yesterday") && !liveKeysFor(con).has("yesterday"), "yesterday live key per role");
+
+/* --- small talk gets a short friendly reply, never "not understood" (2026-12-22) --- */
+for (const [q, k] of [
+  ["okay got it thank you", "thanks"], ["Okay", "ok"], ["ok", "ok"], ["okk", "ok"], ["ok fine", "ok"], ["got it", "ok"], ["understood", "ok"],
+  ["thank you", "thanks"], ["thanks", "thanks"], ["Thank you so much prabhu", "thanks"], ["tq", "thanks"], ["thanku ji", "thanks"],
+  ["great", "thanks"], ["super", "thanks"], ["dhanyavadalu", "thanks"], ["ధన్యవాదాలు", "thanks"], ["धन्यवाद", "thanks"], ["shukriya", "thanks"],
+  ["sare", "ok"], ["సరే", "ok"], ["accha", "ok"], ["theek hai", "ok"], ["ठीक है", "ok"], ["hmm", "ok"], ["yes", "ok"],
+  ["bye", "bye"], ["ok bye", "bye"], ["no", "no"], ["vaddu", "no"], ["nahi", "no"], ["not now", "no"],
+] as const) ok(smallTalk(q) === k, `small talk "${q}" → ${k} (got ${smallTalk(q)})`);
+for (const [q, k] of [
+  ["H,i", "greet"], ["hi", "greet"], ["Hii", "greet"], ["hello", "greet"], ["hey there".replace(" there", ""), "greet"], ["Hare Krishna", "greet"], ["hare krishna prabhu", "greet"],
+  ["Haribol", "greet"], ["radhe radhe", "greet"], ["jai sri krishna", "greet"], ["good morning", "greet"], ["namaste ji", "greet"], ["dandavat pranam", "greet"], ["హరే కృష్ణ", "greet"], ["नमस्ते", "greet"], ["namaskaram", "greet"], ["Namaskaram prabhu", "greet"], ["नमस्कार", "greet"], ["నమస్తే", "greet"],
+  ["how are you?", "howareyou"], ["how r u", "howareyou"], ["Hi how are you", "howareyou"], ["hru", "howareyou"], ["whats up", "howareyou"], ["ela unnaru", "howareyou"], ["kaise ho", "howareyou"], ["kya haal hai", "howareyou"],
+  ["who r u?", "who"], ["Who are you", "who"], ["H,i how are your?,who r u?".replace("your", "you"), "who"], ["what is your name", "who"], ["are you a bot", "who"], ["are you human", "who"], ["who made you", "who"], ["meeru evaru", "who"], ["aap kaun ho", "who"],
+  ["good night", "bye"], ["see you", "bye"],
+  ["not correct", "upset"], ["wrong answer", "upset"], ["useless", "upset"], ["you don't understand", "upset"], ["not working", "upset"], ["I see not correct response", "upset"],
+  ["🙏", "thanks"], ["👍", "thanks"], ["😊", "thanks"], ["...", "ok"], ["haha", "ok"], ["I'm fine", "ok"],
+] as const) ok(smallTalk(q) === k, `chat message "${q}" → ${k} (got ${smallTalk(q)})`);
+for (const q of ["ok how to enter sales", "thanks, how do i submit money", "okay my books", "yes download my sales pdf", "no books left", "enter sales", "help", "how many books sold", "hi my money", "hello how to return books", "wrong book given", "who has gita", "how to add devotee", "who is my sector sevak", "good books sold today"])
+  ok(smallTalk(q) === null, `"${q}" is a real question, not small talk`);
+expect(dev, "ok how to enter sales", "sales-enter");
+expect(dev, "thanks, how do i submit money", "money-submit");
 
 /* --- suggestions while typing: half words must already show something --- */
 const sugg = (u: AppUser, q: string, id: string) => {
