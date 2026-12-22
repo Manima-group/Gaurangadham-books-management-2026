@@ -8,7 +8,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { buildIndex, decide, guard, match } from "@/lib/help/match";
+import { buildIndex, decide, guard, match, smallTalk, type SmallTalk } from "@/lib/help/match";
 import type { HelpContact, HelpFlow, HelpPerson, HelpTopic, LiveAnswer } from "@/lib/help/types";
 
 type Entry = { id: number; from: "bot" | "me" | "ui"; node: ReactNode; say?: string };
@@ -22,6 +22,17 @@ const LEVELS: { k: HelpTopic["lv"] | "contact"; label: string; icon: string }[] 
   { k: "words", label: "What does it mean?", icon: "M12 8h.01M11 12h1v5h1M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z" },
   { k: "contact", label: "Contact for help", icon: "M4 5h16v11H8l-4 4z" },
 ];
+/** Short friendly replies to chat-type messages. Nothing is saved as "not understood" and no "Did this help?". */
+const TALK_REPLY: Record<SmallTalk, (name: string) => string> = {
+  greet: (n) => `Hare Krishna, ${n}! 🙏 How can I help you today? Type 2 or 3 words, or pick a topic below.`,
+  howareyou: () => "I'm doing well, thank you for asking! 🙏 Always ready to help with your book seva. What can I do for you?",
+  who: () => "I'm Grantha Sahayak, the help guide inside this app, made by Manima AI-Tech Solutions. I'm not a person and not an AI: I answer from a fixed list of app topics, and I only show data your role can already see. Pick a topic below or type 2 or 3 words.",
+  thanks: () => "Happy to help. Hare Krishna! 🙏 Ask me anytime.",
+  ok: () => "Okay! 🙂 If you need anything else, type 2 or 3 words or pick a topic from the home button above.",
+  bye: () => "Hare Krishna! 🙏 I'm here whenever you need me.",
+  no: () => "No problem. I'm here whenever you need me.",
+  upset: () => "Sorry, I didn't get that right. 🙏 Try 2 or 3 simple words like \"enter sales\" or \"my money\", pick a topic, or talk to the Manima team.",
+};
 /** The line the help says before each list, so the person knows what the buttons below are. */
 const INTRO: Record<(typeof LEVELS)[number]["k"], (n: number) => string> = {
   basic: (n) => `Here are ${n} everyday tasks. Tap one and I'll show you the steps and the page to open.`,
@@ -92,17 +103,40 @@ function recognizer(): Rec | null {
   const C = W.SpeechRecognition ?? W.webkitSpeechRecognition;
   return C ? new C() : null;
 }
+/**
+ * Read aloud, one sentence at a time. Some Android voices stop at the first full stop when given a long text
+ * (and Chrome can lose the queue right after cancel), so each sentence is its own utterance, started when the
+ * previous one ends. Utterances are kept in a list so the browser can't drop them before they finish.
+ */
+let speakRun = 0;
+const speaking: SpeechSynthesisUtterance[] = [];
 function speak(text: string) {
   if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
   try {
+    const run = ++speakRun;
     window.speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(text.replace(/₹/g, "rupees "));
-    u.lang = "en-IN";
+    speaking.length = 0;
+    const parts = text
+      .replace(/₹\s?/g, "rupees ")
+      .replace(/[\p{Extended_Pictographic}\uFE0F\u200D]/gu, "")
+      .split(/(?<=[.!?।])\s+|\n+/)
+      .map((x) => x.trim())
+      .filter((x) => /[\p{L}\p{N}]/u.test(x));
     const vs = window.speechSynthesis.getVoices();
-    const v = vs.find((x) => x.lang === "en-IN") ?? vs.find((x) => x.lang.startsWith("en"));
-    if (v) u.voice = v;
-    u.rate = 0.95;
-    window.speechSynthesis.speak(u);
+    const voice = vs.find((x) => x.lang === "en-IN") ?? vs.find((x) => x.lang.startsWith("en"));
+    const next = (i: number) => {
+      if (run !== speakRun || i >= parts.length) return;
+      const u = new SpeechSynthesisUtterance(parts[i]);
+      u.lang = "en-IN";
+      if (voice) u.voice = voice;
+      u.rate = 0.95;
+      u.onend = () => next(i + 1);
+      u.onerror = (e) => { if (e.error !== "interrupted" && e.error !== "canceled") next(i + 1); };
+      speaking.push(u);
+      window.speechSynthesis.speak(u);
+    };
+    // A short pause after cancel(): speaking at once can be swallowed on Android Chrome.
+    setTimeout(() => next(0), 60);
   } catch {
     /* not available */
   }
@@ -373,7 +407,7 @@ export function HelpChat({ topics, person, contacts }: { topics: HelpTopic[]; pe
       </div>
     ), say);
     follow(t);
-    helped(t.id);
+    if (t.id !== "about-bot") helped(t.id);
     then?.();
   }
 
@@ -397,6 +431,17 @@ export function HelpChat({ topics, person, contacts }: { topics: HelpTopic[]; pe
     setQ("");
     setSugg([]);
     push("me", text);
+    const talk = smallTalk(text);
+    if (talk) {
+      const line = TALK_REPLY[talk](person.firstName);
+      push("bot", <p>{line}</p>, line);
+      if (talk === "greet" || talk === "who") push("ui", categoryChips());
+      if (talk === "upset") {
+        log("unhelpful");
+        push("ui", <Chips items={[{ label: "See all topics", onClick: home }, { label: "Contact Manima (Srikanth / Sai Naveen)", onClick: contact }]} />);
+      }
+      return;
+    }
     const g = guard(text, { roles, dhamSales: byId.has("dhamsales-live") });
     if (g) {
       push("bot", (
@@ -442,8 +487,14 @@ export function HelpChat({ topics, person, contacts }: { topics: HelpTopic[]; pe
       push("ui", <p className="pl-10 text-xs font-medium text-ink-500">For this page</p>);
       push("ui", <TopicList list={here} />);
     }
+    push("ui", categoryChips());
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [topics, pathname, person.firstName, canListen]);
+
+  /** The category buttons (How to do things, My numbers, ...), shown on the chat home and after a greeting. */
+  function categoryChips() {
     const levels = new Set<string>(topics.map((t) => t.lv));
-    push("ui", <Chips items={LEVELS.filter((l) => l.k === "contact" || levels.has(l.k)).map((l) => ({
+    return <Chips items={LEVELS.filter((l) => l.k === "contact" || levels.has(l.k)).map((l) => ({
       tone: "cat" as const,
       label: <><Icon d={l.icon} className="h-4 w-4 text-brand-600" />{l.label}</>,
       onClick: () => {
@@ -455,9 +506,8 @@ export function HelpChat({ topics, person, contacts }: { topics: HelpTopic[]; pe
         push("bot", <p>{intro}</p>, intro);
         push("ui", <TopicList list={list} tags={l.k === "contact"} />);
       },
-    }))} />);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [topics, pathname, person.firstName, canListen]);
+    }))} />;
+  }
 
   const entriesRef = useRef(entries);
   entriesRef.current = entries;

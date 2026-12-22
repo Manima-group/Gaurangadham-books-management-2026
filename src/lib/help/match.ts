@@ -132,6 +132,62 @@ export function decide(m: { t: HelpTopic; s: number }[]): { answer?: HelpTopic; 
 }
 
 /**
+ * Chat-type messages (no question about the app): greetings, "how are you", "who are you", thanks, okay, bye, no,
+ * and "this is wrong". When the whole message is one of these, the help answers with one short friendly line:
+ * no "Did this help?", no contact card, nothing saved as "not understood".
+ * A real question that also has such words ("ok how to enter sales", "hi, my money") is matched as usual.
+ */
+export type SmallTalk = "greet" | "howareyou" | "who" | "thanks" | "ok" | "bye" | "no" | "upset";
+/** Whole phrases first (they can contain words that mean something else alone, like "good" in "good night"). */
+const PHRASES: [SmallTalk, RegExp][] = [
+  ["who", /\b(who|wat|what|wht)\s*(r|are|re|is)\s*(u|you|yu|this)\b|\byour\s*name\b|\bur\s*name\b|\bare\s*(u|you)\s*(a\s*)?(bot|robot|human|person|real|ai|machine|computer|chat\s*bot|man|lady)\b|\bwho\s*(made|built|created)\s*(u|you|this)\b|\bmeeru\s*evaru\b|\bnuvvu\s*evaru\b|\bevaru\s*(meeru|nuvvu)\b|\btum\s*kaun\b|\baap\s*kaun\b|\bkaun\s*(ho|hai)\b/],
+  ["howareyou", /\bhow\s*(r|are|re|is)\s*(u|you|yu|it\s*going|things|everything)\b|\bhow\s*(do\s*)?(u|you)\s*do\b|\bhru\b|\bwhat'?s?\s*up\b|\bwassup\b|\bsup\b|\bela\s*(unnaru|unnav|unnavu|unnaaru|unnaav)\b|\bbagunnara\b|\bbagunnava\b|\bkaise\s*(ho|hain|hai)\b|\bkya\s*haal\b|\bkaisa\s*hai\b/],
+  ["greet", /\bgood\s*(morning|afternoon|evening|day)\b|\bhare\s*krishna\b|\bhari\s*bol\b|\bharibol\b|\bradhe\s*radhe\b|\bjai\s*(sri\s*|shri\s*)?(krishna|radhe|gauranga|nitai)\b|\bjaya\s*(sri\s*)?(krishna|radhe|gauranga)\b|\bnamaskaram\b|\bnamaskar\b|\bnamaste\b|\bpranam\w*\b|\bdandavat\w*\b|హరే\s*కృష్ణ|हरे\s*कृष्ण|नमस्ते|नमस्कार|प्रणाम|నమస్తే|నమస్కారం/],
+  ["bye", /\bgood\s*night\b|\bsee\s*(u|you|ya)\b|\btalk\s*later\b|\bphir\s*milenge\b|\bmalli\s*kaluddam\b/],
+  ["upset", /\b(not|no|wrong|bad|incorrect)\s*(correct|right|working|work|useful|helpful|answer|reply|response|good|clear)\b|\b(useless|rubbish|nonsense|stupid|waste|worst|bakwas|bekar|bekaar|pichi|chetta)\b|\b(you|u)\s*(don'?t|do\s*not|didn'?t|did\s*not|dont|cant|can'?t)\s*(understand|know|get)\b|\bnot\s*(understanding|understood)\b|\b(wrong|bad|incorrect)\b/],
+];
+const TALK: Record<"greet" | "thanks" | "ok" | "bye" | "no", string> = {
+  greet: "hi hii hiii hey heyy hello helo hello hallo hlo hey namaste namaskar namaskaram vanakkam",
+  thanks: "thank thanks thankyou thanku thnx thx tq ty tnx thanq welcome dhanyavad dhanyavaad dhanyawad dhanyavadalu dhanyavaadalu shukriya shukriyaa great nice super awesome wonderful excellent perfect helpful useful good cool amazing ధన్యవాదాలు ధన్యవాదం धन्यवाद शुक्रिया",
+  ok: "ok okay okey okk k kk fine done alright right understood understand got clear noted sure yes yeah yep ya haa haan han ha hmm hm sare sari sarey sarle accha acha achha theek thik lol haha hehe ठीक अच्छा हाँ हां సరే సరి అవును",
+  bye: "bye byee goodbye tata alvida later",
+  no: "no not nope nothing leave vaddu vaddhu nahi nahin నో వద్దు नहीं",
+};
+const FILLER = new Set("hai hain ho है हैं what whats tell me see seeing response reply replies answer answers your yours getting given i im i'm am you u it its is that this all so very much fine sir madam mam ji garu andi prabhu prabhuji ra re now for the a an and then be my dear friend bro brother sister akka anna didi bhaiya bhai sahayak grantha bot chatbot app again also too ok".split(" "));
+/** Strongest meaning wins: "okay got it thank you" is thanks, "ok bye" is goodbye. */
+const RANK: Record<SmallTalk, number> = { ok: 0, no: 1, greet: 2, bye: 3, thanks: 4, howareyou: 5, who: 6, upset: 7 };
+const TALK_OF: Record<string, SmallTalk> = {};
+for (const [k, ws] of Object.entries(TALK) as [SmallTalk, string][]) for (const w of ws.split(" ")) TALK_OF[w] ??= k;
+const THANKS_EMOJI = /[🙏👍👌❤️😊🙂😀😃😄😁🥰😍💐🌸🌺✨👏]/u;
+
+export function smallTalk(q: string): SmallTalk | null {
+  const raw = q.toLowerCase().trim();
+  if (!raw) return null;
+  // Only emoji or punctuation: 🙏 👍 😊 → thanks, anything else → okay.
+  if (!/[\p{L}\p{N}]/u.test(raw)) return THANKS_EMOJI.test(raw) ? "thanks" : "ok";
+  let text = raw.replace(/[’']/g, "'").replace(/[^\p{L}\p{M}\p{N}'\s]/gu, " ").replace(/\s+/g, " ").trim()
+    .replace(/(^|\s)h\s+i+(?=\s|$)/g, "$1hi"); // "H,i how are you"
+  // "H,i" / "h i" / "h e l l o" typed with stray commas or spaces.
+  const joined = text.replace(/\s/g, "");
+  if (TALK_OF[joined] === "greet") return "greet";
+  let kind: SmallTalk | null = null;
+  const take = (k: SmallTalk) => { if (!kind || RANK[k] > RANK[kind]) kind = k; };
+  for (const [k, re] of PHRASES) {
+    const g = new RegExp(re.source, "gu");
+    if (g.test(text)) { take(k); text = text.replace(new RegExp(re.source, "gu"), " "); }
+  }
+  const ws = text.split(/\s+/).filter(Boolean);
+  if (ws.length > 8) return null;
+  for (const w of ws) {
+    const k = TALK_OF[w] ?? TALK_OF[w.replace(/'/g, "")];
+    if (k) { take(k); continue; }
+    if (FILLER.has(w) || /^(ha)+h?$|^(he)+h?$|^o+k+$|^(hm)+$|^hi+$|^hey+$/.test(w)) { if (/^hi+$|^hey+$/.test(w)) take("greet"); continue; }
+    return null; // a real word about the app: answer it as a question
+  }
+  return kind;
+}
+
+/**
  * Friendly early answer when someone asks for data their role can't see. The real protection is on the server
  * (live answers only ever use the signed-in person's own id and Dham); this only explains it kindly.
  */
