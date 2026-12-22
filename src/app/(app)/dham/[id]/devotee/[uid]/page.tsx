@@ -30,6 +30,7 @@ export default async function DevoteeDetail({ params, searchParams }: { params: 
       sp={sp}
       canOpenReports
       backHref={list}
+      byDateHref={withQuery("/stock/by-date", { dham: u.role === "admin" ? id : undefined, devotee: uid })}
     />
     <EventStallHistory dhamId={id} userId={uid} />
     </>

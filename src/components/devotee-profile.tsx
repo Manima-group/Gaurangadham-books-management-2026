@@ -22,7 +22,7 @@ const SLOT: Record<string, string> = { morning: "Morning", afternoon: "Afternoon
  * and the devotee's own view; the page that renders it has already checked access.
  */
 export async function DevoteeProfile({
-  devotee, base, crumbs, title, sp, canOpenReports, backHref,
+  devotee, base, crumbs, title, sp, canOpenReports, backHref, byDateHref,
 }: {
   devotee: { id: string; name: string; phone: string | null };
   base: string;
@@ -31,6 +31,8 @@ export async function DevoteeProfile({
   sp: ProfileSP;
   canOpenReports: boolean;
   backHref?: string;
+  /** "Books by Date" for this devotee, with its Excel / PDF download (Sevaks only). */
+  byDateHref?: string;
 }) {
   const tab = sp.tab === "sales" || sp.tab === "history" ? sp.tab : "books";
   const [books, amounts] = await Promise.all([devoteeBooks(devotee.id), devoteeAmounts(devotee.id)]);
@@ -68,6 +70,10 @@ export async function DevoteeProfile({
         />
         <StatCard label="Sales amount (approved)" value={inr(amounts.approved)} tone="blue" href={withQuery(base, { ...keep, tab: "sales" })} hint={amounts.pending ? `+${inr(amounts.pending)} waiting` : undefined} />
       </div>
+
+      {byDateHref && (
+        <p className="mb-4"><Link href={byDateHref} className="btn-secondary btn-sm" data-testid="by-date-link">📅 Books by Date (Excel / PDF)</Link></p>
+      )}
 
       <TabLinks
         label="Devotee sections"

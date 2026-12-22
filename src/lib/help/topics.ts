@@ -119,6 +119,9 @@ const T: Def[] = [
       no: { end: "It may still be waiting for approval. Open **Books Transfer** to see which step it is on.", go: ["Open Books Transfer", "/transfers"] } } },
   { id: "dl-report", r: ["sec"], lv: "download", pg: ["/reports", "/dashboard"], t: "Download my Dham's daily reports", k: "download report reports dham daily pdf excel export print", dl: { kind: "reports", label: "Daily Sales Reports" } },
   { id: "dl-money", r: ["sec"], lv: "download", pg: ["/money"], t: "Download collected money", k: "download money collected pdf excel export", dl: { kind: "money", label: "Collected money" } },
+  { id: "bydate", r: ["sec", "chk"], lv: "basic", pg: ["/stock/by-date", "/stock"], t: "Which devotee took which books, and when?", k: "devotee took taken given books date when who whom register list by date",
+    a: ["Open **Books by Date**. Dates are on the left and devotees are across the top. Pick the dates, a devotee or a book, then download the table as Excel or PDF."], go: ["Open Books by Date", "/stock/by-date"] },
+  { id: "dl-bydate", r: ["sec"], lv: "download", pg: ["/stock/by-date", "/stock"], t: "Download books given to each devotee by date", k: "download books given devotee date taken sold returned pdf excel export", dl: { kind: "books-by-date", label: "Books by Date, all devotees and all dates" } },
   { id: "dl-stock", r: ["sec"], lv: "download", pg: ["/stock"], t: "Download book stock", k: "download stock books pdf excel export", dl: { kind: "stock", label: "Book stock" } },
 
   /* ---------------- Central Store Sevak ---------------- */
