@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { useRef, useState, useTransition } from "react";
 import { toast } from "@/components/toast";
-import { importTempleSends, previewTempleImport, type SendImportResult, type SendPreview } from "@/app/actions/temple-import";
+import { importTempleSends, previewTempleImport, recheckTempleImport, type SendImportResult, type SendPreview } from "@/app/actions/temple-import";
+import type { RawRow } from "@/lib/temple-import";
 
 const rs = (p: number) => "₹" + (p / 100).toLocaleString("en-IN", { maximumFractionDigits: 2 });
 const n = (x: number) => x.toLocaleString("en-IN");
@@ -29,6 +30,20 @@ export function TempleImport({ columns }: { columns: readonly Col[] }) {
       catch { err("The file could not be sent. Check your internet connection and try again."); }
     });
   }
+  /** A pick in the preview (date, Dham or book) changes the rows; the server checks them again. Nothing is saved. */
+  function edit(change: (r: RawRow) => RawRow | null) {
+    if (!preview) return;
+    const raw = preview.raw.map((r) => change(r) ?? r);
+    const fd = new FormData();
+    fd.set("rows", JSON.stringify(raw));
+    fd.set("file", preview.file);
+    setPreview({ ...preview, raw });
+    start(async () => {
+      try { const r = await recheckTempleImport(fd); if (r.ok) setPreview(r); else err(r.error); }
+      catch { err("Could not check again. Check your internet connection and try again."); }
+    });
+  }
+
   function confirm() {
     if (!preview) return;
     const fd = new FormData();
@@ -46,6 +61,7 @@ export function TempleImport({ columns }: { columns: readonly Col[] }) {
   }
 
   const bad = preview?.rows.filter((r) => r.errors.length).length ?? 0;
+  const sheets = preview ? [...new Set(preview.rows.filter((r) => r.sheet).map((r) => r.sheet!))] : [];
   const fresh = preview ? preview.groups.filter((g) => !preview.already.includes(g.key)) : [];
   const copies = fresh.reduce((a, g) => a + g.copies, 0);
   const value = fresh.reduce((a, g) => a + g.value, 0);
@@ -59,6 +75,7 @@ export function TempleImport({ columns }: { columns: readonly Col[] }) {
             {columns.map((c) => <li key={c.header} title={c.help} className={`rounded-full px-2.5 py-1 text-xs font-semibold ring-1 ${c.required ? "bg-brand-50 text-brand-800 ring-brand-200" : "bg-stone-50 text-ink-600 ring-stone-200"}`}>{c.header}{c.required ? " *" : ""}</li>)}
           </ul>
           <p className="mt-2 text-xs text-ink-500"><b className="text-brand-700">*</b> required. Rows with the same Date, Dham and Place become one send. Prices come from the app&apos;s book list (marathon prices).</p>
+          <p className="mt-2 text-xs text-ink-600" data-testid="store-sheet-help"><b>Or upload the Temple Store&apos;s own sheet</b> as it is: a title row with the date and Dham (e.g. “GEETA MARTHON 17.12.26 / MOULALI …”), then DESCRIPTION and TOTAL BOOKS. Each sheet in the file is one send. You check the date, Dham and every book before anything is saved.</p>
         </div>
         <a href="/api/temple/sends-template" download="temple-store-sends-sample.xlsx" className="btn-secondary btn-sm whitespace-nowrap justify-self-start" data-testid="sends-sample">⬇ Download sample Excel</a>
       </div>
@@ -100,6 +117,64 @@ export function TempleImport({ columns }: { columns: readonly Col[] }) {
             {preview.already.length > 0 && <span className="rounded-full bg-stone-100 px-2.5 py-1 font-semibold text-ink-700 ring-1 ring-stone-200">↺ {preview.already.length} already imported (skipped)</span>}
             {bad > 0 && <span className="rounded-full bg-red-50 px-2.5 py-1 font-semibold text-red-800 ring-1 ring-red-200" data-testid="sends-bad">⛔ {bad} {bad === 1 ? "row" : "rows"} with problems</span>}
           </div>
+          {sheets.map((name) => {
+            const rows = preview.rows.filter((r) => r.sheet === name);
+            const raw0 = preview.raw.find((r) => r.sheet === name);
+            const first = rows[0];
+            const copies = rows.reduce((a, r) => a + (r.qty || 0), 0);
+            const value = rows.reduce((a, r) => a + (r.qty || 0) * (r.bookId ? r.pricePaise : 0), 0);
+            const total = rows.find((r) => r.total)?.total;
+            const dhamOk = rows.every((r) => r.dhamId);
+            const dateOk = /^\d{4}-\d\d-\d\d$/.test(first?.date ?? "") && !rows.some((r) => r.errors.some((e) => e.startsWith("Date")));
+            return (
+              <section key={name} className="rounded-xl border border-stone-200 bg-white p-3" data-testid={`sheet-${name}`}>
+                <p className="text-sm font-semibold text-ink-900">📄 {name}{raw0?.place ? <span className="font-normal text-ink-600"> · {raw0.place}</span> : null}</p>
+                <div className="mt-2 grid gap-3 sm:grid-cols-2">
+                  <label className="text-sm font-semibold text-ink-700">Date the books left the Temple Store
+                    <input type="date" value={dateOk ? first.date : ""} max={new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10)} disabled={pending}
+                      onChange={(e) => e.target.value && edit((r) => (r.sheet === name ? { ...r, date: e.target.value } : null))}
+                      className={`field-input mt-1 ${dateOk ? "" : "ring-2 ring-red-300"}`} data-testid="sheet-date" />
+                    {!dateOk && <span className="mt-1 block text-xs font-semibold text-red-700">⚠ Pick the date{first?.date ? ` (sheet says “${first.date}”)` : ""}</span>}
+                  </label>
+                  <label className="text-sm font-semibold text-ink-700">Dham
+                    <select value={dhamOk ? String(first.dhamId) : ""} disabled={pending}
+                      onChange={(e) => { const d = preview.dhams.find((x) => String(x.id) === e.target.value); if (d) edit((r) => (r.sheet === name ? { ...r, dham: d.name } : null)); }}
+                      className={`field-input mt-1 ${dhamOk ? "" : "ring-2 ring-red-300"}`} data-testid="sheet-dham">
+                      <option value="">Choose the Dham…</option>
+                      {preview.dhams.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
+                    </select>
+                    {!dhamOk && <span className="mt-1 block text-xs font-semibold text-red-700">⚠ The title doesn&apos;t name a Dham the app knows. Pick it.</span>}
+                  </label>
+                </div>
+                <div className="mt-3 overflow-x-auto">
+                  <table className="data-table min-w-[640px] text-sm">
+                    <thead><tr><th>In the sheet</th><th>Book in the app</th><th>Code</th><th className="text-right">Copies</th><th className="text-right">Price</th></tr></thead>
+                    <tbody>{rows.map((r) => {
+                      const b = preview.books.find((x) => x.id === r.bookId);
+                      const bookErr = r.errors.find((e) => e.startsWith("Choose the book") || e.startsWith("No book"));
+                      return (
+                        <tr key={r.row} className={bookErr ? "bg-red-50/60" : ""} data-testid={`line-${r.row}`}>
+                          <td className="font-semibold">{r.from}</td>
+                          <td>
+                            <select value={r.bookId ?? ""} disabled={pending} aria-label={`Book for ${r.from}`}
+                              onChange={(e) => { const x = preview.books.find((y) => String(y.id) === e.target.value); if (x) edit((q) => (q.sheet === name && q.row === r.row ? { ...q, code: x.sku } : null)); }}
+                              className={`field-input py-1.5 text-sm ${bookErr ? "ring-2 ring-red-300" : ""}`} data-testid="line-book">
+                              <option value="">Choose the book…</option>
+                              {preview.books.map((x) => <option key={x.id} value={x.id}>{x.title} ({x.language})</option>)}
+                            </select>
+                          </td>
+                          <td className="whitespace-nowrap text-xs text-ink-600">{b?.sku ?? "—"}</td>
+                          <td className="text-right tabular-nums font-semibold">{n(r.qty)}</td>
+                          <td className="text-right tabular-nums">{r.bookId ? rs(r.pricePaise) : "—"}{b && r.pricePaise !== b.pricePaise ? <span className="block text-[11px] text-amber-700">sheet price (list {rs(b.pricePaise)})</span> : null}</td>
+                        </tr>
+                      );
+                    })}</tbody>
+                    <tfoot><tr className="font-semibold"><td colSpan={3}>Total{total == null ? null : total !== copies ? <span className="ml-2 text-xs font-semibold text-amber-700" data-testid="sheet-total-diff">⚠ the sheet&apos;s TOTAL says {n(total)}</span> : <span className="ml-2 text-xs font-normal text-emerald-700" data-testid="sheet-total-ok">✓ same as the sheet&apos;s TOTAL</span>}</td><td className="text-right tabular-nums" data-testid="sheet-copies">{n(copies)}</td><td className="text-right tabular-nums">{rs(value)}</td></tr></tfoot>
+                  </table>
+                </div>
+              </section>
+            );
+          })}
           {preview.groups.length > 0 && (
             <div className="scroll-panel rounded-xl border border-stone-200">
               <table className="data-table min-w-[620px] text-sm">
@@ -114,11 +189,11 @@ export function TempleImport({ columns }: { columns: readonly Col[] }) {
               </table>
             </div>
           )}
-          {bad > 0 && (
+          {preview.rows.some((r) => r.errors.length && !r.sheet) && (
             <div className="scroll-panel rounded-xl border border-red-200">
               <table className="data-table min-w-[620px] text-sm">
                 <thead className="sticky top-0"><tr><th>Row</th><th>Date</th><th>Dham</th><th>Book</th><th className="text-right">Copies</th><th>Problem</th></tr></thead>
-                <tbody>{preview.rows.filter((r) => r.errors.length).map((r) => (
+                <tbody>{preview.rows.filter((r) => r.errors.length && !r.sheet).map((r) => (
                   <tr key={r.row} className="bg-red-50/60">
                     <td className="tabular-nums text-ink-500">{r.row}</td><td>{day(r.date) || "—"}</td><td>{r.dham || "—"}</td><td>{r.book || "—"}</td><td className="text-right tabular-nums">{r.qty || "—"}</td>
                     <td>{r.errors.map((e) => <span key={e} className="block text-xs font-semibold text-red-700">⚠ {e}</span>)}</td>
@@ -128,7 +203,7 @@ export function TempleImport({ columns }: { columns: readonly Col[] }) {
             </div>
           )}
           {bad > 0 ? (
-            <p className="rounded-xl bg-amber-50 px-3 py-2.5 text-sm text-amber-900 ring-1 ring-amber-200">Fix the rows with problems in your Excel file, save it, and press <b>Check file</b> again. Nothing has been saved.</p>
+            <p className="rounded-xl bg-amber-50 px-3 py-2.5 text-sm text-amber-900 ring-1 ring-amber-200">{sheets.length ? <>Pick what is marked in red above (date, Dham or book). </> : null}{preview.rows.some((r) => r.errors.length && !r.sheet) ? <>Fix the rows with problems in your Excel file, save it, and press <b>Check file</b> again. </> : null}Nothing has been saved.</p>
           ) : (
             <div className="flex flex-wrap gap-2">
               <button type="button" onClick={confirm} disabled={pending || fresh.length === 0} className="btn-success" data-testid="sends-confirm">

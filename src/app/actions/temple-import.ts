@@ -9,7 +9,8 @@ import { inr, num, todayIST } from "@/lib/format";
 import { refTsd } from "@/lib/temple-send";
 import { checkSendRows, groupKey, MAX_BYTES, readSendFile, type CheckedRow, type RawRow, type SendGroup } from "@/lib/temple-import";
 
-export type SendPreview = { ok: true; file: string; raw: RawRow[]; rows: CheckedRow[]; groups: SendGroup[]; already: string[] } | { ok: false; error: string };
+export type PickBook = { id: number; sku: string; title: string; language: string; pricePaise: number };
+export type SendPreview = { ok: true; file: string; raw: RawRow[]; rows: CheckedRow[]; groups: SendGroup[]; already: string[]; books: PickBook[]; dhams: { id: number; name: string }[] } | { ok: false; error: string };
 export type SendImportResult = { ok: true; sends: number; copies: number; skipped: number } | { ok: false; error: string; rows?: CheckedRow[] };
 
 async function requireStore() {
@@ -41,12 +42,30 @@ export async function previewTempleImport(fd: FormData): Promise<SendPreview> {
   if (f.size > MAX_BYTES) return { ok: false, error: "The file is larger than 2 MB. Please keep only the send rows." };
   try {
     const raw = await readSendFile(f.name, Buffer.from(await f.arrayBuffer()));
-    const { dhams, books } = await refs();
-    const { rows, groups } = checkSendRows(raw, dhams, books, todayIST());
-    const have = await alreadyIn(u.id, groups);
-    return { ok: true, file: f.name, raw, rows, groups, already: groups.filter((g) => have.has(groupKey(g))).map((g) => g.key) };
+    return await previewOf(u.id, f.name, raw);
   } catch (e) {
     return { ok: false, error: e instanceof Error ? e.message : "The file could not be read." };
+  }
+}
+
+async function previewOf(userId: string, file: string, raw: RawRow[]): Promise<SendPreview> {
+  const { dhams, books } = await refs();
+  const { rows, groups } = checkSendRows(raw, dhams, books, todayIST());
+  const have = await alreadyIn(userId, groups);
+  return { ok: true, file, raw, rows, groups, already: groups.filter((g) => have.has(groupKey(g))).map((g) => g.key),
+    books: books.map((b) => ({ ...b, sku: b.sku ?? "" })), dhams: [...dhams].sort((a, b) => a.name.localeCompare(b.name)) };
+}
+
+/** Step 1b: after the Temple Store Sevak picks a date, Dham or book in the preview, check the rows again. Nothing is saved. */
+export async function recheckTempleImport(fd: FormData): Promise<SendPreview> {
+  const u = await requireStore();
+  if (!u) return { ok: false, error: "Only the Temple Store Sevak can import sends." };
+  try {
+    const raw = JSON.parse(String(fd.get("rows") || "[]")) as RawRow[];
+    if (!Array.isArray(raw) || raw.length === 0 || raw.length > 2000) throw new Error();
+    return await previewOf(u.id, String(fd.get("file") || "Excel file").slice(0, 80), raw);
+  } catch {
+    return { ok: false, error: "Please upload the file again." };
   }
 }
 
