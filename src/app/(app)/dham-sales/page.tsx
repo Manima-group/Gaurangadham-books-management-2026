@@ -39,6 +39,8 @@ export default async function DhamSalesPage({ searchParams }: { searchParams: Pr
         union all select t.sale_date, t.qty, t.amount_paise from ${TEMPLE_LINES} t where ${tf}
       ) x group by x.d order by x.d desc limit 90`),
   ]);
+  const [tmp] = await rows<{ qty: number; amount: number }>(sql`select coalesce(sum(t.qty),0)::int qty, coalesce(sum(t.amount_paise),0)::bigint amount from ${TEMPLE_LINES} t where ${tf}`);
+  const templeQty = Number(tmp?.qty ?? 0), templeAmt = Number(tmp?.amount ?? 0);
   const totQty = byTitle.reduce((a, r) => a + Number(r.qty), 0);
   const totAmt = byTitle.reduce((a, r) => a + Number(r.amount), 0);
   return (
@@ -47,8 +49,8 @@ export default async function DhamSalesPage({ searchParams }: { searchParams: Pr
         doHere={`Read-only totals of approved book distribution in ${u.dhamName}, including event stall sales.`} next="Only totals are shown — no names of devotees." />
       <div className="mb-4"><ChipLinks label="Period" items={(Object.keys(PERIOD_LABEL) as Period[]).map((k) => ({ href: `/dham-sales?p=${k}`, label: PERIOD_LABEL[k], active: k === p }))} /></div>
       <div className="mb-4 grid grid-cols-2 gap-3">
-        <StatCard label="Books distributed" value={num(totQty)} />
-        <StatCard label="Book value" value={inr(totAmt)} />
+        <StatCard label="Books distributed" value={num(totQty)} hint={templeQty ? `🛕 incl. ${num(templeQty)} at the temple` : undefined} />
+        <StatCard label="Book value" value={inr(totAmt)} hint={templeQty ? `🛕 incl. ${inr(templeAmt)} at the temple` : undefined} />
       </div>
       <div className="grid gap-4 lg:grid-cols-2">
         <Card title="By book">

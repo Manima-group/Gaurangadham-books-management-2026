@@ -87,6 +87,9 @@ def run(p):
     go(pg, "/temple/dhams")
     check(pg.locator(f"[data-testid=send-{sid}]").count() == 1, "listed under sends")
     check("15" in pg.locator("[data-testid=send-tiles]").inner_text(), "tile: 15 waiting")
+    go(pg, "/temple/dhams?status=on_the_way")
+    check(pg.locator("[data-testid=send-by-book-total]").inner_text() == "15", "Waiting tile → by book, adds up to 15")
+    go(pg, "/temple/dhams")
     # a second send, then cancelled
     pg.select_option("#send-dham", str(hyd))
     pg.fill(f"#send_{bg_en}", "3")

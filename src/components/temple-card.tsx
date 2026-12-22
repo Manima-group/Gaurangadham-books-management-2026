@@ -59,8 +59,8 @@ export async function TempleStoreHome({ user }: { user: AppUser }) {
           <>
             <StatCard label="Books with people now" value={num(open.reduce((a, v) => a + v.taken, 0))} tone={open.length ? "amber" : "gray"} href="/temple#with-people" hint={`${open.length} ${open.length === 1 ? "person" : "people"}`} />
             <StatCard label={s.sameDay ? "Overdue (not settled)" : "From earlier days"} value={num(overdue)} tone={overdue ? "red" : "gray"} href="/temple?status=open" hint={overdue ? "Settle these first" : "All up to date"} />
-            <StatCard label="Sold today" value={num(t.sold)} tone="green" href={`/temple?status=done&from=${today}&to=${today}`} hint="At the temple" />
-            <StatCard label="Money today" value={inr(t.money)} tone="purple" href={`/temple?status=done&from=${today}&to=${today}`} hint="Settled with you" />
+            <StatCard label="Sold today" value={num(t.sold)} tone="green" href={`/temple?show=sold&from=${today}&to=${today}`} hint="At the temple" />
+            <StatCard label="Money today" value={inr(t.money)} tone="purple" href={`/temple?show=money&from=${today}&to=${today}`} hint="Settled with you" />
           </>
         )}
         <StatCard label="Balance from Dhams" value={inr(bal)} tone={bal > 0 ? "red" : "green"} href="/temple/accounts?show=owing" hint="Money due − paid" />

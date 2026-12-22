@@ -19,6 +19,7 @@ export default async function TempleDhamsPage({ searchParams }: { searchParams: 
   if (!u.isTempleStore) redirect("/dashboard?denied=1");
   const sp = await searchParams;
   const status = ["on_the_way", "done", "partly_received", "cancelled"].includes(sp.status ?? "") ? sp.status : undefined;
+  const valueTile = sp.show === "value" && status === "done";
   const dhamId = sp.dham ? Number(sp.dham) : null;
   // Temple Store → Dhams never depends on the Temple sale switch (that switch is only for selling at the temple).
   const canSend = !u.readOnly;
@@ -34,6 +35,18 @@ export default async function TempleDhamsPage({ searchParams }: { searchParams: 
     .innerJoin(schema.book, deq(schema.book.id, schema.dhamReturnLine.bookId)).where(inArray(schema.dhamReturnLine.returnId, rets.map((x) => x.r.id))) : [];
   const list = status === "done" ? all.filter((x) => x.status === "received" || x.status === "partly_received") : status ? all.filter((x) => x.status === status) : all.filter((x) => x.status !== "cancelled");
   const q = (extra: Record<string, string | undefined>) => withQuery("/temple/dhams", { dham: sp.dham, ...extra });
+  // A tile opens the details behind its number: the same sends, book by book, adding up to the tile.
+  const arrived = status === "done" || status === "partly_received";
+  const byBook = new Map<string, { title: string; language: string; sent: number; got: number; value: number }>();
+  for (const x of list) for (const l of x.lines) {
+    const k = String(l.bookId);
+    const b = byBook.get(k) ?? { title: l.title, language: l.language, sent: 0, got: 0, value: 0 };
+    b.sent += l.qtySent; b.got += l.qtyReceived; b.value += (arrived ? l.qtyReceived : l.qtySent) * l.pricePaise;
+    byBook.set(k, b);
+  }
+  const bookRows = [...byBook.values()].sort((a, b) => (arrived ? b.got - a.got : b.sent - a.sent));
+  const sum = (f: (b: (typeof bookRows)[number]) => number) => bookRows.reduce((a, b) => a + f(b), 0);
+  const listTitle = status === "on_the_way" ? "Waiting for the Dham" : status === "done" ? (valueTile ? "Value accepted" : "Accepted by Dhams") : status === "partly_received" ? "With differences" : status === "cancelled" ? "Cancelled" : "All sends";
   return (
     <>
       <PageHeader title="Send to Dhams" crumbs={[{ label: "Home", href: "/dashboard" }, { label: "Temple Store", href: "/temple" }, { label: "Send to Dhams" }]}
@@ -59,8 +72,8 @@ export default async function TempleDhamsPage({ searchParams }: { searchParams: 
       )}
       <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4" data-testid="send-tiles">
         <StatCard label="Waiting for the Dham" value={num(t.way)} tone={t.wayCount ? "amber" : "gray"} href={q({ status: "on_the_way" })} active={status === "on_the_way"} hint={`${t.wayCount} ${t.wayCount === 1 ? "send" : "sends"}`} />
-        <StatCard label="Accepted by Dhams" value={num(t.accepted)} tone="green" href={q({ status: "done" })} active={status === "done"} hint="Books now in the Dhams" />
-        <StatCard label="Value accepted" value={inr(t.value)} tone="purple" href={q({ status: "done" })} active={false} hint="Marathon prices" />
+        <StatCard label="Accepted by Dhams" value={num(t.accepted)} tone="green" href={q({ status: "done" })} active={status === "done" && !valueTile} hint="Books now in the Dhams" />
+        <StatCard label="Value accepted" value={inr(t.value)} tone="purple" href={q({ status: "done", show: "value" })} active={valueTile} hint="Marathon prices" />
         <StatCard label="With differences" value={num(t.diffs)} tone={t.diffs ? "red" : "gray"} href={q({ status: "partly_received" })} active={status === "partly_received"} hint="Dham counted fewer" />
       </div>
       <form action="/temple/dhams" className="mb-4 flex flex-wrap items-end gap-2">
@@ -69,9 +82,29 @@ export default async function TempleDhamsPage({ searchParams }: { searchParams: 
             <option value="">All Dhams</option>{dhams.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
           </select></label>
         {status && <input type="hidden" name="status" value={status} />}
+        {valueTile && <input type="hidden" name="show" value="value" />}
         <button className="btn-secondary btn-sm">Show</button>
       </form>
-      <Card title="Sends">
+      {status && bookRows.length > 0 && (
+        <Card title={`${listTitle} · by book`} subtitle="Adds up to the tile above." className="mb-4" id="send-by-book">
+          <div className="overflow-x-auto">
+            <table className="data-table min-w-[480px] text-sm" data-testid="send-by-book">
+              <thead><tr><th>Book</th>{status === "partly_received" ? <><th className="text-right">Sent</th><th className="text-right">Arrived</th><th className="text-right">Short</th></> : <th className="text-right">Copies</th>}<th className="text-right">Value</th></tr></thead>
+              <tbody>{bookRows.map((b) => (
+                <tr key={`${b.title}|${b.language}`}><td>{b.title} <span className="text-ink-500">({b.language})</span></td>
+                  {status === "partly_received" ? <><td className="text-right tabular-nums">{num(b.sent)}</td><td className="text-right tabular-nums">{num(b.got)}</td><td className="text-right tabular-nums font-semibold text-red-700">{b.sent - b.got ? num(b.sent - b.got) : "—"}</td></>
+                    : <td className="text-right tabular-nums font-semibold">{num(arrived ? b.got : b.sent)}</td>}
+                  <td className="text-right tabular-nums">{inr(b.value)}</td></tr>
+              ))}</tbody>
+              <tfoot><tr className="font-semibold"><td>Total · {list.length} {list.length === 1 ? "send" : "sends"}</td>
+                {status === "partly_received" ? <><td className="text-right tabular-nums">{num(sum((b) => b.sent))}</td><td className="text-right tabular-nums">{num(sum((b) => b.got))}</td><td className="text-right tabular-nums text-red-700">{num(sum((b) => b.sent - b.got))}</td></>
+                  : <td className="text-right tabular-nums" data-testid="send-by-book-total">{num(sum((b) => (arrived ? b.got : b.sent)))}</td>}
+                <td className="text-right tabular-nums" data-testid="send-by-book-value">{inr(sum((b) => b.value))}</td></tr></tfoot>
+            </table>
+          </div>
+        </Card>
+      )}
+      <Card title={`${listTitle} · send by send (${list.length})`}>
         {list.length === 0 ? <EmptyState icon="🛕" title="No sends here yet.">Send books to a Dham above.</EmptyState> : (
           <Paged as="ul" className="divide-y divide-stone-100" pageSize={10} label="sends" testId="sends">
             {list.map((x) => (

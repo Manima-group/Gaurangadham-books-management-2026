@@ -104,9 +104,10 @@ export async function dhamWise(period: Period = "today") {
 export async function devoteeWise(dhamId: number, period: Period, size?: string) {
   const { from, to } = periodRange(period);
   const w = where({ dhamId, from, to, size });
-  const r = await rows<{ id: string; name: string; phone: string | null; big: number; small: number; amt: number; days: number; last: string | null }>(sql`
+  const r = await rows<{ id: string; name: string; phone: string | null; big: number; small: number; amt: number; days: number; last: string | null; tq: number; tamt: number }>(sql`
     select u.id, u.name, u.phone,
       coalesce(x.big,0)::int as big, coalesce(x.small,0)::int as small, coalesce(x.amt,0)::bigint as amt,
+      coalesce(x.tq,0)::int as tq, coalesce(x.tamt,0)::bigint as tamt,
       coalesce(x.days,0)::int as days, x.last
     from "user" u
     left join (
@@ -114,21 +115,23 @@ export async function devoteeWise(dhamId: number, period: Period, size?: string)
         sum(y.qty) filter (where y.size = 'big') as big,
         sum(y.qty) filter (where y.size = 'small') as small,
         sum(y.amt) as amt,
+        sum(y.qty) filter (where y.temple) as tq,
+        sum(y.amt) filter (where y.temple) as tamt,
         count(distinct y.d) filter (where y.qty > 0) as days,
         to_char(max(y.d) filter (where y.qty > 0),'YYYY-MM-DD') as last
       from (
-        select r.devotee_id, r.report_date as d, b.size, l.sold_qty as qty, l.amount_paise as amt
+        select r.devotee_id, r.report_date as d, b.size, l.sold_qty as qty, l.amount_paise as amt, false as temple
         from daily_report_line l join daily_report r on r.id = l.report_id join book b on b.id = l.book_id
         where ${w}
         union all
-        -- Temple sale ("At the temple") counts for the person too.
-        select t.devotee_id, t.sale_date, t.size, t.qty, t.amount_paise from ${TEMPLE_LINES} t where ${templeWhere({ dhamId, from, to, size })}
+        -- Temple sale ("At the temple") counts for the person too, and is shown as its own part.
+        select t.devotee_id, t.sale_date, t.size, t.qty, t.amount_paise, true from ${TEMPLE_LINES} t where ${templeWhere({ dhamId, from, to, size })}
       ) y
       group by y.devotee_id
     ) x on x.devotee_id = u.id
     where u.dham_id = ${dhamId} and ((u.role = 'devotee' and u.is_active) or x.devotee_id is not null)
     order by (coalesce(x.big,0) + coalesce(x.small,0)) desc, u.name`);
-  return r.map((x) => ({ id: x.id, name: x.name, phone: x.phone, big: n(x.big), small: n(x.small), total: n(x.big) + n(x.small), amount: n(x.amt), days: n(x.days), last: x.last }));
+  return r.map((x) => ({ id: x.id, name: x.name, phone: x.phone, big: n(x.big), small: n(x.small), total: n(x.big) + n(x.small), amount: n(x.amt), days: n(x.days), last: x.last, templeQty: n(x.tq), templeAmount: n(x.tamt) }));
 }
 
 /** Event stall teams of a Dham with books sold in a period (one line per stall). */
