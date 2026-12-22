@@ -21,7 +21,7 @@ import { CancelVisit, ConfirmVisit, SettlePanel, TakeForm, TempleSwitch } from "
 export default async function TemplePage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const u = await requireApproved("admin", "manager", "devotee", "temple_store");
   const sp = await searchParams;
-  const store = u.isTempleStore && (u.templeOn || u.role === "admin");
+  const store = u.isTempleStore;
   if (!(u.role === "admin" || store || u.templeSale || (u.role === "manager" && u.templeDham))) redirect("/dashboard?denied=1");
   const s = await templeSettings();
   const status = ["open", "settled", "confirmed", "cancelled", "unsettled", "done"].includes(sp.status ?? "") ? sp.status : undefined;
@@ -54,7 +54,7 @@ export default async function TemplePage({ searchParams }: { searchParams: Promi
       {u.role === "admin" && !u.readOnly && (
         <Card title="Temple sale switches" className="mb-4" subtitle="Temple sale shows for a person only when this, their Dham's switch (Dham Settings) and their own switch (Sevaks & Devotees) are all ON. The Temple Store Sevak is set in Sevaks & Devotees.">
           <ul className="divide-y divide-stone-100">
-            <TempleSwitch which="enabled" on={s.on} label="Temple sale in the app" help={s.on ? "Turned on. Now turn it on per Dham in Dham Settings and per person in Sevaks & Devotees." : "Hidden everywhere. Nothing else in the app changes."} />
+            <TempleSwitch which="enabled" on={s.on} label="Temple sale in the app" help={s.on ? "Turned on. Now turn it on per Dham in Dham Settings and per person in Sevaks & Devotees." : "Selling at the temple is hidden everywhere. Temple Store → Dhams (sends, returns, accounts, tally) works either way."} />
             <TempleSwitch which="same_day" on={s.sameDay} label="Must be settled the same day" help={s.sameDay ? "Books not settled by the end of the day are overdue, and that person can't get new books until they are settled." : "Books may stay with the person over days; they are shown as still open."} />
           </ul>
         </Card>

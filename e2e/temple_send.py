@@ -58,7 +58,8 @@ def run(p):
     bg_te = int(sql("select id from book where sku='BG-TE'"))
     dham = lambda: int(sql(f"select coalesce(sum(case when to_holder='dham:{hyd}' then qty else -qty end),0) from stock_movement where to_holder='dham:{hyd}' or from_holder='dham:{hyd}'"))
     sql("update \"user\" set onboarded = true where phone like '%90000000%'")
-    sql("update organization set temple_sales_enabled = true")
+    # Temple sale stays OFF: Temple Store → Dhams must work without it.
+    assert sql("select temple_sales_enabled from organization limit 1") == "f"
     sql("update \"user\" set role = 'temple_store', dham_id = null where phone like '%9000000021'")
     y = str(datetime.date.fromisoformat(sql("select (now() at time zone 'Asia/Kolkata')::date")) - datetime.timedelta(days=1))
     stock0 = dham()
@@ -66,6 +67,8 @@ def run(p):
     print("1. Temple Store Sevak sends 10 Gita (EN) + 5 Gita (TE) to Hyderabad, dated yesterday (phone)")
     ctx, pg, errs = login(b, STORE, PH)
     go(pg, "/dashboard")
+    check(pg.locator("[data-testid=temple-sale-off-note]").count() == 1, "Temple sale OFF: note shown, sending still offered")
+    check(pg.locator("[data-testid=give-books]").count() == 0, "no 'Give books' while Temple sale is OFF")
     pg.locator("[data-testid=send-to-dham]").click()
     pg.wait_for_load_state("networkidle")
     pg.select_option("#send-dham", str(hyd))
