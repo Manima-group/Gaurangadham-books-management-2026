@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { asc, eq } from "drizzle-orm";
 import { db, schema } from "@/db";
@@ -43,6 +44,7 @@ export default async function TempleDhamsPage({ searchParams }: { searchParams: 
       {canSend && (
         <Card title="Send books to a Dham" className="mb-4" id="send">
           <SendToDhamForm dhams={dhams} books={books} today={todayIST()} />
+          <p className="mt-3 text-xs text-ink-500">Past sends: pick the old date here, or <Link href="/temple/import" className="font-semibold text-brand-700 underline">import many from Excel</Link>. Then see <Link href="/temple/tally" className="font-semibold text-brand-700 underline">Tally with Dhams</Link>.</p>
         </Card>
       )}
       {rets.length > 0 && (

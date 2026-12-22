@@ -6,6 +6,7 @@ import Link from "next/link";
 import { Badge, Card, EmptyState, PageHeader } from "@/components/ui";
 import { Paged } from "@/components/paged";
 import { AcceptSendForm } from "../send-forms";
+import { earlierFree } from "@/lib/temple-match";
 
 /** Dham Sector Sevak: books the Temple Store Sevak sent to the Dham — count and accept. */
 export default async function FromTempleStorePage() {
@@ -16,11 +17,21 @@ export default async function FromTempleStorePage() {
   const a = acc.total;
   const waiting = all.filter((x) => x.status === "on_the_way");
   const past = all.filter((x) => x.status !== "on_the_way" && x.status !== "cancelled");
+  // Earlier entries (typed by the Sector Sevak) per Dham, shown on the accept form. Shared between sends of one Dham, oldest send first.
+  const free = new Map<number, Map<number, number>>();
+  for (const id of new Set(waiting.map((x) => x.dhamId))) free.set(id, await earlierFree(id));
+  const earlierFor = new Map<number, Map<number, number>>();
+  for (const x of [...waiting].sort((a, b) => a.sendDate.localeCompare(b.sendDate) || a.id - b.id)) {
+    const f = free.get(x.dhamId)!, m = new Map<number, number>();
+    for (const l of x.lines) { const q = Math.min(f.get(l.bookId) ?? 0, l.qtySent); if (q) { m.set(l.bookId, q); f.set(l.bookId, (f.get(l.bookId) ?? 0) - q); } }
+    earlierFor.set(x.id, m);
+  }
   return (
     <>
       <PageHeader title="Books from Temple Store" crumbs={[{ label: "Home", href: "/dashboard" }, { label: "Books from Temple Store" }]}
         doHere="The Temple Store Sevak records the books given to your Dham. Count what arrived and accept — the books are added to your Dham's stock then."
         next="Accepted books show as “Temple Store” books, dated on the Temple Store Sevak's date." />
+      <p className="mb-4 text-sm"><Link href="/temple/tally" className="font-semibold text-brand-700 underline" data-testid="tally-link">Tally with the Temple Store →</Link> <span className="text-ink-500">compare what the Temple Store sent with what your Dham has.</span></p>
       {(a.accepted > 0 || a.due > 0) && (
         <Card title="Our account with the Temple Store" className="mb-4" subtitle="Money due = official price × copies sold that came from Temple Store sends.">
           <dl className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-4" data-testid="dham-temple-account">
@@ -39,7 +50,7 @@ export default async function FromTempleStorePage() {
               <li key={x.id} className="py-3" data-testid={`waiting-${x.id}`}>
                 <p className="font-semibold">{refTsd(x.id)} <span className="text-sm font-normal text-ink-500">· {fmtDate(x.sendDate)}{x.place ? ` · ${x.place}` : ""}{dhamId == null ? ` · ${x.dham}` : ""} · sent by {x.by ?? "Temple Store"}</span></p>
                 <p className="mb-2 text-sm text-ink-700">{num(x.sent)} books · {inr(x.value)}</p>
-                {!u.readOnly && <AcceptSendForm id={x.id} lines={x.lines.map((l) => ({ bookId: l.bookId, title: l.title, language: l.language, sent: l.qtySent }))} />}
+                {!u.readOnly && <AcceptSendForm id={x.id} lines={x.lines.map((l) => ({ bookId: l.bookId, title: l.title, language: l.language, sent: l.qtySent, earlier: earlierFor.get(x.id)?.get(l.bookId) ?? 0 }))} />}
               </li>
             ))}
           </ul>
@@ -55,6 +66,7 @@ export default async function FromTempleStorePage() {
                   <Badge tone={SEND_STATUS[x.status].tone}>{SEND_STATUS[x.status].label}</Badge>
                 </div>
                 <p className="text-sm text-ink-700">Sent {num(x.sent)} · Accepted <b>{num(x.received)}</b> · {inr(x.acceptedValue)}</p>
+                {x.lines.some((l) => l.qtyMatched) && <p className="text-xs text-sky-800">{num(x.lines.reduce((a, l) => a + l.qtyMatched, 0))} of these were already in the Dham from earlier entries (matched, not added again).</p>}
               </li>
             ))}
           </Paged>

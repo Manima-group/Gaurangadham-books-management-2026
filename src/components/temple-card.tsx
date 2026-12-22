@@ -69,6 +69,8 @@ export async function TempleStoreHome({ user }: { user: AppUser }) {
             <Link href="/temple#give" className="btn-primary" data-testid="give-books">🛕 Give books</Link>
             <Link href="/temple#with-people" className="btn-secondary">Take back &amp; settle</Link>
             <Link href="/temple/dhams#send" className="btn-secondary" data-testid="send-to-dham">🚚 Send to a Dham</Link>
+            <Link href="/temple/tally" className="btn-secondary" data-testid="store-tally">⚖️ Tally with Dhams</Link>
+            <Link href="/temple/import" className="btn-secondary" data-testid="store-import">📥 Import past sends</Link>
           </div>
         </>
       )}
