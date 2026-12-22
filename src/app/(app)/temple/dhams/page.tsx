@@ -5,7 +5,6 @@ import { db, schema } from "@/db";
 import { requireApproved } from "@/lib/session";
 import { activeDhams } from "@/lib/lookups";
 import { fmtDate, inr, num, todayIST } from "@/lib/format";
-import { templeSettings } from "@/lib/temple";
 import { refTsd, SEND_STATUS, sendTotals, templeSends } from "@/lib/temple-send";
 import { Badge, Card, EmptyState, PageHeader, StatCard } from "@/components/ui";
 import { Paged } from "@/components/paged";
@@ -21,8 +20,8 @@ export default async function TempleDhamsPage({ searchParams }: { searchParams: 
   const sp = await searchParams;
   const status = ["on_the_way", "done", "partly_received", "cancelled"].includes(sp.status ?? "") ? sp.status : undefined;
   const dhamId = sp.dham ? Number(sp.dham) : null;
-  const s = await templeSettings();
-  const canSend = s.on && !u.readOnly;
+  // Temple Store → Dhams never depends on the Temple sale switch (that switch is only for selling at the temple).
+  const canSend = !u.readOnly;
   const [all, dhams, books] = await Promise.all([
     templeSends({ dhamId }),
     activeDhams(),
@@ -40,7 +39,6 @@ export default async function TempleDhamsPage({ searchParams }: { searchParams: 
       <PageHeader title="Send to Dhams" crumbs={[{ label: "Home", href: "/dashboard" }, { label: "Temple Store", href: "/temple" }, { label: "Send to Dhams" }]}
         doHere="Record books the Temple Store gives to a Dham, with the date. The Dham's Sector Sevak counts and accepts them; only then are they added to the Dham."
         next="Accepted books show in the Dham as “Temple Store” books, dated on your date." />
-      {!s.on && <Card className="mb-4"><p className="text-sm text-ink-700">Temple sale is turned off. The Chakra Sevak turns it on on the Temple sale page.</p></Card>}
       {canSend && (
         <Card title="Send books to a Dham" className="mb-4" id="send">
           <SendToDhamForm dhams={dhams} books={books} today={todayIST()} />

@@ -64,7 +64,8 @@ def run(p):
     hyd_name = sql(f"select name from dham where id={hyd}")
     bk = int(sql("select id from book where sku='BBD-TE'"))
     sql("update \"user\" set onboarded = true where phone like '%90000000%'")
-    sql("update organization set temple_sales_enabled = true")
+    # Temple sale stays OFF: Temple Store → Dhams must work without it.
+    assert sql("select temple_sales_enabled from organization limit 1") == "f"
     sql("update \"user\" set role = 'temple_store', dham_id = null where phone like '%9000000021'")
     today = datetime.date.fromisoformat(sql("select (now() at time zone 'Asia/Kolkata')::date"))
     typed_on = str(today - datetime.timedelta(days=10))

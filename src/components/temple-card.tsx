@@ -3,7 +3,7 @@ import type { AppUser } from "@/lib/session";
 import { templeSettings, templeSold, totals, visits } from "@/lib/temple";
 import { sendTotals, templeAccounts, templeSends } from "@/lib/temple-send";
 import { fmtDate, inr, num, todayIST } from "@/lib/format";
-import { Alert, PageHeader, StatCard } from "@/components/ui";
+import { PageHeader, StatCard } from "@/components/ui";
 
 /**
  * Home card for Temple sale ("At the temple"). Shows nothing unless Temple sale is on for this person / Dham.
@@ -52,28 +52,29 @@ export async function TempleStoreHome({ user }: { user: AppUser }) {
   return (
     <section className="mb-4" data-testid="temple-store-home">
       <PageHeader title={`🛕 Temple Store · Hare Krishna, ${user.name.split(" ")[0]} 🙏`} crumbs={[{ label: "Home" }]}
-        doHere="Give books from the Temple Store to people selling at the temple. When they finish, take back what is left and the money." />
-      {!s.on ? (
-        <Alert tone="blue" title="Temple sale is turned off">The Chakra Sevak turns it on for the app, for each Dham and for each person.</Alert>
-      ) : (
-        <>
-          <div className="mb-3 grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-6">
+        doHere={s.on ? "Send books to Dhams and settle with them. Give books to people selling at the temple, then take back what is left and the money." : "Send books from the Temple Store to Dhams, take their returns and settle accounts with them."} />
+      {/* Temple Store → Dhams always works. The Temple sale switch only controls giving books to people selling at the temple. */}
+      <div className="mb-3 grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-6">
+        {s.on && (
+          <>
             <StatCard label="Books with people now" value={num(open.reduce((a, v) => a + v.taken, 0))} tone={open.length ? "amber" : "gray"} href="/temple#with-people" hint={`${open.length} ${open.length === 1 ? "person" : "people"}`} />
             <StatCard label={s.sameDay ? "Overdue (not settled)" : "From earlier days"} value={num(overdue)} tone={overdue ? "red" : "gray"} href="/temple?status=open" hint={overdue ? "Settle these first" : "All up to date"} />
             <StatCard label="Sold today" value={num(t.sold)} tone="green" href={`/temple?status=done&from=${today}&to=${today}`} hint="At the temple" />
             <StatCard label="Money today" value={inr(t.money)} tone="purple" href={`/temple?status=done&from=${today}&to=${today}`} hint="Settled with you" />
-            <StatCard label="Balance from Dhams" value={inr(bal)} tone={bal > 0 ? "red" : "green"} href="/temple/accounts?show=owing" hint="Money due − paid" />
-            <StatCard label="Sent, Dham to accept" value={num(w.way)} tone={w.wayCount ? "amber" : "gray"} href="/temple/dhams?status=on_the_way" hint={`${w.wayCount} ${w.wayCount === 1 ? "send" : "sends"}`} />
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <Link href="/temple#give" className="btn-primary" data-testid="give-books">🛕 Give books</Link>
-            <Link href="/temple#with-people" className="btn-secondary">Take back &amp; settle</Link>
-            <Link href="/temple/dhams#send" className="btn-secondary" data-testid="send-to-dham">🚚 Send to a Dham</Link>
-            <Link href="/temple/tally" className="btn-secondary" data-testid="store-tally">⚖️ Tally with Dhams</Link>
-            <Link href="/temple/import" className="btn-secondary" data-testid="store-import">📥 Import past sends</Link>
-          </div>
-        </>
-      )}
+          </>
+        )}
+        <StatCard label="Balance from Dhams" value={inr(bal)} tone={bal > 0 ? "red" : "green"} href="/temple/accounts?show=owing" hint="Money due − paid" />
+        <StatCard label="Sent, Dham to accept" value={num(w.way)} tone={w.wayCount ? "amber" : "gray"} href="/temple/dhams?status=on_the_way" hint={`${w.wayCount} ${w.wayCount === 1 ? "send" : "sends"}`} />
+      </div>
+      <div className="flex flex-wrap gap-2">
+        <Link href="/temple/dhams#send" className={s.on ? "btn-secondary" : "btn-primary"} data-testid="send-to-dham">🚚 Send to a Dham</Link>
+        {s.on && <Link href="/temple#give" className="btn-primary" data-testid="give-books">🛕 Give books</Link>}
+        {s.on && <Link href="/temple#with-people" className="btn-secondary">Take back &amp; settle</Link>}
+        <Link href="/temple/accounts" className="btn-secondary" data-testid="store-accounts">💰 Dham accounts</Link>
+        <Link href="/temple/tally" className="btn-secondary" data-testid="store-tally">⚖️ Tally with Dhams</Link>
+        <Link href="/temple/import" className="btn-secondary" data-testid="store-import">📥 Import past sends</Link>
+      </div>
+      {!s.on && <p className="mt-2 text-xs text-ink-500" data-testid="temple-sale-off-note">Giving books to people who sell at the temple is turned off. The Chakra Sevak can turn it on. Sending to Dhams works either way.</p>}
       {user.templeStoreOnly && (
         <div className="mt-4 flex flex-wrap gap-2" data-testid="store-contacts">
           <Link href="/contacts/new" className="btn-secondary">➕ Collect a contact</Link>
@@ -86,7 +87,7 @@ export async function TempleStoreHome({ user }: { user: AppUser }) {
 
 /** Sector Sevak's Home: Temple Store sends waiting for them to accept. Nothing when none. */
 export async function TempleSendCard({ user }: { user: AppUser }) {
-  if (user.role !== "manager" || !user.dhamId || !user.templeOn) return null;
+  if (user.role !== "manager" || !user.dhamId) return null;
   const w = sendTotals(await templeSends({ dhamId: user.dhamId, status: "on_the_way" }));
   if (!w.wayCount) return null;
   return (

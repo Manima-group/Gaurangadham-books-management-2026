@@ -9,7 +9,6 @@ import { dhamManagers, logActivity, notify } from "@/lib/activity";
 import { H, lockHolders, lockKey } from "@/lib/stock";
 import { createLot, insertMovements } from "@/lib/lots";
 import { fmtDate, inr, num, toPaise, todayIST } from "@/lib/format";
-import { templeSettings } from "@/lib/temple";
 import { refTsd } from "@/lib/temple-send";
 import { earlierLots } from "@/lib/temple-match";
 
@@ -36,7 +35,6 @@ async function requireStore() {
 export async function sendToDham(_: ActionState, fd: FormData): Promise<ActionState> {
   const u = await requireStore();
   if (!u) return fail("Only the Temple Store Sevak can send books to a Dham.");
-  if (!(await templeSettings()).on) return fail("Temple sale is turned off.", "The Chakra Sevak turns it on on the Temple sale page.");
   const dhamId = Number(fd.get("dhamId"));
   const date = String(fd.get("date") || "").trim() || todayIST();
   const place = String(fd.get("place") || "").trim().slice(0, 120) || null;
