@@ -8,6 +8,7 @@ import { feedbackExport } from "@/lib/feedback-report";
 import { popupExport } from "@/lib/feedback-popup";
 import { returnsExport } from "@/lib/returns-overview";
 import { logActivity } from "@/lib/activity";
+import { booksByDateFile } from "@/lib/export/books-by-date";
 import { myBooksExport, mySalesExport } from "@/lib/export/mine";
 
 export const runtime = "nodejs";
@@ -37,8 +38,9 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ kind
   const u = await getUser();
   if (!u) return err("Please log in again.", 401);
   const { kind } = await params;
+  const byDate = kind === "books-by-date"; // a grid with its own layout, not a list report
   const build = BUILDERS[kind as keyof typeof BUILDERS];
-  if (!build) return err("Unknown report.", 404);
+  if (!build && !byDate) return err("Unknown report.", 404);
   // Contact Collection Sevaks never download anything; outreach contacts are for Chakra / Sector Sevaks only.
   // Central Store Sevaks may be devotees by role; they can download the End of Drive returns list only.
   const own = kind === "my-sales" || kind === "my-books";
@@ -47,8 +49,13 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ kind
   const q = Object.fromEntries(req.nextUrl.searchParams.entries());
   const format = q.format === "pdf" ? "pdf" : "xlsx";
   try {
-    const spec: ReportSpec = await build(u, q);
-    const body = format === "pdf" ? await toPdf(spec) : await toXlsx(spec);
+    let spec: Pick<ReportSpec, "title" | "filename">, body: Buffer;
+    if (byDate) ({ body, ...spec } = await booksByDateFile(u, q, format));
+    else {
+      const full: ReportSpec = await build(u, q);
+      spec = full;
+      body = format === "pdf" ? await toPdf(full) : await toXlsx(full);
+    }
     if (format === "pdf" && body.subarray(0, 5).toString("latin1") !== "%PDF-") throw new Error("PDF output is not a PDF");
     await logActivity(u.id, `${u.name} downloaded "${spec.title}" (${format === "pdf" ? "PDF" : "Excel"})`, { dhamId: u.dhamId });
     const name = `${safeName(spec.filename)}.${format}`;

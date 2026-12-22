@@ -52,7 +52,10 @@ export default async function StockPage() {
         )}
       </div>
       <OwnLine total={total(scope)} own={own} />
-      <div className="mb-4"><DownloadReport kind="stock" /></div>
+      <div className="mb-4 flex flex-wrap items-center gap-x-6 gap-y-3">
+        <DownloadReport kind="stock" />
+        <Link href="/stock/by-date" className="btn-secondary btn-sm" data-testid="by-date-link">📅 Books by Date: who took what, and when</Link>
+      </div>
       <Card title="Books in my Dham" actions={<Link href="/stock/history" className="tap text-sm font-semibold text-brand-700 hover:underline">Book Movement History →</Link>}>
         {rows.length === 0 ? (
           <EmptyState title="Your Dham has no books yet." action={<LinkButton href="/stock/receive">Receive Books</LinkButton>}>
@@ -154,7 +157,10 @@ async function AdminStock({ books }: { books: Awaited<ReturnType<typeof allBooks
         <StatCard label="On the way" value={num(total(transit))} tone="amber" icon="🚚" hint="Tap: which books, to which Dham" href="/availability/on-the-way" />
       </div>
       <OwnLine total={total(org)} own={own} />
-      <div className="mb-4"><DownloadReport kind="stock" /></div>
+      <div className="mb-4 flex flex-wrap items-center gap-x-6 gap-y-3">
+        <DownloadReport kind="stock" />
+        <Link href="/stock/by-date" className="btn-secondary btn-sm" data-testid="by-date-link">📅 Books by Date: who took what, and when</Link>
+      </div>
       <Card
         id="central"
         title="Where are the books?"
