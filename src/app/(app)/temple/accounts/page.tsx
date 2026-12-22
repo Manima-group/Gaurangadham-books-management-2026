@@ -10,7 +10,7 @@ import { DeletePayment, PaymentForm } from "../send-forms";
 
 /** Temple Store Sevak / Chakra Sevak: each Dham's account with the Temple Store, and payments received. */
 export default async function TempleAccountsPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
-  const u = await requireApproved("admin", "manager", "devotee");
+  const u = await requireApproved("admin", "manager", "devotee", "temple_store");
   if (!u.isTempleStore) redirect("/dashboard?denied=1");
   const sp = await searchParams;
   const dhamId = sp.dham ? Number(sp.dham) : null;

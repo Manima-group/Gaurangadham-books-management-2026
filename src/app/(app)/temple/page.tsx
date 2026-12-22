@@ -19,7 +19,7 @@ import { CancelVisit, ConfirmVisit, SettlePanel, TakeForm, TempleSwitch } from "
  *  - Sector Sevak of a Dham with Temple sale ON: the Dham's visits (read only).
  */
 export default async function TemplePage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
-  const u = await requireApproved("admin", "manager", "devotee");
+  const u = await requireApproved("admin", "manager", "devotee", "temple_store");
   const sp = await searchParams;
   const store = u.isTempleStore && (u.templeOn || u.role === "admin");
   if (!(u.role === "admin" || store || u.templeSale || (u.role === "manager" && u.templeDham))) redirect("/dashboard?denied=1");

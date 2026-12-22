@@ -30,7 +30,7 @@ async function personFor(forId: string | null) {
 
 /** Temple Store Sevak or Chakra Sevak, not view-only. */
 async function requireStore() {
-  const u = await requireApproved("devotee", "manager", "admin");
+  const u = await requireApproved("devotee", "manager", "admin", "temple_store");
   return u.isTempleStore && !u.readOnly ? u : null;
 }
 const NOT_STORE = "Only the Temple Store Sevak can do this.";
@@ -157,7 +157,7 @@ export async function cancelTempleVisit(_: ActionState, fd: FormData): Promise<A
 
 /** Temple Store Sevak / Chakra Sevak: books and money match → confirmed. */
 export async function confirmTempleVisit(_: ActionState, fd: FormData): Promise<ActionState> {
-  const u = await requireApproved("devotee", "manager", "admin");
+  const u = await requireApproved("devotee", "manager", "admin", "temple_store");
   if (!u.isTempleStore) return fail("Only the Temple Store Sevak or a Chakra Sevak can confirm.");
   const v = await loadVisit(Number(fd.get("visitId")));
   if (!v) return fail("This Temple sale was not found.");
@@ -171,7 +171,7 @@ export async function confirmTempleVisit(_: ActionState, fd: FormData): Promise<
 
 /** Temple Store Sevak / Chakra Sevak: doesn't match → back to open so the person can settle again. */
 export async function reopenTempleVisit(_: ActionState, fd: FormData): Promise<ActionState> {
-  const u = await requireApproved("devotee", "manager", "admin");
+  const u = await requireApproved("devotee", "manager", "admin", "temple_store");
   if (!u.isTempleStore) return fail("Only the Temple Store Sevak or a Chakra Sevak can send it back.");
   const v = await loadVisit(Number(fd.get("visitId")));
   if (!v || v.status !== "settled") return fail("Only a settled, unconfirmed Temple sale can be sent back.");

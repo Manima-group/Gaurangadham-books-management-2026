@@ -6,7 +6,7 @@ import { eventsFor } from "../data";
 
 /** Add a person who wants to hear about spiritual activities. Quick to fill on a phone. */
 export default async function NewContactPage() {
-  const u = await requireOutreach("contact", "devotee", "manager", "admin");
+  const u = await requireOutreach("contact", "devotee", "manager", "admin", "temple_store");
   const events = await eventsFor(u);
   return (
     <>

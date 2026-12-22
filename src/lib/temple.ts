@@ -111,7 +111,7 @@ export async function templeSold(f: { dhamId?: number | null; devoteeId?: string
 /** People who confirm Temple sales: Temple Store Sevaks + Chakra Sevaks. */
 export async function templeConfirmers() {
   const r = await db.select({ id: schema.user.id }).from(schema.user)
-    .where(and(eq(schema.user.isActive, true), sql`(${schema.user.role} = 'admin' or ${schema.user.isTempleStoreSevak})`));
+    .where(and(eq(schema.user.isActive, true), sql`${schema.user.role} in ('admin', 'temple_store')`));
   return r.map((x) => x.id);
 }
 

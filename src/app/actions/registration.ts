@@ -272,8 +272,9 @@ export async function toggleTempleStore(fd: FormData) {
   const u = await requireApproved("admin");
   const id = String(fd.get("id"));
   const [p] = await db.select().from(schema.user).where(eq(schema.user.id, id));
-  if (!p || p.approvalStatus !== "approved" || p.role === "admin" || p.role === "contact") return;
-  const value = !p.isTempleStoreSevak;
+  // Temple Store Sevak is its own role now: this old switch can only be cleared, never turned on.
+  if (!p || !p.isTempleStoreSevak) return;
+  const value = false;
   await db.update(schema.user).set({ isTempleStoreSevak: value }).where(eq(schema.user.id, id));
   await audit(id, u.id, "temple_store", p.isTempleStoreSevak ? "on" : "off", value ? "on" : "off", null);
   await logActivity(u.id, `${u.name} ${value ? "made" : "removed"} ${p.name} ${value ? "a" : "as"} Temple Store Sevak`, { dhamId: p.dhamId });

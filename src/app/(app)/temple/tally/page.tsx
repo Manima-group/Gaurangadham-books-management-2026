@@ -27,7 +27,7 @@ function why(r: Pick<TallyRow, "waiting" | "short" | "unmatched">) {
  * Temple Store Sevak and Chakra Sevak see every Dham; a Sector Sevak sees their own.
  */
 export default async function TempleTallyPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
-  const u = await requireApproved("admin", "manager", "devotee");
+  const u = await requireApproved("admin", "manager", "devotee", "temple_store");
   const all = u.role === "admin" || u.isTempleStore;
   if (!all && !(u.role === "manager" && u.dhamId)) redirect("/dashboard?denied=1");
   const sp = await searchParams;

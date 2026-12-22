@@ -64,12 +64,13 @@ export function PersonForm({ role, dhams, isAdmin, devotees = [], defaultAvailab
       {(s) => (
         <>
           {isAdmin ? (
-            <Field label="Role" htmlFor="role" help={r === "manager" ? "Runs one Dham: receives books, gives them to devotees, reviews reports." : r === "admin" ? "Sees and manages everything." : r === "viewer" ? "View only: sees the screens you choose below (all Dhams, one Dham, or one devotee) but can't change anything. Access ends on the date you choose." : r === "contact" ? "Only collects contacts of interested people at book tables and programmes. Sees nothing about books or money." : "Distributes books and reports daily sales from their phone."}>
-              <select id="role" name="role" value={r} onChange={(e) => setR(e.target.value)} className="field-input">
+            <Field label="Role" htmlFor="role" help={r === "manager" ? "Runs one Dham: receives books, gives them to devotees, reviews reports." : r === "admin" ? "Sees and manages everything." : r === "viewer" ? "View only: sees the screens you choose below (all Dhams, one Dham, or one devotee) but can't change anything. Access ends on the date you choose." : r === "contact" ? "Only collects contacts of interested people at book tables and programmes. Sees nothing about books or money." : r === "temple_store" ? "Works only at the Temple Store: sends books to Dhams, takes their returns, settles accounts and tallies. Also collects contacts. Sees nothing else, and needs no Dham." : "Distributes books and reports daily sales from their phone."}>
+              <select id="role" name="role" value={r} onChange={(e) => setR(e.target.value)} className="field-input" data-testid="role-select">
                 <option value="devotee">Devotee</option>
                 <option value="manager">Sector Sevak</option>
                 <option value="admin">Chakra Sevak</option>
                 <option value="contact">Contact Collection Sevak</option>
+                <option value="temple_store">Temple Store Sevak</option>
                 <option value="viewer">Darshan Sevak (view only)</option>
               </select>
             </Field>
@@ -94,7 +95,7 @@ export function PersonForm({ role, dhams, isAdmin, devotees = [], defaultAvailab
               <input id="accessUntil" name="accessUntil" type="date" min={today()} className="field-input" data-testid="access-until" />
             </Field>
           )}
-          {isAdmin && r !== "admin" && r !== "viewer" && (
+          {isAdmin && r !== "admin" && r !== "viewer" && r !== "temple_store" && (
             <Field label="Dham" htmlFor="dhamId" error={s.fieldErrors?.dhamId}>
               <select id="dhamId" name="dhamId" className="field-input" defaultValue="">
                 <option value="">Choose a Dham…</option>
@@ -114,13 +115,13 @@ export function PersonForm({ role, dhams, isAdmin, devotees = [], defaultAvailab
               <span><b>Co-Sevak</b> — an extra Sector Sevak who helps maintain this Dham (shown with a badge).</span>
             </label>
           )}
-          {isAdmin && r !== "admin" && r !== "viewer" && (
+          {isAdmin && r !== "admin" && r !== "viewer" && r !== "temple_store" && (
             <label className="flex items-center gap-3 text-sm">
               <input key={r} type="checkbox" name="canSeeAvailability" defaultChecked={r === "devotee" && defaultAvailability} className="h-9 w-9 shrink-0 accent-brand-600" />
               <span><b>Can see Book Availability</b> in all Dhams (which Dham and which devotee has each book, with mobile numbers).</span>
             </label>
           )}
-          <SubmitButton>{r === "manager" ? "Add Sector Sevak" : r === "admin" ? "Add Chakra Sevak" : r === "contact" ? "Add Contact Collection Sevak" : r === "viewer" ? "Add Darshan Sevak" : "Add Devotee"}</SubmitButton>
+          <SubmitButton>{r === "manager" ? "Add Sector Sevak" : r === "admin" ? "Add Chakra Sevak" : r === "contact" ? "Add Contact Collection Sevak" : r === "temple_store" ? "Add Temple Store Sevak" : r === "viewer" ? "Add Darshan Sevak" : "Add Devotee"}</SubmitButton>
         </>
       )}
     </ActionForm>
@@ -180,12 +181,13 @@ export function EditPersonForm({
           )}
           {isAdmin && (
             <div className="grid gap-3 sm:grid-cols-2">
-              <Field label="Role" htmlFor={`r-${p.id}`} error={s.fieldErrors?.role} help={(p.role === "devotee" || p.role === "manager") && r !== "devotee" && r !== "manager" ? "Their books, money and open transfers must be cleared first — this role can't hold books." : undefined}>
+              <Field label="Role" htmlFor={`r-${p.id}`} error={s.fieldErrors?.role} help={r === "temple_store" ? "Sees only the Temple Store and contact collection, for all Dhams. No Dham needed." + (p.role === "devotee" || p.role === "manager" ? " Their books, money and open transfers must be cleared first." : "") : (p.role === "devotee" || p.role === "manager") && r !== "devotee" && r !== "manager" ? "Their books, money and open transfers must be cleared first — this role can't hold books." : undefined}>
                 <select id={`r-${p.id}`} name="role" value={r} onChange={(e) => setR(e.target.value)} className="field-input">
                   <option value="devotee">Devotee</option>
                   <option value="manager">Sector Sevak</option>
                   <option value="admin">Chakra Sevak</option>
                   <option value="contact">Contact Collection Sevak</option>
+                  <option value="temple_store">Temple Store Sevak</option>
                   <option value="viewer">Darshan Sevak (view only)</option>
                 </select>
               </Field>
@@ -205,7 +207,7 @@ export function EditPersonForm({
                   <input id={`au-${p.id}`} name="accessUntil" type="date" defaultValue={p.accessUntil ?? ""} className="field-input" />
                 </Field>
               )}
-              {r !== "admin" && r !== "viewer" && (
+              {r !== "admin" && r !== "viewer" && r !== "temple_store" && (
                 <Field label="Dham" htmlFor={`d-${p.id}`} error={s.fieldErrors?.dhamId}>
                   <select id={`d-${p.id}`} name="dhamId" defaultValue={p.dhamId ?? ""} className="field-input">
                     <option value="">Choose…</option>
