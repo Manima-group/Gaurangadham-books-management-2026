@@ -45,7 +45,7 @@ export const canManageContacts = (u: AppUser) => u.role === "admin" || u.role ==
 
 /** SQL condition on `c` (outreach_contact) limiting rows to what this person may see. */
 export function scopeSql(u: AppUser, mineOnly = false): SQL {
-  if (mineOnly || u.role === "contact" || u.role === "devotee") return sql`c.collector_id = ${u.id}`;
+  if (mineOnly || u.role === "contact" || u.role === "devotee" || u.role === "temple_store") return sql`c.collector_id = ${u.id}`;
   if (u.role === "manager") return sql`c.dham_id = ${u.dhamId ?? -1}`;
   return sql`true`;
 }

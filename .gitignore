@@ -7,3 +7,4 @@ backups
 .neon
 .env*.local
 shots
+__pycache__/

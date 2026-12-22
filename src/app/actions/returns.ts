@@ -146,7 +146,7 @@ export async function receiveReturn(_: ActionState, fd: FormData): Promise<Actio
 
 /** Temple Store Sevak (or Chakra Sevak) confirms a Dham's return to the Temple Store: received → Temple Store, damaged → written off, short → back to the Dham. */
 export async function receiveTempleReturn(_: ActionState, fd: FormData): Promise<ActionState> {
-  const u = await requireApproved("devotee", "manager", "admin");
+  const u = await requireApproved("devotee", "manager", "admin", "temple_store");
   if (!u.isTempleStore || u.readOnly) return fail("Only the Temple Store Sevak can confirm.");
   const id = Number(fd.get("id"));
   const recv = qtys(fd, "recv_"), dmg = qtys(fd, "dmg_");

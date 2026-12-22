@@ -16,7 +16,7 @@ import { refRet } from "@/lib/returns";
 
 /** Temple Store → Dhams: the Temple Store Sevak (or Chakra Sevak) sends books to a Dham; its Sector Sevak accepts. */
 export default async function TempleDhamsPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
-  const u = await requireApproved("admin", "manager", "devotee");
+  const u = await requireApproved("admin", "manager", "devotee", "temple_store");
   if (!u.isTempleStore) redirect("/dashboard?denied=1");
   const sp = await searchParams;
   const status = ["on_the_way", "done", "partly_received", "cancelled"].includes(sp.status ?? "") ? sp.status : undefined;

@@ -13,7 +13,7 @@ export type SendPreview = { ok: true; file: string; raw: RawRow[]; rows: Checked
 export type SendImportResult = { ok: true; sends: number; copies: number; skipped: number } | { ok: false; error: string; rows?: CheckedRow[] };
 
 async function requireStore() {
-  const u = await requireApproved("devotee", "manager", "admin");
+  const u = await requireApproved("devotee", "manager", "admin", "temple_store");
   return u.isTempleStore && !u.readOnly ? u : null;
 }
 

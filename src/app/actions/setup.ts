@@ -211,7 +211,7 @@ async function coSevakFull(dhamId: number, exceptId?: string) {
 const PersonSchema = z
   .object({
     name: s(2, "Please enter the full name."),
-    role: z.enum(["manager", "devotee", "admin", "contact", "viewer"]),
+    role: z.enum(["manager", "devotee", "admin", "contact", "viewer", "temple_store"]),
     accessUntil: z.string().optional(),
     viewAs: z.enum(["admin", "manager", "devotee"]).optional(),
     viewUserId: z.string().optional(),
@@ -248,10 +248,10 @@ async function holdingsOf(id: string) {
 }
 
 /** No Dham for a Chakra Sevak or a Darshan Sevak — they see all Dhams. */
-const allDhamRole = (r: string) => r === "admin" || r === "viewer";
+const allDhamRole = (r: string) => r === "admin" || r === "viewer" || r === "temple_store";
 /** A Dham is chosen for everyone except a Chakra Sevak and a Darshan Sevak with Chakra or Devotee view. */
 function needsDham(role: string, viewAs?: string | null) {
-  if (role === "admin") return false;
+  if (role === "admin" || role === "temple_store") return false; // the Temple Store serves every Dham
   if (role === "viewer") return viewAs === "manager";
   return true;
 }
@@ -322,7 +322,7 @@ export async function addPerson(_: ActionState, fd: FormData): Promise<ActionSta
     throw e;
   }
   const coSevak = d.role === "manager" && (u.role === "manager" || fd.get("coSevak") === "on");
-  const roleWord = (d.role === "manager" ? "Sector Sevak" : d.role === "admin" ? "Chakra Sevak" : d.role === "contact" ? "Contact Collection Sevak" : d.role === "viewer" ? `Darshan Sevak (view only, until ${d.accessUntil})` : "Devotee") + (coSevak ? " (Co-Sevak)" : "");
+  const roleWord = (d.role === "manager" ? "Sector Sevak" : d.role === "admin" ? "Chakra Sevak" : d.role === "contact" ? "Contact Collection Sevak" : d.role === "temple_store" ? "Temple Store Sevak" : d.role === "viewer" ? `Darshan Sevak (view only, until ${d.accessUntil})` : "Devotee") + (coSevak ? " (Co-Sevak)" : "");
   await logActivity(u.id, `${u.name} added ${d.name} as ${roleWord}`, { dhamId: d.dhamId ?? null, entity: "user", entityId: id });
   if (d.role !== "viewer") await notify([id], `Welcome to ${APP_NAME} 🙏`, "Your account is ready. Take the short tour to get started.", "/welcome"); // Darshan Sevak: no alerts
   revalidatePath("/people");
@@ -478,7 +478,7 @@ const EditPerson = z.object({
     .transform((v) => (v ? v : null))
     .refine((v) => !v || z.string().email().safeParse(v).success, "Please enter a valid email or leave it empty."),
   dhamId: z.coerce.number().int().optional(),
-  role: z.enum(["manager", "devotee", "admin", "contact", "viewer"]).optional(),
+  role: z.enum(["manager", "devotee", "admin", "contact", "viewer", "temple_store"]).optional(),
   accessUntil: z.string().optional(),
   viewAs: z.enum(["admin", "manager", "devotee"]).optional(),
   viewUserId: z.string().optional(),

@@ -34,7 +34,7 @@ export const user = pgTable("user", {
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
   // App fields
-  role: text("role", { enum: ["admin", "manager", "devotee", "contact", "viewer"] }).notNull().default("devotee"), // contact = Contact Collection Sevak · viewer = Darshan Sevak (sees all, changes nothing)
+  role: text("role", { enum: ["admin", "manager", "devotee", "contact", "viewer", "temple_store"] }).notNull().default("devotee"), // temple_store = Temple Store Sevak (Temple Store only) · contact = Contact Collection Sevak · viewer = Darshan Sevak (sees all, changes nothing)
   dhamId: integer("dham_id"),
   phone: text("phone").unique(),
   isActive: boolean("is_active").notNull().default(true),

@@ -65,7 +65,7 @@ def run(p):
     bk = int(sql("select id from book where sku='BBD-TE'"))
     sql("update \"user\" set onboarded = true where phone like '%90000000%'")
     sql("update organization set temple_sales_enabled = true")
-    sql("update \"user\" set is_temple_store_sevak = true where phone like '%9000000021'")
+    sql("update \"user\" set role = 'temple_store', dham_id = null where phone like '%9000000021'")
     today = datetime.date.fromisoformat(sql("select (now() at time zone 'Asia/Kolkata')::date"))
     typed_on = str(today - datetime.timedelta(days=10))
     sent_on = today - datetime.timedelta(days=12)

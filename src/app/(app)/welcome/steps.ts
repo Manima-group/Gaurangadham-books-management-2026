@@ -150,6 +150,15 @@ const CONTACT: TourStep[] = [
   { icon: "📇", title: "My Contacts", body: "See everyone you added and your totals. You can correct a contact if something was typed wrongly.", path: ["Bottom bar", "📇 My Contacts"], href: "/contacts/mine" },
 ];
 
+const TEMPLE_STORE: TourStep[] = [
+  { icon: "🙏", title: "Hare Krishna! Welcome, Temple Store Sevak", body: "Everything you do is in one place: the Temple Store. You see only the Temple Store and contact collection." },
+  { icon: "🛕", title: "Temple Store home", body: "Home shows what is with the Dhams, what is waiting and what each Dham owes the Temple Store.", path: ["Bottom bar", "🏠 Home"], href: "/dashboard" },
+  { icon: "🚚", title: "Send books to a Dham", body: "Record the books you give a Dham. The Dham's Sector Sevak accepts them before they join that Dham.", path: ["☰ Menu", "Temple Store", "🚚 Send to Dhams"], href: "/temple/dhams" },
+  { icon: "💰", title: "Returns and money", body: "Confirm the books a Dham sends back and the money it pays you.", path: ["☰ Menu", "Temple Store", "💰 Dham accounts"], href: "/temple/accounts" },
+  { icon: "⚖️", title: "Tally with Dhams", body: "Check that your records and each Dham's records match.", path: ["☰ Menu", "Temple Store", "⚖️ Tally with Dhams"], href: "/temple/tally" },
+  HELP,
+];
+
 const DARSHAN: TourStep[] = [
   { icon: "🙏", title: "Welcome, Darshan Sevak", body: "You can look at everything you were given access to, but you cannot change anything. Buttons that change data are hidden for you." },
   { icon: "📊", title: "Start from Home", body: "Home shows books, sales and money. Tap any number to see exactly what makes it up.", path: ["Bottom bar", "🏠 Home"], href: "/dashboard" },
@@ -163,6 +172,7 @@ export function stepsFor(u: { role: string; readOnly: boolean; isCentral: boolea
   if (u.role === "admin") return ADMIN;
   if (u.role === "manager") return MANAGER;
   if (u.role === "contact") return CONTACT;
+  if (u.role === "temple_store") return TEMPLE_STORE;
   // Devotee: books, Central Store, outreach — whatever was given to them.
   if (u.canDistribute) return u.isCentral ? [...DEVOTEE.slice(0, -1), ...CENTRAL, HELP] : DEVOTEE;
   if (u.isCentral) return [{ icon: "🙏", title: "Hare Krishna! Welcome", body: "Each step below shows exactly where to tap. On a phone, the menu is the ☰ button at the top left." }, ...CENTRAL, HELP];

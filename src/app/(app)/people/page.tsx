@@ -22,7 +22,7 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
   const u = await requireUser("admin", "manager");
   const sp = await searchParams;
   const isAdmin = u.role === "admin";
-  const allowed = isAdmin ? ["manager", "devotee", "contact", "admin", "viewer"] : ["devotee", "manager", "contact"];
+  const allowed = isAdmin ? ["manager", "devotee", "contact", "temple_store", "admin", "viewer"] : ["devotee", "manager", "contact"];
   const role = (allowed.includes(sp.role ?? "") ? sp.role : "devotee") as Role;
   const c: SQL[] = [eq(schema.user.role, role)];
   if (!isAdmin) c.push(eq(schema.user.dhamId, u.dhamId!));
@@ -46,7 +46,7 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
         .map((d) => ({ id: d.id, name: d.name, dham: d.dhamId ? dn.get(d.dhamId) ?? "—" : "—" }))
     : [];
   const watchName = new Map(watchable.map((d) => [d.id, d.name]));
-  const label = { manager: "Sector Sevaks", devotee: "Devotees", admin: "Chakra Sevaks", contact: "Contact Collection Sevaks", viewer: "Darshan Sevaks" }[role];
+  const label = { manager: "Sector Sevaks", devotee: "Devotees", admin: "Chakra Sevaks", contact: "Contact Collection Sevaks", temple_store: "Temple Store Sevaks", viewer: "Darshan Sevaks" }[role];
   const today = todayIST();
 
   return (
@@ -72,14 +72,14 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
       </div>
       {coLimit && coLimit.length > 0 && <CoSevakLimitCard rows={coLimit} canSwitch={isAdmin} />}
       <div className="grid gap-4 lg:grid-cols-5">
-        <Card title={`Add a ${role === "manager" ? "Sector Sevak" : role === "admin" ? "Chakra Sevak" : role === "viewer" ? "Darshan Sevak" : "Devotee"}`} className="lg:col-span-2 lg:self-start">
-          {isAdmin && dhams.length === 0 && role !== "admin" && role !== "viewer" ? (
+        <Card title={`Add a ${ROLE_LABEL[role]}`} className="lg:col-span-2 lg:self-start">
+          {isAdmin && dhams.length === 0 && role !== "admin" && role !== "viewer" && role !== "temple_store" ? (
             <EmptyState icon="🛕" title="Add a Dham first." action={<Link href="/dhams" className="btn-primary btn-sm">Add a Dham</Link>}>Sector Sevaks and devotees belong to a Dham.</EmptyState>
           ) : (
             <PersonForm key={role} role={role} dhams={dhams.map((d) => ({ id: d.id, name: d.name }))} isAdmin={isAdmin} devotees={watchable} defaultAvailability={defaults.availability} />
           )}
         </Card>
-        <Card title={`${label} (${people.length})`} className="lg:col-span-3" actions={isAdmin && role !== "admin" && role !== "viewer" ? (
+        <Card title={`${label} (${people.length})`} className="lg:col-span-3" actions={isAdmin && role !== "admin" && role !== "viewer" && role !== "temple_store" ? (
           <form action="/people" className="flex gap-2">
             <input type="hidden" name="role" value={role} />
             <select name="dham" defaultValue={sp.dham ?? ""} className="field-input py-2 text-sm" aria-label="Filter by Dham">
@@ -113,7 +113,7 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
                         )}
                         {p.role === "viewer" && p.accessUntil && (p.accessUntil < today ? <Badge tone="red">Access ended {fmtDate(p.accessUntil)}</Badge> : <Badge tone="blue">Until {fmtDate(p.accessUntil)}</Badge>)}
                         {p.isCentralStoreSevak && <Badge tone="purple">Central Store Sevak</Badge>}
-                        {p.isTempleStoreSevak && <Badge tone="amber">🛕 Temple Store Sevak</Badge>}
+                        {p.isTempleStoreSevak && p.role !== "temple_store" && <Badge tone="gray" title="Temple Store Sevak is now its own role. This old switch no longer gives Temple Store screens: change the role in Edit.">Old Temple Store switch (not used)</Badge>}
                         {u.templeOn && p.canTempleSale && <Badge tone="amber">🛕 Temple sale</Badge>}
                         {p.role === "devotee" && p.approvalStatus === "pending" && <Badge tone="amber">Awaiting approval</Badge>}
                         {p.role === "devotee" && p.approvalStatus === "rejected" && <Badge tone="red">Not approved</Badge>}
@@ -153,10 +153,10 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
                           <PendingButton className="btn-secondary btn-sm" data-testid="toggle-central">{p.isCentralStoreSevak ? "Remove Central Store Sevak" : "Make Central Store Sevak"}</PendingButton>
                         </form>
                       )}
-                      {isAdmin && (p.role === "manager" || p.role === "devotee") && p.approvalStatus === "approved" && (
+                      {isAdmin && p.isTempleStoreSevak && p.role !== "temple_store" && (
                         <form action={toggleTempleStore}>
                           <input type="hidden" name="id" value={p.id} />
-                          <PendingButton className="btn-secondary btn-sm" data-testid="toggle-temple-store" title={p.role === "devotee" ? "A devotee who is Temple Store Sevak sees only the Temple Store and contact collection (no own sales, books or money)." : undefined}>{p.isTempleStoreSevak ? "Remove Temple Store Sevak" : "Make Temple Store Sevak"}</PendingButton>
+                          <PendingButton className="btn-secondary btn-sm" data-testid="toggle-temple-store" title="Temple Store Sevak is now its own role. To make someone Temple Store Sevak, change their role in Edit.">Clear old Temple Store switch</PendingButton>
                         </form>
                       )}
                       {p.id !== u.id && mayManage(p) && (

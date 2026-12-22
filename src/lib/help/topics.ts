@@ -184,7 +184,7 @@ export function helpRoles(u: Pick<AppUser, "role" | "isCentral" | "approvalStatu
   if (u.role === "devotee") r.push("dev");
   if (u.role === "manager") r.push("sec");
   if (u.role === "admin") r.push("chk");
-  if (u.role === "contact") r.push("con");
+  if (u.role === "contact" || u.role === "temple_store") r.push("con");
   if (u.isCentral && u.role !== "admin") r.push("cen");
   return r;
 }

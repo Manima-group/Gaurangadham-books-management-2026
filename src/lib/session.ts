@@ -119,8 +119,8 @@ export const getUser = cache(async (): Promise<AppUser | null> => {
     const [d] = await db.select({ on: schema.dham.templeSalesEnabled }).from(schema.dham).where(eq(schema.dham.id, dhamId));
     templeDham = !!d?.on;
   }
-  // A devotee who is the Temple Store Sevak works only at the Temple Store: Temple Store + contact collection, nothing else.
-  const storeOnly = approved && role === "devotee" && !viewer && u.isTempleStoreSevak;
+  // Temple Store Sevak is its own role: Temple Store + contact collection, nothing else, in its own screens.
+  const storeOnly = approved && role === "temple_store" && !viewer;
   return {
     id: u.id,
     name: u.name,
@@ -134,10 +134,10 @@ export const getUser = cache(async (): Promise<AppUser | null> => {
     // Book Availability stays its own grant (Chakra Sevak gives it). For a devotee it works only while Book Distribution is on too.
     canSeeAvailability: approved && (role === "admin" || (role === "manager" && !viewer && u.canSeeAvailability) || (role === "devotee" && !storeOnly && u.canSeeAvailability && u.canDistributeBooks)),
     approvalStatus: u.approvalStatus,
-    canDistribute: approved && (role !== "devotee" || (u.canDistributeBooks && !storeOnly)),
+    canDistribute: approved && role !== "temple_store" && (role !== "devotee" || u.canDistributeBooks),
     canViewDhamSales: approved && (role === "admin" || role === "manager" || (role === "devotee" && !storeOnly && u.canViewDhamSales)),
-    isCentral: approved && (role === "admin" || (!viewer && u.isCentralStoreSevak)),
-    isTempleStore: approved && (role === "admin" || (!viewer && u.isTempleStoreSevak)),
+    isCentral: approved && (role === "admin" || (!viewer && !storeOnly && u.isCentralStoreSevak)),
+    isTempleStore: approved && (role === "admin" || storeOnly), // only the Temple Store Sevak role (and the Chakra Sevak)
     templeOn: approved && templeOn,
     templeDham: approved && templeOn && templeDham,
     templeSale: approved && templeOn && templeDham && u.canTempleSale && (role === "manager" || (role === "devotee" && !storeOnly && u.canDistributeBooks)),
@@ -172,7 +172,7 @@ export async function requireApproved(...roles: Role[]): Promise<AppUser> {
   const u = await getUser();
   if (!u) redirect("/login");
   if (u.approvalStatus !== "approved") redirect("/dashboard");
-  if (roles.length ? !roles.includes(u.role) : u.role === "contact") redirect("/dashboard?denied=1");
+  if (roles.length ? !roles.includes(u.role) : u.role === "contact" || u.role === "temple_store") redirect("/dashboard?denied=1");
   await assertWritable(u);
   return u;
 }

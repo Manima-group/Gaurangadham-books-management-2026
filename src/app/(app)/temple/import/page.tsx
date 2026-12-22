@@ -7,7 +7,7 @@ import { TempleImport } from "./import-form";
 
 /** Temple Store Sevak: import past sends to Dhams from Excel (they can also be typed one by one on Send to Dhams). */
 export default async function TempleImportPage() {
-  const u = await requireApproved("admin", "manager", "devotee");
+  const u = await requireApproved("admin", "manager", "devotee", "temple_store");
   if (!u.isTempleStore) redirect("/dashboard?denied=1");
   const s = await templeSettings();
   return (

@@ -89,6 +89,8 @@ export const NAV: Record<Role, NavItem[]> = {
     { href: "/contacts/new", label: "Collect Contacts", short: "Outreach", icon: "➕", outreach: true, group: "Outreach" },
     { href: "/contacts/mine", label: "My Contacts", short: "Contacts", icon: "📇", outreach: true, group: "Outreach" },
   ],
+  // Temple Store Sevak: its own menu is built in navFor (Temple Store + contact collection).
+  temple_store: [{ href: "/dashboard", label: "Home", icon: "🏠", mobile: true }],
   // Contact Collection Sevak: outreach only — nothing about books, stock or money.
   contact: [
     { href: "/dashboard", label: "Dashboard", icon: "🏠", mobile: true },
@@ -104,7 +106,7 @@ export function navFor(u: { role: Role; canSeeAvailability: boolean; approvalSta
   // The account link is always in the menu footer.
   if (u.approvalStatus !== "approved")
     return NAV[u.role].filter((i) => i.href === "/dashboard" || (u.approvalStatus === "pending" && u.role === "devotee" && i.outreach));
-  // Temple Store Sevak (a devotee): only the Temple Store and contact collection.
+  // Temple Store Sevak (its own role): only the Temple Store and contact collection.
   if (u.templeStoreOnly)
     return [
       { href: "/dashboard", label: "Home", icon: "🏠", mobile: true, group: "Today" },
@@ -114,7 +116,6 @@ export function navFor(u: { role: Role; canSeeAvailability: boolean; approvalSta
       { href: "/temple/tally", label: "Tally with Dhams", icon: "⚖️", group: "Temple Store" },
       { href: "/temple/import", label: "Import past sends", icon: "📥", group: "Temple Store" },
       ...NAV.devotee.filter((i) => i.outreach).map((i) => ({ ...i, mobile: true })),
-      ...(u.isCentral ? [{ href: "/central", label: "Central Store", short: "Central", icon: "🏬", group: "Central Store" }] : []),
     ];
   const items = NAV[u.role].filter(
     (i) =>

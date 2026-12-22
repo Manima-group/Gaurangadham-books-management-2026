@@ -13,7 +13,7 @@ import { PendingButton } from "@/components/client";
 
 /** One contact: details, consent, who collected it, duplicate review, corrections and deletion. */
 export default async function ContactPage({ params }: { params: Promise<{ id: string }> }) {
-  const u = await requireOutreach("contact", "devotee", "manager", "admin");
+  const u = await requireOutreach("contact", "devotee", "manager", "admin", "temple_store");
   const id = Number((await params).id);
   if (!Number.isInteger(id)) notFound();
   const [c] = await db.select().from(schema.outreachContact).where(eq(schema.outreachContact.id, id));
@@ -29,7 +29,7 @@ export default async function ContactPage({ params }: { params: Promise<{ id: st
   // The earlier record with the same number is shown only if this person may see it.
   const [other] = c.duplicateOf ? await db.select().from(schema.outreachContact).where(eq(schema.outreachContact.id, c.duplicateOf)) : [];
   const dup = DUP_LABEL[c.dupStatus];
-  const collectorOnly = u.role === "contact" || u.role === "devotee";
+  const collectorOnly = u.role === "contact" || u.role === "devotee" || u.role === "temple_store";
   const back = collectorOnly ? "/contacts/mine" : "/contacts";
   return (
     <>
