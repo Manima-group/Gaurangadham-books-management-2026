@@ -28,7 +28,7 @@ export default async function TemplePage({ searchParams }: { searchParams: Promi
   const dhamId = store ? (sp.dham ? Number(sp.dham) : null) : u.role === "manager" ? u.dhamId : null;
   const scope = store || u.role === "manager" ? { dhamId } : { devoteeId: u.id };
   const give = store && s.on && !u.readOnly;
-  const [all, mine, books, dhams, people, withPeople] = await Promise.all([
+  const [all, mine, bookList, dhams, people, withPeople] = await Promise.all([
     visits({ ...scope, from: sp.from, to: sp.to }),
     u.templeSale ? visits({ devoteeId: u.id, status: "open" }) : Promise.resolve([] as VisitRow[]),
     give ? db.select({ id: schema.book.id, title: schema.book.title, language: schema.book.language, price: schema.book.pricePaise }).from(schema.book).where(eq(schema.book.isActive, true)).orderBy(asc(schema.book.title), asc(schema.book.language)) : Promise.resolve([]),
@@ -37,7 +37,24 @@ export default async function TemplePage({ searchParams }: { searchParams: Promi
     store ? visits({ dhamId, status: "open" }) : Promise.resolve([] as VisitRow[]),
   ]);
   const t = totals(all);
-  const list = status === "done" ? all.filter((v) => v.status === "settled" || v.status === "confirmed") : status === "unsettled" ? all.filter((v) => v.status === "open" || v.status === "settled") : status ? all.filter((v) => v.status === status) : all;
+  // Each tile opens the details behind its own number (user 2026-12-22): which person, date, Dham, books and copies or ₹.
+  const SHOWS = ["taken", "sold", "returned", "money", "unsettled"] as const;
+  type Show = (typeof SHOWS)[number];
+  const show: Show = (SHOWS as readonly string[]).includes(sp.show ?? "") ? (sp.show as Show) : status === "done" ? "sold" : status === "unsettled" || status === "open" || status === "settled" ? "unsettled" : "taken";
+  const live = all.filter((v) => v.status !== "cancelled");
+  const done = live.filter((v) => v.status !== "open");
+  const list = status && !sp.show ? (status === "done" ? done : status === "unsettled" ? live.filter((v) => v.status === "open" || v.status === "settled") : all.filter((v) => v.status === status))
+    : show === "taken" ? live : show === "unsettled" ? live.filter((v) => v.status === "open" || v.status === "settled") : done.filter((v) => (show === "sold" ? v.sold : show === "returned" ? v.returned : v.paid) > 0);
+  const qtyOf = (l: VisitRow["lines"][number]) => (show === "sold" ? l.soldQty : show === "returned" ? l.returnedQty : l.takenQty);
+  const byBook = new Map<string, { title: string; language: string; qty: number; value: number }>();
+  if (show !== "money")
+    for (const v of list) for (const l of v.lines) {
+      const k = `${l.bookId}`; const x = byBook.get(k) ?? { title: l.title, language: l.language, qty: 0, value: 0 };
+      const n = show === "unsettled" ? l.takenQty : qtyOf(l);
+      x.qty += n; x.value += n * l.pricePaise; byBook.set(k, x);
+    }
+  const books = [...byBook.values()].filter((b) => b.qty > 0).sort((a, b) => b.qty - a.qty);
+  const SHOW_TITLE: Record<Show, string> = { taken: "Books taken", sold: "Sold at the temple", returned: "Given back to the Temple Store", money: "Money settled", unsettled: "Not settled yet" };
   const open = mine[0];
   const q = (extra: Record<string, string | undefined>) => withQuery("/temple", { dham: sp.dham, from: sp.from, to: sp.to, ...extra });
   const today = todayIST();
@@ -62,7 +79,7 @@ export default async function TemplePage({ searchParams }: { searchParams: Promi
 
       {give && (
         <Card title="Give books" subtitle={s.sameDay ? "Settle them the same day." : undefined} className="mb-4" id="give">
-          {people.length ? <TakeForm books={books} people={people} sameDay={s.sameDay} /> : (
+          {people.length ? <TakeForm books={bookList} people={people} sameDay={s.sameDay} /> : (
             <EmptyState icon="🛕" title="Nobody can get Temple sale books yet.">Turn Temple sale on for a Dham (Dham Settings) and for the person (Sevaks &amp; Devotees).</EmptyState>
           )}
         </Card>
@@ -112,11 +129,11 @@ export default async function TemplePage({ searchParams }: { searchParams: Promi
       ))}
 
       <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-5" data-testid="temple-tiles">
-        <StatCard label="Books taken" value={num(t.taken)} href={q({})} active={!status} hint={`${num(t.visits)} ${t.visits === 1 ? "visit" : "visits"}`} />
-        <StatCard label="Sold at the temple" value={num(t.sold)} tone="green" href={q({ status: "done" })} active={status === "done"} hint="Counted as “At the temple”" />
-        <StatCard label="Given back" value={num(t.returned)} tone="blue" href={q({ status: "done" })} active={false} hint="To the Temple Store" />
-        <StatCard label="Money settled" value={inr(t.money)} tone="purple" href={q({ status: "done" })} active={false} hint="At the temple (not to submit)" />
-        <StatCard label="Not settled yet" value={num(t.open + t.toConfirm)} tone={t.overdue ? "red" : t.open + t.toConfirm ? "amber" : "gray"} href={q({ status: "unsettled" })} active={status === "unsettled"}
+        <StatCard label="Books taken" value={num(t.taken)} href={q({ show: "taken" })} active={show === "taken"} hint={`${num(t.visits)} ${t.visits === 1 ? "visit" : "visits"}`} />
+        <StatCard label="Sold at the temple" value={num(t.sold)} tone="green" href={q({ show: "sold" })} active={show === "sold"} hint="Counted as “At the temple”" />
+        <StatCard label="Given back" value={num(t.returned)} tone="blue" href={q({ show: "returned" })} active={show === "returned"} hint="To the Temple Store" />
+        <StatCard label="Money settled" value={inr(t.money)} tone="purple" href={q({ show: "money" })} active={show === "money"} hint="At the temple (not to submit)" />
+        <StatCard label="Not settled yet" value={num(t.open + t.toConfirm)} tone={t.overdue ? "red" : t.open + t.toConfirm ? "amber" : "gray"} href={q({ show: "unsettled" })} active={show === "unsettled"}
           hint={t.toConfirm ? `${t.toConfirm} to confirm${t.overdue ? ` · ${t.overdue} overdue` : ""}` : t.overdue ? `${t.overdue} overdue` : "Open or waiting"} />
       </div>
 
@@ -128,13 +145,27 @@ export default async function TemplePage({ searchParams }: { searchParams: Promi
             </select></label>
           <label className="flex flex-col gap-1 text-xs font-semibold text-ink-500">From<input type="date" name="from" defaultValue={sp.from} max={today} className="field-input py-2 text-sm font-normal" /></label>
           <label className="flex flex-col gap-1 text-xs font-semibold text-ink-500">To<input type="date" name="to" defaultValue={sp.to} max={today} className="field-input py-2 text-sm font-normal" /></label>
-          {status && <input type="hidden" name="status" value={status} />}
+          <input type="hidden" name="show" value={show} />
           <button className="btn-secondary btn-sm">Show</button>
-          {(sp.dham || sp.from || sp.to) && <Link href={q({ dham: undefined, from: undefined, to: undefined, status })} className="text-sm font-semibold text-brand-700 hover:underline">Clear</Link>}
+          {(sp.dham || sp.from || sp.to) && <Link href={q({ dham: undefined, from: undefined, to: undefined, show })} className="text-sm font-semibold text-brand-700 hover:underline">Clear</Link>}
         </form>
       )}
 
-      <Card title={store || u.role === "manager" ? "Temple sales" : "My Temple sales"}>
+      {show !== "money" && show !== "unsettled" && (
+        <Card title={`${SHOW_TITLE[show]} · by book`} subtitle={`${num(books.reduce((a, b) => a + b.qty, 0))} books${show === "sold" ? ` · ${inr(books.reduce((a, b) => a + b.value, 0))}` : ""} — adds up to the tile above`} className="mb-4" id="temple-by-book">
+          {books.length === 0 ? <p className="text-sm text-ink-500">Nothing here yet.</p> : (
+            <div className="overflow-x-auto">
+              <table className="data-table min-w-[420px] text-sm">
+                <thead><tr><th>Book</th><th className="text-right">Copies</th>{show === "sold" && <th className="text-right">Value</th>}</tr></thead>
+                <tbody>{books.map((b) => <tr key={`${b.title}|${b.language}`}><td>{b.title} <span className="text-ink-500">({b.language})</span></td><td className="text-right tabular-nums font-semibold">{num(b.qty)}</td>{show === "sold" && <td className="text-right tabular-nums">{inr(b.value)}</td>}</tr>)}</tbody>
+                <tfoot><tr className="font-semibold"><td>Total</td><td className="text-right tabular-nums" data-testid="by-book-total">{num(books.reduce((a, b) => a + b.qty, 0))}</td>{show === "sold" && <td className="text-right tabular-nums">{inr(books.reduce((a, b) => a + b.value, 0))}</td>}</tr></tfoot>
+              </table>
+            </div>
+          )}
+        </Card>
+      )}
+
+      <Card title={`${SHOW_TITLE[show]} · ${show === "money" ? "who paid" : "person by person"} (${list.length})`} subtitle={show === "money" ? `${inr(list.reduce((a, v) => a + v.paid, 0))} in all — adds up to the tile above` : undefined} id="temple-detail">
         {list.length === 0 ? (
           <EmptyState icon="🛕" title="No Temple sales here yet.">{store ? "Give books above to start one." : "They show here once the Temple Store Sevak gives books."}</EmptyState>
         ) : (
@@ -146,10 +177,18 @@ export default async function TemplePage({ searchParams }: { searchParams: Promi
                     <span className="text-sm font-normal text-ink-500">· {fmtDate(v.visitDate)}{store || u.role === "manager" ? ` · ${refTv(v.id)}` : ""}{store && dhamId == null ? ` · ${v.dham}` : ""}</span></p>
                   <span className="flex gap-1">{v.overdue && <Badge tone="red">Overdue</Badge>}<Badge tone={VISIT_STATUS[v.status].tone}>{VISIT_STATUS[v.status].label}</Badge></span>
                 </div>
-                <p className="text-sm text-ink-700">
+                {show === "money" ? (
+                  <p className="text-sm text-ink-700" data-testid="visit-money">Settled <b>{inr(v.paid)}</b>{v.cashPaise ? ` · cash ${inr(v.cashPaise)}` : ""}{v.upiPaise ? ` · UPI ${inr(v.upiPaise)}` : ""} · for {num(v.sold)} books sold ({inr(v.due)}){v.donation ? ` · ${inr(v.donation)} donation` : ""}</p>
+                ) : show === "sold" || show === "returned" || show === "taken" ? (
+                  <ul className="mt-1 text-sm text-ink-700" data-testid="visit-lines">
+                    {v.lines.filter((l) => qtyOf(l) > 0).map((l) => <li key={l.id} className="flex justify-between gap-3"><span>{l.title} <span className="text-ink-500">({l.language})</span></span><span className="tabular-nums"><b>{num(qtyOf(l))}</b>{show === "sold" ? <span className="text-ink-500"> · {inr(qtyOf(l) * l.pricePaise)}</span> : null}</span></li>)}
+                    <li className="flex justify-between gap-3 border-t border-stone-100 pt-0.5 font-semibold"><span>{show === "sold" ? "Sold" : show === "returned" ? "Given back" : "Taken"}</span><span className="tabular-nums">{num(show === "sold" ? v.sold : show === "returned" ? v.returned : v.taken)}</span></li>
+                  </ul>
+                ) : null}
+                {show === "unsettled" && <p className="text-sm text-ink-700">
                   Taken {num(v.taken)}{v.status !== "open" && v.status !== "cancelled" ? <> · Sold <b>{num(v.sold)}</b> · Given back {num(v.returned)} · Settled <b>{inr(v.paid)}</b>{v.donation ? ` (incl. ${inr(v.donation)} donation)` : ""}</> : null}
-                </p>
-                <p className="text-xs text-ink-500">{v.lines.map((l) => `${v.status === "open" ? l.takenQty : l.soldQty} × ${l.title} (${l.language})`).filter((x) => !x.startsWith("0 ×")).join(" · ")}{v.status === "open" ? " — taken" : v.sold ? " — sold" : ""}</p>
+                </p>}
+                {show === "unsettled" && <p className="text-xs text-ink-500">{v.lines.map((l) => `${v.status === "open" ? l.takenQty : l.soldQty} × ${l.title} (${l.language})`).filter((x) => !x.startsWith("0 ×")).join(" · ")}{v.status === "open" ? " — taken" : v.sold ? " — sold" : ""}</p>}
                 {store && !u.readOnly && v.status === "settled" && <div className="mt-2"><ConfirmVisit visitId={v.id} /></div>}
               </li>
             ))}

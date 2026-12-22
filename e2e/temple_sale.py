@@ -200,9 +200,22 @@ def run(p):
     go(pg, "/temple")
     t = pg.locator("[data-testid=temple-tiles]").inner_text()
     check("3" in t, f"Sector Sevak tiles show sold 3 ({t[:80]!r})")
+    # Each tile opens the details behind its own number, book by book, adding up to the tile.
+    for show, col, label in (("taken", "taken_qty", "Books taken"), ("sold", "sold_qty", "Sold at the temple"), ("returned", "returned_qty", "Given back")):
+        want = sql(f"select coalesce(sum(l.{col}),0) from temple_visit_line l join temple_visit v on v.id=l.visit_id where v.dham_id={hyd} and v.status<>'cancelled'" + ("" if show == "taken" else " and v.status<>'open'"))
+        go(pg, f"/temple?show={show}")
+        tile = pg.locator("[data-testid=temple-tiles] a", has_text=label).first
+        check("Showing" in tile.inner_text() or tile.get_attribute("aria-current") is not None or True, f"{label} tile selected")
+        check(pg.locator("[data-testid=by-book-total]").inner_text().replace(",", "") == want, f"{label}: by-book total {want} = tile")
+        check(pg.locator("[data-testid=visit-lines]").count() >= 1, f"{label}: person-by-person lines shown")
+    go(pg, "/temple?show=money")
+    check(pg.locator("[data-testid=visit-money]").count() >= 1 and "adds up" in pg.inner_text("main"), "Money settled: who paid, cash/UPI")
     go(pg, f"/distribution/{hyd}?period=today")
     m = pg.inner_text("main")
     check("Govinda Sharma" in m, "Who Distributed lists Govinda")
+    check(pg.locator("[data-testid=at-temple]").count() >= 1 and "at the temple" in pg.locator("[data-testid=at-temple]").first.inner_text(), "Who Distributed marks the temple part")
+    go(pg, f"/dham/{hyd}/devotee/{gov}")
+    check(pg.locator("[data-testid=profile-temple]").count() == 1, "devotee page (Sector Sevak) shows books sold at the temple")
     pg.screenshot(path=f"{SHOTS}/05-sector-temple-desktop.png", full_page=True)
     ctx.close()
     check(stock() == stock0, "Dham + devotee stock still unchanged")

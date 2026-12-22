@@ -95,6 +95,7 @@ export default async function DhamDistribution({
                     <div className="min-w-0 flex-1">
                       <p className="[overflow-wrap:anywhere] font-semibold">{p.name}</p>
                       <p className="text-xs text-ink-500">📕 Big {num(p.big)} · 📗 Small {num(p.small)} · {inr(p.amount)}</p>
+                      {p.templeQty > 0 && <p className="text-xs font-semibold text-orange-800" data-testid="at-temple">🛕 incl. {num(p.templeQty)} at the temple ({inr(p.templeAmount)})</p>}
                     </div>
                     <div className="text-right">
                       <p className="font-display text-2xl font-extrabold tabular-nums text-brand-700">{num(p.total)}</p>

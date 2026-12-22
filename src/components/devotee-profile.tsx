@@ -8,6 +8,7 @@ import {
 import { fmtDate, fmtDateTime, inr, num } from "@/lib/format";
 import { MOVEMENT_LABEL, REPORT_STATUS } from "@/lib/terms";
 import { Badge, Card, EmptyState, PageHeader, ReportStatus, StatCard } from "./ui";
+import { templeSold } from "@/lib/temple";
 import { ChipLinks } from "./chips";
 import { Pager, TabLinks, withQuery } from "./tabs";
 
@@ -35,7 +36,7 @@ export async function DevoteeProfile({
   byDateHref?: string;
 }) {
   const tab = sp.tab === "sales" || sp.tab === "history" ? sp.tab : "books";
-  const [books, amounts] = await Promise.all([devoteeBooks(devotee.id), devoteeAmounts(devotee.id)]);
+  const [books, amounts, temple] = await Promise.all([devoteeBooks(devotee.id), devoteeAmounts(devotee.id), templeSold({ devoteeId: devotee.id })]);
   const tot = books.reduce(
     (a, b) => ({ given: a.given + b.given, sold: a.sold + b.sold, returned: a.returned + b.returned, damaged: a.damaged + b.damaged, left: a.left + b.holding + b.damaged }),
     { given: 0, sold: 0, returned: 0, damaged: 0, left: 0 },
@@ -70,6 +71,14 @@ export async function DevoteeProfile({
         />
         <StatCard label="Sales amount (approved)" value={inr(amounts.approved)} tone="blue" href={withQuery(base, { ...keep, tab: "sales" })} hint={amounts.pending ? `+${inr(amounts.pending)} waiting` : undefined} />
       </div>
+
+      {temple.qty > 0 && (
+        <Link href="/temple?show=sold" data-testid="profile-temple" className="mb-4 flex items-center gap-3 rounded-2xl bg-orange-50 p-3 text-sm ring-1 ring-orange-200 transition hover:brightness-[0.98]">
+          <span aria-hidden className="text-2xl">🛕</span>
+          <span className="min-w-0 flex-1"><b>{num(temple.qty)} books sold at the temple</b> ({inr(temple.amount)}) — counted in {self ? "your" : "this devotee's"} and the Dham&apos;s sales as “At the temple”. Settled with the Temple Store, so not part of money to submit.</span>
+          <span className="font-semibold text-brand-700">Open ›</span>
+        </Link>
+      )}
 
       {byDateHref && (
         <p className="mb-4"><Link href={byDateHref} className="btn-secondary btn-sm" data-testid="by-date-link">📅 Books by Date (Excel / PDF)</Link></p>
