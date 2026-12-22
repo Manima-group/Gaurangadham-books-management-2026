@@ -59,7 +59,7 @@ export async function createEvent(_: ActionState, fd: FormData): Promise<ActionS
   const p = EventSchema.safeParse(Object.fromEntries(fd));
   if (!p.success) return fromZod(p.error);
   const [e] = await db.insert(schema.bookEvent).values({
-    dhamId, name: p.data.name, place: p.data.place || null, startDate: p.data.startDate, endDate: p.data.endDate, createdBy: u.id,
+    dhamId, name: p.data.name, place: p.data.place || null, startDate: p.data.startDate, endDate: p.data.endDate, sharedStalls: fd.get("stallKind") === "shared", createdBy: u.id,
   }).returning({ id: schema.bookEvent.id });
   await logActivity(u.id, `${u.name} created the event "${p.data.name}"`, { dhamId, entity: "book_event", entityId: e.id });
   refresh();
@@ -72,7 +72,7 @@ export async function updateEvent(_: ActionState, fd: FormData): Promise<ActionS
   if ("error" in r) return r.error;
   const p = EventSchema.safeParse(Object.fromEntries(fd));
   if (!p.success) return fromZod(p.error);
-  await db.update(schema.bookEvent).set({ name: p.data.name, place: p.data.place || null, startDate: p.data.startDate, endDate: p.data.endDate })
+  await db.update(schema.bookEvent).set({ name: p.data.name, place: p.data.place || null, startDate: p.data.startDate, endDate: p.data.endDate, sharedStalls: fd.get("stallKind") === "shared" })
     .where(eq(schema.bookEvent.id, r.e.id));
   await logActivity(u.id, `${u.name} changed the event "${p.data.name}"`, { dhamId: r.e.dhamId, entity: "book_event", entityId: r.e.id });
   refresh(r.e.id);

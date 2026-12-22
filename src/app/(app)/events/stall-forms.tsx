@@ -109,6 +109,43 @@ export function GiveBooksForm({ eventId, stallId, books, mine }: Ids & { books: 
   );
 }
 
+/* ---------------- Move books (shared stalls) ---------------- */
+
+export function MoveBooksForm({ eventId, stallId, books, stalls }: Ids & { books: { id: number; title: string; language: string; movable: number }[]; stalls: { id: number; name: string }[] }) {
+  const [key, setKey] = useState(newKey);
+  const [q, setQ] = useState("");
+  const shown = useMemo(() => new Set(books.filter((b) => matches(`${b.title} ${b.language}`, q)).map((b) => b.id)), [books, q]);
+  if (!books.length) return <p className="text-sm text-ink-500">No unsold Dham-store copies on this stall to move.</p>;
+  return (
+    <ActionForm action={async (st, fd) => { const r = await D.moveStallBooks(st, fd); if (r.status === "success") setKey(newKey()); return r; }} className="space-y-3">
+      {(s) => (
+        <>
+          <Hidden eventId={eventId} stallId={stallId} />
+          <input type="hidden" name="clientKey" value={key} />
+          <Field label="Move to" htmlFor={`mv-to-${stallId}`} error={s.fieldErrors?.toStallId}>
+            <select id={`mv-to-${stallId}`} name="toStallId" className="field-input" defaultValue={stalls.length === 1 ? stalls[0].id : ""} data-testid="move-to">
+              {stalls.length > 1 && <option value="">— choose a stall —</option>}
+              {stalls.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+            </select>
+          </Field>
+          {books.length > 6 && <SearchBox value={q} onChange={setQ} placeholder="Search a book" />}
+          {shown.size === 0 && <NoMatch q={q.trim()} what="book" onClear={() => setQ("")} />}
+          <ul className="scroll-panel divide-y divide-stone-100 rounded-xl ring-1 ring-stone-200">
+            {books.map((b) => (
+              <li key={b.id} hidden={!shown.has(b.id)} className="flex items-center gap-3 px-3 py-2">
+                <div className="min-w-0 flex-1"><p className="[overflow-wrap:anywhere] text-sm font-semibold">{b.title}</p><p className="text-xs text-ink-500">{b.language} · {b.movable} can move</p></div>
+                <input name={`move_${b.id}`} inputMode="numeric" aria-label={`Copies of ${b.title} to move`} className={`field-input w-20 text-center ${s.fieldErrors?.[`move_${b.id}`] ? "border-red-500" : ""}`} placeholder="0" data-testid={`move-${b.id}`} />
+                {s.fieldErrors?.[`move_${b.id}`] && <span className="text-xs text-red-700">{s.fieldErrors[`move_${b.id}`]}</span>}
+              </li>
+            ))}
+          </ul>
+          <SubmitButton pending="Moving…">Move books</SubmitButton>
+        </>
+      )}
+    </ActionForm>
+  );
+}
+
 /* ---------------- Quick Sell ---------------- */
 
 export function StallSellForm({ eventId, stallId, books, recipients, me }: Ids & {

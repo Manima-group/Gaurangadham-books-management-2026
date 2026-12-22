@@ -120,6 +120,71 @@ export async function giveBooks(_: ActionState, fd: FormData): Promise<ActionSta
   return ok(`${num(res.total)} ${res.total === 1 ? "copy" : "copies"} put on ${c.s.name} ✓`, mine ? "They stay yours. At day end you get back your share of what is left." : "They stay on the Dham's books, kept aside for this stall until the day is closed.");
 }
 
+/**
+ * Event shared stalls only: move Dham-store copies that are still on this stall (not sold) to another stall of the event.
+ * The copies never leave the Dham shelf: the move is a minus line on this stall's day and a plus line on the other
+ * stall's open day (opened now if it has none). At most min(from Dham, left) per book, so the day-end split
+ * (sold shared out in proportion to what each holder gave) can never give a holder more sold than it gave.
+ */
+export async function moveStallBooks(_: ActionState, fd: FormData): Promise<ActionState> {
+  const u = await requireUser("devotee", "manager", "admin");
+  const c = await context(u, fd);
+  if ("error" in c) return c.error;
+  if (!c.e.sharedStalls) return fail("This event has separate stalls.", "Edit the event and choose Event shared stalls to move books between stalls.");
+  if (!c.manager && !c.inCharge) return fail("Only the Sector Sevak or this stall's in-charge can move books.");
+  if (c.s.isClosed) return fail("This stall is closed.");
+  if (eventPhase(c.e, todayIST()) !== "running") return fail("Books can be moved only during the event's dates.");
+  const toId = Number(fd.get("toStallId"));
+  if (!toId || toId === c.s.id) return fail("Please choose the stall to move the books to.", undefined, { toStallId: "Choose a stall" });
+  const [to] = await db.select().from(schema.eventStall).where(and(eq(schema.eventStall.id, toId), eq(schema.eventStall.eventId, c.e.id)));
+  if (!to || to.isClosed) return fail("That stall is not open.", undefined, { toStallId: "Choose an open stall" });
+  const r = readQty(fd, "move");
+  if ("error" in r) return fail("Please enter whole numbers.", undefined, r.error);
+  if (!r.lines.length) return fail("Enter how many copies of at least one book.");
+  const dham = H.dham(c.e.dhamId);
+  const today = todayIST();
+  const clientKey = String(fd.get("clientKey") || "").slice(0, 64) || null;
+
+  const res = await db.transaction(async (tx) => {
+    // Same lock order for every move (lower stall id first), so two moves the other way can't wait on each other.
+    const [a, b] = c.s.id < to.id ? [c.s.id, to.id] : [to.id, c.s.id];
+    const dA = await lockDay(tx, a), dB = await lockDay(tx, b);
+    const from = a === c.s.id ? dA : dB;
+    let into = a === c.s.id ? dB : dA;
+    if (!from) return fail("This stall has no books on it now.");
+    if (clientKey) {
+      const [dup] = await tx.select({ id: schema.eventStallIssue.id }).from(schema.eventStallIssue)
+        .where(and(eq(schema.eventStallIssue.dayId, from.id), eq(schema.eventStallIssue.clientKey, clientKey)));
+      if (dup) return ok("Already moved ✓", "These books were moved once — not twice.");
+    }
+    const books = await dayBooks(from.id, c.e.dhamId);
+    const errors: Record<string, string> = {};
+    const names = new Map(books.map((x) => [x.bookId, `${x.title} (${x.language})`]));
+    for (const l of r.lines) {
+      const bk = books.find((x) => x.bookId === l.bookId);
+      const can = bk ? Math.max(Math.min(bk.fromDham, bk.left), 0) : 0;
+      if (l.qty > can) errors[`move_${l.bookId}`] = can ? `Only ${num(can)} can move` : "None to move";
+    }
+    if (Object.keys(errors).length) return fail("Some books don't have that many copies left on this stall.", "Only unsold copies from the Dham store can be moved.", errors);
+    if (!into) {
+      [into] = await tx.insert(schema.eventStallDay).values({ stallId: to.id, eventId: c.e.id, dhamId: c.e.dhamId, day: today, openedBy: u.id, inChargeId: to.inChargeId }).returning();
+    }
+    await tx.insert(schema.eventStallIssue).values([
+      ...r.lines.map((l, i) => ({ dayId: from.id, stallId: c.s.id, holder: dham, bookId: l.bookId, qty: -l.qty, addedBy: u.id, clientKey: i === 0 ? clientKey : null })),
+      ...r.lines.map((l) => ({ dayId: into!.id, stallId: to.id, holder: dham, bookId: l.bookId, qty: l.qty, addedBy: u.id })),
+    ]);
+    const total = r.lines.reduce((x, l) => x + l.qty, 0);
+    return { ok: true as const, total, fromDay: from.id, intoDay: into.id, list: r.lines.map((l) => `${l.qty} × ${names.get(l.bookId)}`).join(", ") };
+  });
+  if (!("ok" in res && res.ok === true)) return res as ActionState;
+  await logActivity(u.id, `${u.name} moved books from "${c.s.name}" to "${to.name}" (${c.e.name}): ${res.list}`.slice(0, 1900), { dhamId: c.e.dhamId, entity: "event_stall_day", entityId: res.fromDay });
+  const tell = [c.s.inChargeId, to.inChargeId].filter((x): x is string => !!x && x !== u.id);
+  if (tell.length) await notify([...new Set(tell)], `${num(res.total)} books moved: ${c.s.name} → ${to.name}`, res.list.slice(0, 300), stallPath(c.e.id, to.id));
+  refresh(c.e.id, c.s.id);
+  revalidatePath(stallPath(c.e.id, to.id));
+  return ok(`${num(res.total)} ${res.total === 1 ? "copy" : "copies"} moved to ${to.name} ✓`, "They stay on the Dham's books, now kept aside for that stall.");
+}
+
 /* ---------------- Quick Sell / Undo ---------------- */
 
 export async function sellAtStall(_: ActionState, fd: FormData): Promise<ActionState> {

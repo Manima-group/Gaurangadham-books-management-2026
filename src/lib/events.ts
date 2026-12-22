@@ -265,6 +265,24 @@ export async function myEventDaysWithMoney(userId: string) {
   return r.map((x) => ({ id: Number(x.id), day: x.day, stall: x.stall, event: x.event, received: Number(x.received), handed: Number(x.handed), left: Math.max(Number(x.received) - Number(x.handed), 0) }));
 }
 
+/**
+ * One total for the whole event (shared stalls): every stall, every day.
+ * Sold and money count undos (negative lines). Today = stall days of today. "On the stalls now" = given − sold on open days.
+ */
+export async function eventTotals(eventId: number, today: string) {
+  const [r] = (await db.execute(sql`
+    select
+      coalesce((select sum(l.qty) from event_stall_sale_line l join event_stall_day d on d.id = l.day_id where d.event_id = ${eventId}), 0)::int as sold,
+      coalesce((select sum(s.total_paise) from event_stall_sale s join event_stall_day d on d.id = s.day_id where d.event_id = ${eventId}), 0)::bigint as money,
+      coalesce((select sum(l.qty) from event_stall_sale_line l join event_stall_day d on d.id = l.day_id where d.event_id = ${eventId} and d.day = ${today}), 0)::int as sold_today,
+      coalesce((select sum(s.total_paise) from event_stall_sale s join event_stall_day d on d.id = s.day_id where d.event_id = ${eventId} and d.day = ${today}), 0)::bigint as money_today,
+      coalesce((select sum(i.qty) from event_stall_issue i join event_stall_day d on d.id = i.day_id where d.event_id = ${eventId} and d.status = 'open'), 0)::int
+        - coalesce((select sum(l.qty) from event_stall_sale_line l join event_stall_day d on d.id = l.day_id where d.event_id = ${eventId} and d.status = 'open'), 0)::int as on_stalls,
+      (select count(distinct d.stall_id) from event_stall_day d where d.event_id = ${eventId}) as stalls_used`)) as unknown as
+    { sold: number; money: string; sold_today: number; money_today: string; on_stalls: number; stalls_used: number }[];
+  return { sold: Number(r.sold), money: Number(r.money), soldToday: Number(r.sold_today), moneyToday: Number(r.money_today), onStalls: Number(r.on_stalls), stallsUsed: Number(r.stalls_used) };
+}
+
 /** Open-day totals for every stall of an event (event page cards). */
 export async function openDayTotals(eventId: number) {
   const r = (await db.execute(sql`
