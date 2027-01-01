@@ -28,13 +28,17 @@ export function FeedbackHost({ due, loginCount, reviewUrl = null }: { due: boole
     if (!due || loginCount < 2) return;
     const key = `gb-fb-asked-${loginCount}`;
     try { if (localStorage.getItem(key)) return; } catch {}
-    const t = setTimeout(() => {
+    let t: ReturnType<typeof setTimeout>;
+    const ask = () => {
+      // A festival greeting is open: wait until it is closed.
+      if (document.querySelector("[data-greeting]")) { t = setTimeout(ask, 10000); return; }
       // Never interrupt typing in a form.
       const el = document.activeElement;
       if (el && /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)) return;
       try { localStorage.setItem(key, "1"); } catch {}
       setMode((m) => m ?? "auto");
-    }, 20000);
+    };
+    t = setTimeout(ask, 20000);
     return () => clearTimeout(t);
   }, [due, loginCount]);
 

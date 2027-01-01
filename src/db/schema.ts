@@ -1496,3 +1496,38 @@ export const templePayment = pgTable(
   },
   (t) => [index("tp_dham_idx").on(t.dhamId)],
 );
+
+/* ------------------------------------------------------------------ */
+/* Festival greetings: an animated greeting each person sees once       */
+/* ------------------------------------------------------------------ */
+export const greeting = pgTable("greeting", {
+  id: serial("id").primaryKey(),
+  slug: text("slug").notNull().unique(),
+  /** Shown only to the Chakra Sevak. */
+  name: text("name").notNull(),
+  /** Picture path inside the app. */
+  photo: text("photo").notNull(),
+  title: text("title").notNull(),
+  titleTe: text("title_te"),
+  titleHi: text("title_hi"),
+  message: text("message").notNull(),
+  verse: text("verse"),
+  showPrabhupada: boolean("show_prabhupada").notNull().default(true),
+  /** IST, both days included. */
+  fromDate: date("from_date").notNull(),
+  toDate: date("to_date").notNull(),
+  isOn: boolean("is_on").notNull().default(false),
+  /** When the phone notification was sent: it goes only once. */
+  notifiedAt: timestamp("notified_at"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const greetingSeen = pgTable(
+  "greeting_seen",
+  {
+    greetingId: integer("greeting_id").notNull().references(() => greeting.id, { onDelete: "cascade" }),
+    userId: text("user_id").notNull(),
+    seenAt: timestamp("seen_at").notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.greetingId, t.userId] })],
+);

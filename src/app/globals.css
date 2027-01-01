@@ -423,3 +423,20 @@ main a[href][class*="rounded"]:not([class*="btn"]):not([class*="after:absolute"]
   .help-fab, .help-fab.help-new, .help-fab .help-halo, .help-petal, .help-bubble, .help-sheet, .help-msg, .help-lotus .pt, .help-mic-on { animation: none !important; }
   .help-petal { display: none; }
 }
+
+/* ── Festival greeting: slow zoom on the photo, swaying garlands, petals at the sides, turning flower ring ── */
+.gg-card { animation: fb-fade 0.5s ease-out both; }
+.gg-photo { animation: gg-zoom 14s ease-out both; }
+.gg-words { border-radius: 50% 50% 0 0 / 42px 42px 0 0; }
+.gg-guru { translate: -50% 0; animation: fb-pop 0.9s 0.4s cubic-bezier(0.2, 1.3, 0.4, 1) both; }
+.gg-ring { animation: gg-spin 60s linear infinite; }
+.gg-sway { animation: gg-sway 3.4s ease-in-out infinite alternate; }
+.gg-petal { position: absolute; top: -24px; width: 12px; height: 15px; border-radius: 80% 10% 80% 10%; opacity: 0; pointer-events: none; animation: gg-fall linear infinite; }
+@keyframes gg-zoom { from { transform: scale(1.12); } to { transform: scale(1); } }
+@keyframes gg-spin { to { transform: rotate(360deg); } }
+@keyframes gg-sway { from { transform: rotate(-3deg); } to { transform: rotate(3deg); } }
+@keyframes gg-fall { 0% { opacity: 0; transform: translate(0, 0) rotate(0); } 8%, 80% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--dx), 430px) rotate(560deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .gg-card, .gg-photo, .gg-guru, .gg-ring, .gg-sway { animation: none; }
+  .gg-petal { display: none; }
+}

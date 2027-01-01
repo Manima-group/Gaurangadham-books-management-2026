@@ -61,6 +61,8 @@ jobs:
         run: |
           npx tsx --conditions=react-server tests/help.test.ts
           python e2e/help_chat.py
+      - name: Festival greeting test (shown once to each person)
+        run: python e2e/greeting.py
       - name: App log (on failure)
         if: failure()
         run: tail -200 /tmp/app.log
