@@ -14,6 +14,8 @@ import { APP_VERSION } from "@/lib/version";
 import { googleReviewUrl } from "@/lib/google-review";
 import { APP_NAME, APP_TAGLINE, MANIMA_HELP_CONTACTS, MANIMA_LOGO, MANIMA_NAME, MANIMA_URL } from "@/lib/brand";
 import { BrandMark } from "@/components/brandmark";
+import { GreetingHost } from "@/components/greeting";
+import { greetingFor } from "@/lib/greeting";
 import { OfflineSync } from "@/components/pwa";
 import { PushSync } from "@/components/push";
 import { pushPublicKey } from "@/lib/push";
@@ -32,7 +34,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const menuFolded = (await cookies()).get("gb-sidebar")?.value === "compact";
   const helpTopics = topicsFor(u);
   const askable = helpTopics.some((t) => t.special === "ask") && !!u.dhamId;
-  const [[{ unread }], [org], badges, [fb], sevaks] = await Promise.all([
+  const [[{ unread }], [org], badges, [fb], sevaks, greeting] = await Promise.all([
     db
       .select({ unread: count() })
       .from(schema.notification)
@@ -41,6 +43,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     navBadges(u).catch(() => ({})),
     db.select({ loginCount: schema.user.loginCount, feedbackAt: schema.user.feedbackAt }).from(schema.user).where(eq(schema.user.id, u.selfId)),
     askable ? dhamSevaks(u.dhamId!).catch(() => []) : Promise.resolve([]),
+    greetingFor(u.selfId),
   ]);
   // Help chat: the devotee's own Sector Sevak (not a Co-Sevak first) for "Ask my Sector Sevak" on WhatsApp.
   const mainSevak = sevaks.find((s) => !s.isCoSevak) ?? sevaks[0];
@@ -148,6 +151,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           sevakWhatsApp: waDigits(mainSevak?.phone),
         }}
       />
+      <GreetingHost greeting={greeting} userId={u.selfId} firstName={u.selfName.split(" ")[0]} />
       {!!org?.feedbackEnabled && !u.readOnly && <FeedbackHost due={feedbackDue} loginCount={fb?.loginCount ?? 0} reviewUrl={googleReviewUrl()} />}
     </div>
     </PricesHost>
