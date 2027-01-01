@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { markGreetingSeen, myGreeting } from "@/app/actions/greeting";
 import { PRABHUPADA_IMG } from "@/lib/brand";
+import { photoPosition } from "@/lib/greeting-presets";
 
 export type GreetingView = {
   id: number;
@@ -128,7 +129,7 @@ export function GreetingDialog({ g, firstName, onClose }: { g: GreetingView; fir
       <div className="gg-card relative flex h-dvh w-full flex-col overflow-hidden bg-[#fffaf1] sm:h-[min(780px,94dvh)] sm:max-w-[420px] sm:rounded-[32px] sm:shadow-2xl">
         <div className="relative min-h-[150px] flex-1 overflow-hidden">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={g.photo} alt={g.title} className="gg-photo absolute inset-0 h-full w-full object-cover" style={{ objectPosition: "50% 55%" }} />
+          <img src={g.photo} alt={g.title} className="gg-photo absolute inset-0 h-full w-full object-cover" style={{ objectPosition: photoPosition(g.photo) }} />
         </div>
         <Garland />
         {PETALS.map((s, i) => <i key={i} aria-hidden className="gg-petal" style={s} />)}
