@@ -1,8 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import { notifyGreeting, setGreetingOn } from "@/app/actions/greeting";
+import { deleteGreeting, notifyGreeting, setGreetingOn } from "@/app/actions/greeting";
 import { ActionForm, SubmitButton } from "@/components/client";
+import { DeleteButton } from "@/components/delete";
+import { toast } from "@/components/toast";
 import { GreetingDialog, type GreetingView } from "@/components/greeting";
 
 export function GreetingSwitch({ id, on }: { id: number; on: boolean }) {
@@ -36,5 +38,17 @@ export function PreviewButton({ g, firstName }: { g: GreetingView; firstName: st
       <button type="button" className="btn-secondary btn-sm" onClick={() => setOpen(true)}>👁 Preview</button>
       {open && <GreetingDialog g={g} firstName={firstName} onClose={() => setOpen(false)} />}
     </>
+  );
+}
+
+/** The row leaves the list together with its button, so the message is shown from here. */
+export function DeleteGreeting({ id, name }: { id: number; name: string }) {
+  return (
+    <DeleteButton id={id} confirm={`Delete the ${name} greeting?`}
+      action={async (prev, fd) => {
+        const r = await deleteGreeting(prev, fd);
+        if (r.status === "success") toast({ tone: "success", title: r.message ?? "Greeting deleted." });
+        return r;
+      }} />
   );
 }

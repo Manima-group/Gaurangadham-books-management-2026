@@ -1531,3 +1531,17 @@ export const greetingSeen = pgTable(
   },
   (t) => [primaryKey({ columns: [t.greetingId, t.userId] })],
 );
+
+/** Pictures the Chakra Sevak uploaded for greetings (made small in the browser first), served by /api/greetings/photo/<id>. */
+export const greetingPhoto = pgTable("greeting_photo", {
+  id: text("id").primaryKey(),
+  mime: text("mime").notNull(),
+  /** base64 */
+  data: text("data").notNull(),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+/** Greetings whose phone notification goes by itself on the first morning (a row = yes). */
+export const greetingAutoPush = pgTable("greeting_auto_push", {
+  greetingId: integer("greeting_id").primaryKey().references(() => greeting.id, { onDelete: "cascade" }),
+});

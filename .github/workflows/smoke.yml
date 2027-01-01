@@ -31,6 +31,7 @@ jobs:
       DATABASE_URL: postgres://postgres:postgres@localhost:5432/gaurangadham
       BETTER_AUTH_SECRET: smoke-test-secret-not-used-anywhere-else-0123456789
       BETTER_AUTH_URL: http://localhost:3000
+      CRON_SECRET: only-for-this-test
       NEXT_TELEMETRY_DISABLED: "1"
     steps:
       - uses: actions/checkout@v4
@@ -61,8 +62,10 @@ jobs:
         run: |
           npx tsx --conditions=react-server tests/help.test.ts
           python e2e/help_chat.py
-      - name: Festival greeting test (shown once to each person)
-        run: python e2e/greeting.py
+      - name: Festival greeting test (shown once to each person; add, upload, edit)
+        run: |
+          python e2e/greeting.py
+          python e2e/greeting_editor.py
       - name: App log (on failure)
         if: failure()
         run: tail -200 /tmp/app.log
