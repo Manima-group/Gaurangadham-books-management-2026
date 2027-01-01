@@ -28,8 +28,10 @@ def sql(q):
     return subprocess.run(["psql", DB, "-tAc", q], capture_output=True, text=True, check=True).stdout.strip()
 
 
-def login(b, who, size=PHONE, intro=False):
+def login(b, who, size=PHONE, intro=False, before=None):
     c = b.new_context(viewport=size)
+    if before:
+        c.add_init_script(before)
     if not intro:
         c.add_init_script("sessionStorage.setItem('gb-intro-seen','1')")
     p = c.new_page()
@@ -76,6 +78,26 @@ try:
         p2 = login(b, DEVOTEE, DESKTOP)
         check(not sees(p2, 3000), "not shown again on another device")
         check(sql("select count(*) from greeting_seen") == "1", "saved as seen once")
+
+        print("Already logged in")
+        sql("delete from greeting_seen; update greeting set is_on = false")
+        p = login(b, DEVOTEE)
+        check(not sees(p, 2000), "logged in before the greeting starts: nothing yet")
+        sql("update greeting set is_on = true")
+        p.reload()
+        check(sees(p), "already logged in: pops up by itself when the app is opened")
+        p.wait_for_load_state("networkidle")  # its "seen" mark is saved before we clear it
+        check(sql("select count(*) from greeting_seen") == "1", "marked as seen")
+        sql("delete from greeting_seen; update greeting set is_on = false")
+        p = login(b, DEVOTEE, before="Date.now = ((n) => () => n() + (window.__ahead || 0))(Date.now)")
+        p.wait_for_load_state("networkidle")  # the page must be listening before the app "goes to the background"
+        p.wait_for_timeout(1500)
+        sql("update greeting set is_on = true")
+        p.evaluate("window.__ahead = 120000; document.dispatchEvent(new Event('visibilitychange'))")
+        check(sees(p), "app left open: pops up when it comes back to the front")
+        p.get_by_test_id("greeting-ok").click()
+        p.evaluate("window.__ahead = 240000; document.dispatchEvent(new Event('visibilitychange'))")
+        check(not sees(p, 2500), "and not a second time")
 
         print("Other roles")
         p = login(b, SEVAK, DESKTOP)

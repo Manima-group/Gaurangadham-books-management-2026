@@ -7,6 +7,8 @@ import { requireSignedIn, requireUser } from "@/lib/session";
 import { logActivity, notify } from "@/lib/activity";
 import { fail, ok, type ActionState } from "@/lib/action";
 import { todayIST } from "@/lib/format";
+import { greetingFor } from "@/lib/greeting";
+import type { GreetingView } from "@/components/greeting";
 
 /**
  * The greeting was shown to the signed-in person: never show it to them again, on any phone.
@@ -20,6 +22,15 @@ export async function markGreetingSeen(id: number): Promise<void> {
     await db.insert(schema.greetingSeen).values({ greetingId: id, userId: u.selfId, seenAt: new Date() }).onConflictDoNothing();
   } catch {
     /* a greeting must never break the app */
+  }
+}
+
+/** The app was left open and is looked at again: is there a greeting this person has not seen? */
+export async function myGreeting(): Promise<GreetingView | null> {
+  try {
+    return await greetingFor((await requireSignedIn()).selfId);
+  } catch {
+    return null; // logged out meanwhile, or offline
   }
 }
 

@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { markGreetingSeen } from "@/app/actions/greeting";
+import { markGreetingSeen, myGreeting } from "@/app/actions/greeting";
 import { PRABHUPADA_IMG } from "@/lib/brand";
 
 export type GreetingView = {
@@ -20,7 +20,25 @@ export type GreetingView = {
  * Shows today's festival greeting once per person. Waits for the opening intro to finish and for the
  * picture to load, and is marked as seen only when it is really on screen.
  */
-export function GreetingHost({ greeting, firstName, userId }: { greeting: GreetingView | null; firstName: string; userId: string }) {
+const RECHECK_MS = 60_000;
+
+export function GreetingHost({ greeting: first, firstName, userId }: { greeting: GreetingView | null; firstName: string; userId: string }) {
+  const [later, setLater] = useState<GreetingView | null>(null);
+  const greeting = first ?? later;
+
+  // An installed app often stays open in the background for days: when it comes back to the front, ask again.
+  useEffect(() => {
+    let last = Date.now();
+    const back = () => {
+      if (document.visibilityState !== "visible" || Date.now() - last < RECHECK_MS) return;
+      last = Date.now();
+      myGreeting().then((g) => { if (g) setLater(g); }).catch(() => {});
+    };
+    document.addEventListener("visibilitychange", back);
+    window.addEventListener("pageshow", back);
+    return () => { document.removeEventListener("visibilitychange", back); window.removeEventListener("pageshow", back); };
+  }, []);
+
   const [open, setOpen] = useState<GreetingView | null>(null);
   const shown = useRef<number | null>(null); // a layout refresh must not open the same greeting again
 
