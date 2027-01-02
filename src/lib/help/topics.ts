@@ -122,6 +122,9 @@ const T: Def[] = [
   { id: "bydate", r: ["sec", "chk"], lv: "basic", pg: ["/stock/by-date", "/stock"], t: "Which devotee took which books, and when?", k: "devotee took taken given books date when who whom register list by date",
     a: ["Open **Books by Date**. Dates are on the left and devotees are across the top. Pick the dates, a devotee or a book, then download the table as Excel or PDF."], go: ["Open Books by Date", "/stock/by-date"] },
   { id: "dl-bydate", r: ["sec"], lv: "download", pg: ["/stock/by-date", "/stock"], t: "Download books given to each devotee by date", k: "download books given devotee date taken sold returned pdf excel export", dl: { kind: "books-by-date", label: "Books by Date, all devotees and all dates" } },
+  { id: "received", r: ["sec", "chk"], lv: "basic", pg: ["/stock/received", "/stock"], t: "What did the Dham receive, and when?", k: "received dham installment instalment date",
+    a: ["Open **Books Received**. It lists each installment with its date, where it came from and the copies. Tap **From Temple Store** to see only those, then download the list as Excel or PDF."], go: ["Open Books Received", "/stock/received"] },
+  { id: "dl-received", r: ["sec"], lv: "download", pg: ["/stock/received", "/temple/from-store", "/stock"], t: "Download books received by my Dham", k: "download received dham installment instalment pdf excel export", dl: { kind: "books-received", label: "Books Received, every installment" } },
   { id: "dl-stock", r: ["sec"], lv: "download", pg: ["/stock"], t: "Download book stock", k: "download stock books pdf excel export", dl: { kind: "stock", label: "Book stock" } },
 
   /* ---------------- Central Store Sevak ---------------- */

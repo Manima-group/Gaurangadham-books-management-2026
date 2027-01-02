@@ -8,7 +8,7 @@ import { SECTIONS, type NavItem } from "@/lib/nav";
 
 function matches(path: string, href: string) {
   if (href === "/dashboard") return path === "/dashboard";
-  if (href === "/stock") return path === "/stock" || (path.startsWith("/stock/") && !path.startsWith("/stock/assign-devotees") && !path.startsWith("/stock/by-date"));
+  if (href === "/stock") return path === "/stock" || (path.startsWith("/stock/") && !path.startsWith("/stock/assign-devotees") && !path.startsWith("/stock/by-date") && !path.startsWith("/stock/received"));
   return path === href || path.startsWith(href + "/");
 }
 /** Only the most specific matching item is active (e.g. Outreach Reports, not also Outreach Contacts). */

@@ -9,6 +9,7 @@ import { popupExport } from "@/lib/feedback-popup";
 import { returnsExport } from "@/lib/returns-overview";
 import { logActivity } from "@/lib/activity";
 import { booksByDateFile } from "@/lib/export/books-by-date";
+import { receivedExport } from "@/lib/books-received";
 import { myBooksExport, mySalesExport } from "@/lib/export/mine";
 
 export const runtime = "nodejs";
@@ -25,6 +26,7 @@ const BUILDERS = {
   feedback: (u: Parameters<typeof feedbackExport>[0]) => feedbackExport(u),
   "feedback-popup": popupExport,
   returns: returnsExport,
+  "books-received": receivedExport,
   // A devotee's own sales and books (help chat downloads): always the signed-in person's own records.
   "my-sales": (u: Parameters<typeof mySalesExport>[0]) => mySalesExport(u),
   "my-books": (u: Parameters<typeof myBooksExport>[0]) => myBooksExport(u),

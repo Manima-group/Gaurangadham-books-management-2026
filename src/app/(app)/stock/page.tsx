@@ -55,6 +55,7 @@ export default async function StockPage() {
       <div className="mb-4 flex flex-wrap items-center gap-x-6 gap-y-3">
         <DownloadReport kind="stock" />
         <Link href="/stock/by-date" className="btn-secondary btn-sm" data-testid="by-date-link">📅 Books by Date: who took what, and when</Link>
+        <Link href="/stock/received" className="btn-secondary btn-sm" data-testid="received-link">📥 Books Received: each installment</Link>
       </div>
       <Card title="Books in my Dham" actions={<Link href="/stock/history" className="tap text-sm font-semibold text-brand-700 hover:underline">Book Movement History →</Link>}>
         {rows.length === 0 ? (
@@ -160,6 +161,7 @@ async function AdminStock({ books }: { books: Awaited<ReturnType<typeof allBooks
       <div className="mb-4 flex flex-wrap items-center gap-x-6 gap-y-3">
         <DownloadReport kind="stock" />
         <Link href="/stock/by-date" className="btn-secondary btn-sm" data-testid="by-date-link">📅 Books by Date: who took what, and when</Link>
+        <Link href="/stock/received" className="btn-secondary btn-sm" data-testid="received-link">📥 Books Received: each installment</Link>
       </div>
       <Card
         id="central"
