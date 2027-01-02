@@ -32,6 +32,7 @@ export default async function FromTempleStorePage() {
         doHere="The Temple Store Sevak records the books given to your Dham. Count what arrived and accept — the books are added to your Dham's stock then."
         next="Accepted books show as “Temple Store” books, dated on the Temple Store Sevak's date." />
       <p className="mb-4 text-sm"><Link href="/temple/tally" className="font-semibold text-brand-700 underline" data-testid="tally-link">Tally with the Temple Store →</Link> <span className="text-ink-500">compare what the Temple Store sent with what your Dham has.</span></p>
+      <p className="mb-4"><Link href="/stock/received?source=temple" className="btn-secondary btn-sm" data-testid="received-link">📥 Every installment received (Excel / PDF)</Link></p>
       {(a.accepted > 0 || a.due > 0) && (
         <Card title="Our account with the Temple Store" className="mb-4" subtitle="Money due = official price × copies sold that came from Temple Store sends.">
           <dl className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-4" data-testid="dham-temple-account">

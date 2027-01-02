@@ -66,6 +66,10 @@ jobs:
         run: |
           python e2e/greeting.py
           python e2e/greeting_editor.py
+      - name: Books Received test (page, Excel and PDF agree; adds its own data, so it runs last)
+        run: |
+          pip install openpyxl
+          python e2e/books_received.py
       - name: App log (on failure)
         if: failure()
         run: tail -200 /tmp/app.log

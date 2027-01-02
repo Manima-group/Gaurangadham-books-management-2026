@@ -13,6 +13,10 @@ export type Section = {
   rows: Record<string, unknown>[];
   /** Columns to sum into a bold totals row (int / money columns). */
   totals?: string[];
+  /** Long column names (book titles): show them in full on several lines. */
+  tallHead?: boolean;
+  /** Excel: this many columns stay in place when sliding sideways. */
+  freeze?: number;
 };
 export type ReportSpec = {
   title: string;
@@ -32,6 +36,9 @@ const inr = (paise: number) =>
 const generatedAt = () =>
   new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" }).format(new Date());
 
+/** Numbers and dates sit on the right; in a table of books the date is the row's name, so it sits on the left. */
+const isRight = (s: Section, c: Column) => !!c.kind && c.kind !== "text" && !(s.tallHead && c.kind === "date");
+
 function sumOf(s: Section, key: string) {
   return s.rows.reduce((a, r) => a + Number(r[key] ?? 0), 0);
 }
@@ -46,7 +53,7 @@ export async function toXlsx(spec: ReportSpec): Promise<Buffer> {
   wb.created = new Date();
   for (const s of spec.sections) {
     const headerRow = 3 + spec.meta.length + (s.note ? 1 : 0) + 1;
-    const ws = wb.addWorksheet(s.name.slice(0, 31).replace(/[\\/?*[\]:]/g, "-"), { views: [{ state: "frozen", ySplit: headerRow }] });
+    const ws = wb.addWorksheet(s.name.slice(0, 31).replace(/[\\/?*[\]:]/g, "-"), { views: [{ state: "frozen", ySplit: headerRow, ...(s.freeze ? { xSplit: s.freeze } : {}) }] });
     const ncol = s.columns.length;
     ws.columns = s.columns.map((c) => ({ key: c.key, width: c.width ?? (c.kind === "text" || !c.kind ? 26 : 15) }));
     // Title block
@@ -74,9 +81,9 @@ export async function toXlsx(spec: ReportSpec): Promise<Buffer> {
       cell.value = c.header;
       cell.font = { bold: true, color: { argb: "FFFFFFFF" } };
       cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: SAFFRON } };
-      cell.alignment = { vertical: "middle", horizontal: c.kind === "text" || !c.kind ? "left" : "right", wrapText: true };
+      cell.alignment = { vertical: "middle", horizontal: isRight(s, c) ? "right" : "left", wrapText: true };
     });
-    hdr.height = 22;
+    hdr.height = s.tallHead ? 78 : 22;
     // Rows
     s.rows.forEach((row, ri) => {
       const xr = ws.getRow(r0 + 2 + ri);
@@ -86,7 +93,7 @@ export async function toXlsx(spec: ReportSpec): Promise<Buffer> {
         if (v == null || v === "") cell.value = null;
         else if (c.kind === "money") { cell.value = Number(v) / 100; cell.numFmt = '"₹"#,##,##0.00'; }
         else if (c.kind === "int") { cell.value = Number(v); cell.numFmt = "#,##,##0"; }
-        else if (c.kind === "date") { cell.value = new Date(String(v).slice(0, 10) + "T00:00:00Z"); cell.numFmt = "dd mmm yyyy"; }
+        else if (c.kind === "date") { cell.value = new Date(String(v).slice(0, 10) + "T00:00:00Z"); cell.numFmt = "dd mmm yyyy"; if (!isRight(s, c)) cell.alignment = { horizontal: "left" }; }
         else cell.value = String(v);
         if (ri % 2 === 1) cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFFFF6ED" } };
       });
@@ -162,13 +169,15 @@ export async function toPdf(spec: ReportSpec): Promise<Buffer> {
 
     const drawHeader = () => {
       const y = doc.y;
-      doc.rect(36, y, W, 20).fill("#d95512");
+      doc.font("B").fontSize(8.5);
+      const hh = s.tallHead ? Math.max(20, ...s.columns.map((c, i) => doc.heightOfString(c.header, { width: ws[i] - 8 }) + 10)) : 20;
+      doc.rect(36, y, W, hh).fill("#d95512");
       let x = 36;
       s.columns.forEach((c, i) => {
-        doc.font("B").fontSize(8.5).fillColor("#ffffff").text(c.header, x + 4, y + 5, { width: ws[i] - 8, align: c.kind && c.kind !== "text" ? "right" : "left", lineBreak: false, ellipsis: true });
+        doc.font("B").fontSize(8.5).fillColor("#ffffff").text(c.header, x + 4, y + 5, { width: ws[i] - 8, align: isRight(s, c) ? "right" : "left", ...(s.tallHead ? {} : { lineBreak: false, ellipsis: true }) });
         x += ws[i];
       });
-      doc.y = y + 20;
+      doc.y = y + hh;
     };
     drawHeader();
 
@@ -195,7 +204,7 @@ export async function toPdf(spec: ReportSpec): Promise<Buffer> {
       let x = 36;
       texts.forEach((t, i) => {
         const c = s.columns[i];
-        doc.fillColor("#1b2b4f").font(isTotal ? "B" : "R").fontSize(8.5).text(t, x + 4, y + 3, { width: ws[i] - 8, align: c.kind && c.kind !== "text" ? "right" : "left" });
+        doc.fillColor("#1b2b4f").font(isTotal ? "B" : "R").fontSize(8.5).text(t, x + 4, y + 3, { width: ws[i] - 8, align: isRight(s, c) ? "right" : "left" });
         x += ws[i];
       });
       doc.y = y + h;
