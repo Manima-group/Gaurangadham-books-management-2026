@@ -178,7 +178,8 @@ export async function receivedExport(u: AppUser, sp: ReceivedSP & { format?: str
         ...(p === 0 ? [{ header: "Total copies", key: "total", kind: "int" as const }] : []),
         ...books.map((b) => ({ header: text(b.book), key: `b${b.bookId}`, kind: "int" as const })),
       ],
-      rows: gridRows,
+      // Later parts list only the installments that have one of their books.
+      rows: p === 0 ? gridRows : gridRows.filter((_, i) => books.some((b) => qtyOf(g.list[i], b.bookId))),
       totals: ["total", ...books.map((b) => `b${b.bookId}`)],
     };
   });
